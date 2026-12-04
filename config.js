@@ -11,7 +11,7 @@ window.ARSITU_CONFIG = {
 
   // 3) Konektor Data ARsitu Collect. Pemasangan OTOMATIS memakai googleClientId di atas (PEDOMAN-SERVER.md bagian 5).
   //    collectTemplateUrl hanya untuk cara MANUAL (cadangan): 'https://docs.google.com/spreadsheets/d/XXXXXXXX/copy'
-  collectTemplateUrl: '',
+  collectTemplateUrl: 'https://docs.google.com/spreadsheets/d/1s2aaAO45wzS-qMIeeotSEL_tz7kmVeVXex3489YXHp8/copy?usp=sharing',
   //    Opsional: tombol "pilih folder lain" (Google Picker). Isi API key & nomor project Google Cloud (PEDOMAN-SERVER.md bagian 3, langkah 6).
   googleApiKey: 'AIzaSyAtbhLozMZkBFUaweQXA0FlXm3Vso5323E',
   googleAppId: '350238303168',
