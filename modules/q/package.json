@@ -1,0 +1,16 @@
+{
+  "name": "arsitu-q",
+  "version": "1.0.1",
+  "description": "ARsitu Q: qualitative data analysis \u2014 coding, queries, matrices, inter-coder reliability, visualisations, reports, REFI-QDA (Bahasa Indonesia & English).",
+  "private": true,
+  "license": "SEE LICENSE IN ../../LICENSE.txt",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "build": "node web/build-web.js",
+    "build:samples": "node web/build-samples.js",
+    "reference": "python3 test/make_reference.py"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
