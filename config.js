@@ -7,7 +7,7 @@ window.ARSITU_CONFIG = {
 
   // 2) URL Aplikasi web server pusat ARsitu (Apps Script, berakhiran /exec). Lihat PEDOMAN-SERVER.md bagian 2.
   //    Bila kosong: login, langganan, dan proyek Collect tidak aktif (mode uji coba lokal).
-  serverUrl: '',
+  serverUrl: 'https://script.google.com/macros/s/AKfycbxfBhXl-b1ltCm8iZWyBHHS5Zt9UVj1l75e6TPQ521T39qYzKSITuVADhWvsxt-Al4N/exec',
 
   // 3) Konektor Data ARsitu Collect. Pemasangan OTOMATIS memakai googleClientId di atas (PEDOMAN-SERVER.md bagian 5).
   //    collectTemplateUrl hanya untuk cara MANUAL (cadangan): 'https://docs.google.com/spreadsheets/d/XXXXXXXX/copy'
