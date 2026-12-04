@@ -3,7 +3,7 @@
 window.ARSITU_CONFIG = {
   // 1) OAuth Client ID Google untuk "Lanjutkan dengan Google" (lihat PEDOMAN-SERVER.md bagian 3).
   //    Contoh: '1234567890-abcdefg.apps.googleusercontent.com'. Bila kosong: hanya email + kata sandi.
-  googleClientId: '',
+  googleClientId: '350238303168-qdd34njge8tjj0j55vs39eojhdd5mmn5.apps.googleusercontent.com',
 
   // 2) URL Aplikasi web server pusat ARsitu (Apps Script, berakhiran /exec). Lihat PEDOMAN-SERVER.md bagian 2.
   //    Bila kosong: login, langganan, dan proyek Collect tidak aktif (mode uji coba lokal).
