@@ -13,11 +13,11 @@ window.ARSITU_CONFIG = {
   //    collectTemplateUrl hanya untuk cara MANUAL (cadangan): 'https://docs.google.com/spreadsheets/d/XXXXXXXX/copy'
   collectTemplateUrl: '',
   //    Opsional: tombol "pilih folder lain" (Google Picker). Isi API key & nomor project Google Cloud (PEDOMAN-SERVER.md bagian 3, langkah 6).
-  googleApiKey: '',
-  googleAppId: '',
+  googleApiKey: 'AIzaSyAtbhLozMZkBFUaweQXA0FlXm3Vso5323E',
+  googleAppId: '350238303168',
 
   // 4) Alamat resmi website (dipakai untuk tautan bagikan, sitasi, undangan). Akhiri dengan garis miring.
-  publicUrl: 'https://arsitu.id/',
+  publicUrl: 'https://arsitu.com/',
 
   // 5) Batas paket gratis Stats dan Q (batas Collect diatur di lembar "pengaturan" server).
   free: {
