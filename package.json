@@ -1,0 +1,14 @@
+{
+  "name": "arsitu",
+  "version": "1.0.0",
+  "description": "ARsitu: integrated research app — ARsitu Collect (forms, field data, dashboards, Kanban), ARsitu Stats (quantitative) and ARsitu Q (qualitative).",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.txt",
+  "scripts": {
+    "dev": "node dev/server.js",
+    "build": "node modules/stats/web/build-web.js && node modules/q/web/build-web.js",
+    "test": "node --test \"test/*.test.js\" && cd modules/stats && node --test \"test/*.test.js\" && cd ../q && node --test \"test/*.test.js\"",
+    "test:server": "node --test \"test/*.test.js\""
+  },
+  "engines": { "node": ">=20" }
+}

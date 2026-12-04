@@ -1,0 +1,33 @@
+// ARsitu: pengaturan website / website settings.
+// Ubah berkas ini langsung di GitHub (ikon pensil), lalu Commit. Satu berkas ini dipakai oleh portal, Collect, Stats, dan Q.
+window.ARSITU_CONFIG = {
+  // 1) OAuth Client ID Google untuk "Lanjutkan dengan Google" (lihat PEDOMAN-SERVER.md bagian 3).
+  //    Contoh: '1234567890-abcdefg.apps.googleusercontent.com'. Bila kosong: hanya email + kata sandi.
+  googleClientId: '',
+
+  // 2) URL Aplikasi web server pusat ARsitu (Apps Script, berakhiran /exec). Lihat PEDOMAN-SERVER.md bagian 2.
+  //    Bila kosong: login, langganan, dan proyek Collect tidak aktif (mode uji coba lokal).
+  serverUrl: '',
+
+  // 3) Konektor Data ARsitu Collect. Pemasangan OTOMATIS memakai googleClientId di atas (PEDOMAN-SERVER.md bagian 5).
+  //    collectTemplateUrl hanya untuk cara MANUAL (cadangan): 'https://docs.google.com/spreadsheets/d/XXXXXXXX/copy'
+  collectTemplateUrl: '',
+  //    Opsional: tombol "pilih folder lain" (Google Picker). Isi API key & nomor project Google Cloud (PEDOMAN-SERVER.md bagian 3, langkah 6).
+  googleApiKey: '',
+  googleAppId: '',
+
+  // 4) Alamat resmi website (dipakai untuk tautan bagikan, sitasi, undangan). Akhiri dengan garis miring.
+  publicUrl: 'https://arsitu.id/',
+
+  // 5) Batas paket gratis Stats dan Q (batas Collect diatur di lembar "pengaturan" server).
+  free: {
+    stats: { rows: 30 },
+    q: { projects: 1, sources: 3, words: 10000, mediaMinutes: 10 },
+    collect: { projects: 1, forms: 1, members: 50 }
+  },
+
+  // 6) Kontak (opsional) untuk tombol bantuan: nomor WhatsApp (format 62…) dan email.
+  contact: { whatsapp: '', email: '' }
+
+  // Harga dan tautan pembayaran Mayar diatur di lembar "paket" pada spreadsheet server (bukan di sini).
+};

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARsitu — Aplikasi riset terpadu: Collect, Stats, Q</title>
+<meta name="description" content="ARsitu: pembuat formulir pengumpulan data lapangan, dasbor & manajemen proyek, analisis data kuantitatif dan kualitatif dalam satu aplikasi web untuk penelitian kesehatan dan sosial.">
+<meta property="og:title" content="ARsitu — aplikasi riset terpadu">
+<meta property="og:description" content="Kumpulkan data di lapangan, pantau proyek, analisis kuantitatif & kualitatif. Satu akun, data tetap milik Anda.">
+<meta property="og:image" content="assets/img/logo-utama.png">
+<meta name="theme-color" content="#0E8C86">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="assets/css/arsitu.css">
+<link rel="stylesheet" href="assets/css/portal.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i="skip">Lewati ke konten</a>
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#/" aria-label="ARsitu"><img src="assets/img/logo-utama.png" alt="ARsitu"></a>
+    <nav id="nav" aria-label="Utama">
+      <a href="#modul" data-i="nav.mod">Modul</a>
+      <a href="#cara" data-i="nav.how">Cara kerja</a>
+      <a href="#harga" data-i="nav.price">Harga</a>
+      <a href="#privasi" data-i="nav.priv">Privasi</a>
+      <a href="#faq" data-i="nav.faq">FAQ</a>
+    </nav>
+    <span class="grow"></span>
+    <div class="lang" role="group" aria-label="Bahasa / Language"><button type="button" data-lang="id">ID</button><button type="button" data-lang="en">EN</button></div>
+    <div id="switchHost"></div>
+    <div class="acct" id="acct"></div>
+    <button class="menu-toggle" id="menuToggle" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+
+<main id="main">
+<div id="landing">
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow"><i></i><span data-i="hero.eyebrow">In situ · riset dari lapangan</span></span>
+        <h1 data-i="hero.title" data-html>Dari lapangan sampai temuan, <em>dalam satu tempat</em>.</h1>
+        <p class="lead" data-i="hero.lead">ARsitu menyatukan pembuat formulir untuk pengumpulan data di lapangan, dasbor pemantauan dan manajemen proyek, serta analisis data kuantitatif dan kualitatif. Satu akun, data tetap milik Anda.</p>
+        <div class="cta">
+          <button class="ars-btn" type="button" data-act="start" data-i="hero.cta1">Mulai gratis</button>
+          <a class="ars-btn line" href="#harga" data-i="hero.cta2">Lihat paket</a>
+        </div>
+        <div class="trust">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span data-i="trust.1">Data tersimpan di Drive Anda</span></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg><span data-i="trust.2">Bisa dipasang di semua perangkat</span></span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.5a7 7 0 0 1 14 0M8.5 16a3.5 3.5 0 0 1 7 0M12 19.5h.01M2 9a11 11 0 0 1 20 0"/></svg><span data-i="trust.3">Pengisian offline</span></span>
+        </div>
+      </div>
+      <div class="hero-art">
+        <div class="hero-card">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="mini-mods">
+            <a class="mini" href="collect/" style="text-decoration:none;color:inherit"><span class="ars-dot collect">C</span><div><b>ARsitu Collect</b><small data-i="mini.c">Formulir · dasbor · Kanban proyek · tim</small></div></a>
+            <a class="mini" href="stats/" style="text-decoration:none;color:inherit"><span class="ars-dot stats">S</span><div><b>ARsitu Stats</b><small data-i="mini.s">Uji statistik · regresi · peta · laporan</small></div></a>
+            <a class="mini" href="q/" style="text-decoration:none;color:inherit"><span class="ars-dot q">Q</span><div><b>ARsitu Q</b><small data-i="mini.q">Coding · kueri · matriks · transkripsi</small></div></a>
+          </div>
+          <div class="flow"><span data-i="flow.1">Rancang formulir</span><i>→</i><span data-i="flow.2">Kumpulkan</span><i>→</i><span data-i="flow.3">Pantau</span><i>→</i><span data-i="flow.4">Analisis</span></div>
+        </div>
+        <img class="hero-symbol" src="assets/img/lambang.svg" alt="">
+      </div>
+    </div>
+  </section>
+
+  <section id="modul">
+    <div class="wrap">
+      <div class="sec-head"><span class="kicker" data-i="mod.kicker">Tiga modul, satu akun</span><h2 data-i="mod.title">Semua tahap riset, terhubung</h2><p data-i="mod.sub">Pakai satu modul saja atau semuanya. Data dari formulir Collect bisa langsung dibuka di Stats untuk dianalisis.</p></div>
+      <div class="mods">
+        <article class="mod">
+          <span class="ars-dot collect">C</span><h3>ARsitu Collect</h3><div class="like" data-i="mod.c.like">Pengumpulan data & manajemen proyek</div>
+          <ul>
+            <li data-i="mod.c.1">Form builder: 20+ jenis pertanyaan, skip logic, kolom hitung, validasi</li>
+            <li data-i="mod.c.2">GPS, foto, tanda tangan; pengisian offline untuk enumerator</li>
+            <li data-i="mod.c.3">Dasbor interaktif: grafik per pertanyaan, peta, progres per enumerator</li>
+            <li data-i="mod.c.4">Papan Kanban tugas tim, anggota & peran per proyek</li>
+            <li data-i="mod.c.5">Tautan & QR untuk pengisian publik, ekspor CSV/Excel</li>
+          </ul>
+          <a class="ars-btn line go" href="collect/" data-i="mod.open">Buka modul</a>
+        </article>
+        <article class="mod">
+          <span class="ars-dot stats">S</span><h3>ARsitu Stats</h3><div class="like" data-i="mod.s.like">Analisis data kuantitatif</div>
+          <ul>
+            <li data-i="mod.s.1">Deskriptif, uji t, ANOVA, chi-square, non-parametrik</li>
+            <li data-i="mod.s.2">Regresi linear, logistik, Poisson; Kaplan-Meier & Cox</li>
+            <li data-i="mod.s.3">Uji diagnostik, ROC, OR/RR, epidemiologi & ekonomi kesehatan</li>
+            <li data-i="mod.s.4">Peta Indonesia, grafik siap publikasi, laporan Word</li>
+            <li data-i="mod.s.5">Ekspor skrip R yang dapat direproduksi</li>
+          </ul>
+          <a class="ars-btn line go" href="stats/" data-i="mod.open">Buka modul</a>
+        </article>
+        <article class="mod">
+          <span class="ars-dot q">Q</span><h3>ARsitu Q</h3><div class="like" data-i="mod.q.like">Analisis data kualitatif</div>
+          <ul>
+            <li data-i="mod.q.1">Coding teks, audio & video; memo dan kasus</li>
+            <li data-i="mod.q.2">Kueri, matriks, frekuensi kata, ko-okurensi</li>
+            <li data-i="mod.q.3">Reliabilitas antar-coder (kappa)</li>
+            <li data-i="mod.q.4">Visualisasi, laporan COREQ, ekspor REFI-QDA</li>
+            <li data-i="mod.q.5">Transkripsi & bantuan AI dengan kunci Anda sendiri</li>
+          </ul>
+          <a class="ars-btn line go" href="q/" data-i="mod.open">Buka modul</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="cara" class="alt">
+    <div class="wrap">
+      <div class="sec-head"><span class="kicker" data-i="how.kicker">Cara kerja</span><h2 data-i="how.title">Mulai dalam beberapa menit</h2></div>
+      <div class="steps">
+        <div class="step"><h4 data-i="how.1t">Buat akun</h4><p data-i="how.1d">Masuk dengan Google atau email. Satu akun berlaku untuk semua modul.</p></div>
+        <div class="step"><h4 data-i="how.2t">Hubungkan Drive</h4><p data-i="how.2d">Proyek Collect memakai spreadsheet di Google Drive Anda sebagai tempat data.</p></div>
+        <div class="step"><h4 data-i="how.3t">Kumpulkan & pantau</h4><p data-i="how.3d">Undang enumerator, bagikan formulir, pantau progres di dasbor dan papan tugas.</p></div>
+        <div class="step"><h4 data-i="how.4t">Analisis</h4><p data-i="how.4d">Buka data di ARsitu Stats atau ARsitu Q, lalu unduh laporan.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="privasi">
+    <div class="wrap">
+      <div class="privacy-band">
+        <div class="shield"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <div>
+          <h3 data-i="priv.title">ARsitu tidak mengakses data penelitian Anda</h3>
+          <p data-i="priv.lead">Data Anda tersimpan di Google Drive atau browser Anda sendiri. Server ARsitu hanya menyimpan data akun dan aktivitas.</p>
+          <ul>
+            <li data-i="priv.1">Collect: formulir, jawaban, foto, dan tugas disimpan di spreadsheet & folder Drive pemilik proyek.</li>
+            <li data-i="priv.2">Stats & Q: dataset dan proyek tersimpan di Google Drive Anda (izin drive.file) atau di browser.</li>
+            <li data-i="priv.3">Server ARsitu: email, nama, langganan, transaksi, keanggotaan proyek, dan riwayat aktivitas.</li>
+          </ul>
+          <p style="margin-top:14px"><a href="privasi.html" style="color:#fff;font-weight:600" data-i="priv.more">Baca kebijakan privasi →</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="harga" class="alt">
+    <div class="wrap">
+      <div class="sec-head"><span class="kicker" data-i="price.kicker">Harga</span><h2 data-i="price.title">Berlangganan per modul, bundling, atau semua</h2><p data-i="price.sub">Mulai gratis. Upgrade kapan saja; masa aktif bertambah dari sisa waktu langganan Anda.</p></div>
+      <div class="price-ctrl">
+        <div class="seg" id="kindSeg" role="tablist">
+          <button type="button" data-kind="single" class="on" data-i="price.single">Per modul</button>
+          <button type="button" data-kind="duo" data-i="price.duo">Bundling 2 modul</button>
+          <button type="button" data-kind="all" data-i="price.all">All-in</button>
+        </div>
+        <div class="seg small" id="monthSeg" role="tablist">
+          <button type="button" data-m="1" data-i="price.m1">1 bulan</button>
+          <button type="button" data-m="3" data-i="price.m3">3 bulan</button>
+          <button type="button" data-m="6" class="on" data-i="price.m6">6 bulan</button>
+          <button type="button" data-m="12" data-i="price.m12">12 bulan</button>
+        </div>
+      </div>
+      <div class="plans" id="plans"></div>
+      <div class="free-note">
+        <div><b data-i="free.title">Paket Gratis Collect</b><span data-i="free.c">1 proyek, 1 formulir, sampai 50 enumerator.</span></div>
+        <div><b data-i="free.s.t">Paket Gratis Stats</b><span data-i="free.s">Semua uji & peta untuk dataset sampai 30 baris dan semua data contoh.</span></div>
+        <div><b data-i="free.q.t">Paket Gratis Q</b><span data-i="free.q">1 proyek, 3 sumber, 10.000 kata, 10 menit media.</span></div>
+      </div>
+      <p class="muted small" style="margin-top:14px" data-i="price.note">Harga dalam Rupiah. Pembayaran diproses oleh Mayar.id (QRIS, transfer bank, e-wallet, kartu). Langganan aktif otomatis setelah pembayaran berhasil.</p>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="sec-head"><span class="kicker">FAQ</span><h2 data-i="faq.title">Pertanyaan yang sering diajukan</h2></div>
+      <div class="faq">
+        <details><summary data-i="faq.1q">Apakah satu akun berlaku untuk semua modul?</summary><p data-i="faq.1a">Ya. Masuk sekali di ARsitu, lalu buka Collect, Stats, atau Q tanpa masuk lagi. Langganan tiap modul tercatat di akun yang sama.</p></details>
+        <details><summary data-i="faq.2q">Di mana data formulir Collect disimpan?</summary><p data-i="faq.2a">Di spreadsheet dan folder Google Drive milik pemilik proyek, lewat Konektor Data yang Anda pasang sekali per proyek (sekitar 3 menit). ARsitu tidak menerima jawaban responden.</p></details>
+        <details><summary data-i="faq.3q">Apakah enumerator harus punya akun Google?</summary><p data-i="faq.3a">Tidak. Enumerator dapat mendaftar dengan email dan kata sandi. Pemilik proyek menambahkan email mereka sebagai anggota.</p></details>
+        <details><summary data-i="faq.4q">Bisakah mengisi formulir tanpa internet?</summary><p data-i="faq.4a">Bisa. Buka formulir sekali saat online; jawaban disimpan di perangkat dan dikirim otomatis saat koneksi kembali.</p></details>
+        <details><summary data-i="faq.5q">Bagaimana jika langganan berakhir?</summary><p data-i="faq.5a">Data Anda tetap aman di Drive Anda. Akun kembali ke paket gratis; Anda bisa memperpanjang kapan saja.</p></details>
+        <details><summary data-i="faq.6q">Bagaimana cara membayar?</summary><p data-i="faq.6a">Pilih paket, lalu bayar di halaman Mayar.id dengan email akun ARsitu Anda. Setelah pembayaran berhasil, modul aktif otomatis. Tekan "Periksa status" di Area Member bila belum terlihat.</p></details>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="member" class="member" hidden></div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div><img src="assets/img/logo-utama-putih.png" alt="ARsitu"><p style="margin-top:14px;max-width:320px" data-i="foot.about">Aplikasi riset terpadu untuk penelitian kesehatan dan sosial: formulir lapangan, dasbor, serta analisis kuantitatif dan kualitatif.</p></div>
+      <div><h4 data-i="foot.mod">Modul</h4><a href="collect/">ARsitu Collect</a><a href="stats/">ARsitu Stats</a><a href="q/">ARsitu Q</a></div>
+      <div><h4 data-i="foot.acc">Akun</h4><a href="#/akun" data-i="foot.member">Area Member</a><a href="#harga" data-i="nav.price">Harga</a><a href="#faq">FAQ</a></div>
+      <div><h4 data-i="foot.legal">Legal</h4><a href="privasi.html" data-i="foot.priv">Kebijakan privasi</a><a href="syarat.html" data-i="foot.terms">Syarat penggunaan</a><a href="LICENSE.txt" data-i="foot.lic">Lisensi</a></div>
+    </div>
+    <div class="base"><span>© <span id="year">2026</span> ARsitu · Anom Harjana &amp; Rita Primayuni</span><span data-i="foot.tag">AR + in situ: riset langsung dari lapangan.</span></div>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="assets/js/arsitu.js"></script>
+<script src="assets/js/portal.js"></script>
+</body>
+</html>
