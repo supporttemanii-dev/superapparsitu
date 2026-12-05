@@ -40,7 +40,7 @@
     'faq.5q': 'What happens when a subscription ends?', 'faq.5a': 'Your data stays safe in your Drive. The account returns to the free plan; you can renew any time.',
     'faq.6q': 'How do I pay?', 'faq.6a': 'Choose a plan, then pay on the Mayar.id page with your ARsitu account email. The module turns on automatically after payment. Press "Check status" in the Member Area if it does not show yet.',
     'foot.about': 'An integrated research application for health and social research: field forms, dashboards, and quantitative and qualitative analysis.',
-    'foot.mod': 'Modules', 'foot.acc': 'Account', 'foot.member': 'Member Area', 'foot.legal': 'Legal', 'foot.priv': 'Privacy policy', 'foot.terms': 'Terms of use', 'foot.lic': 'License', 'foot.tag': 'AR + in situ: research straight from the field.'
+    'foot.mod': 'Modules', 'foot.acc': 'Account', 'foot.member': 'Member Area', 'foot.legal': 'Legal', 'foot.priv': 'Privacy policy', 'foot.terms': 'Terms of use', 'foot.lic': 'License', 'foot.tag': 'AR + in situ: research straight from the field.', 'foot.cite': 'How to cite:'
   };
   var ID = {};
   $$('[data-i]').forEach(function (n) { ID[n.dataset.i] = n.hasAttribute('data-html') ? n.innerHTML : n.textContent; });
@@ -59,6 +59,11 @@
   $$('#nav a').forEach(function (a) { a.addEventListener('click', function () { $('#nav').classList.remove('open'); if (location.hash.indexOf('#/') === 0) { history.replaceState(null, '', a.getAttribute('href')); route(); } }); });
   $('#switchHost').appendChild(A.moduleMenu('home'));
   $('#year').textContent = new Date().getFullYear();
+  (function () { // DOI Zenodo dari config.js (doi); baris sitasi tampil hanya bila DOI diisi
+    var C = window.ARSITU_CONFIG || {}, doi = C.doi || '', el = $('#footCite'), a = $('#footDoi');
+    if (!doi || !el || !a) return;
+    a.href = 'https://doi.org/' + doi; a.textContent = 'https://doi.org/' + doi; el.hidden = false;
+  })();
 
   function renderAcct() {
     var host = $('#acct'); host.innerHTML = '';

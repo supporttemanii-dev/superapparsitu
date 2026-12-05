@@ -2,7 +2,9 @@
 
 ## 1.1.0 (Desember 2026) · ARsitu Stats 4.4.0 · ARsitu Q 1.1.0
 
-Konfigurasi tidak berubah: `config.js` (Client ID Google, URL server, API key, template konektor, `publicUrl`) dan `server/*.gs` tidak disentuh.
+**DOI Zenodo:** [10.5281/zenodo.24861373](https://doi.org/10.5281/zenodo.24861373). DOI dan tautan Zenodo diisi di `config.js` (kunci baru `doi` dan `zenodoUrl`; kunci lain tidak diubah) lalu tampil di dialog Kutip dan Tentang ARsitu Stats dan ARsitu Q (APA, Vancouver, Harvard, IEEE, BibTeX, RIS memakai DOI dan penerbit Zenodo) serta di kaki portal.
+
+Konfigurasi koneksi tidak berubah: `config.js` (Client ID Google, URL server, API key, template konektor, `publicUrl`) dan `server/*.gs` tidak disentuh.
 
 ### ARsitu Stats 4.4.0
 **SEM Builder visual (seperti SEM Builder di Stata).** Konstruk laten (oval) dan variabel teramati (kotak) digambar di kanvas. Panah ditarik dengan kursor atau jari: laten ke teramati menjadi muatan, ke laten atau antarvariabel teramati menjadi jalur. Tersedia juga mode kovarians. Setiap elemen dapat digeser bebas, dengan zoom/geser/cubit, pilih banyak, ratakan dan sebar, tempel ke grid, tata letak otomatis, urungkan/ulangi, layar penuh, serta unduh PNG/SVG. Gambar dan sintaks (gaya lavaan: `=~`, `<~`, `~`, `~~`, label `a*X`, `:=`) selalu sinkron. Tata letak tersimpan bersama analisis dan dipakai lagi untuk diagram di hasil, Word, dan PDF.

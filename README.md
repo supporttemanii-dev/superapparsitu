@@ -92,6 +92,10 @@ Uji berjalan otomatis di GitHub Actions (`.github/workflows/test.yml`).
 * Logo master ada di `assets/img/` (utama, bertumpuk, lambang, wordmark, versi putih, ikon aplikasi, favicon).
 * Teks portal: `index.html` (Bahasa Indonesia) dan kamus `EN` di `assets/js/portal.js`. Collect memakai `L('teks id', 'text en')`.
 
+## Cara mengutip
+
+Harjana, N. P. A., & Primayuni, N. L. P. R. (2026). *ARsitu: An integrated web platform for field data collection, quantitative statistics and qualitative analysis* (Version 1.1.0) [Computer software and documentation]. Zenodo. https://doi.org/10.5281/zenodo.24861373
+
 ## Lisensi
 
 Hak cipta © 2026 Anom Harjana & Rita Primayuni. Perangkat lunak berpemilik — lihat `LICENSE.txt`.

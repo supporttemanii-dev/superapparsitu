@@ -842,7 +842,7 @@
 <script>
 (function () {
   var C = window.ARSITU_CONFIG || {}, F = (C.free && C.free.stats) || {}, base = C.publicUrl || 'https://arsitu.id/';
-  window.PRIMAJANA_CONFIG = { googleClientId: C.googleClientId || '', serverUrl: C.serverUrl || '', freeRows: Number(F.rows) || 30, doi: (C.stats && C.stats.doi) || '', publicUrl: base + 'stats/', version: "4.4.0" };
+  window.PRIMAJANA_CONFIG = { googleClientId: C.googleClientId || '', serverUrl: C.serverUrl || '', freeRows: Number(F.rows) || 30, doi: (C.stats && C.stats.doi) || C.doi || '', zenodo: C.zenodoUrl || '', publicUrl: base + 'stats/', version: "4.4.0" };
 })();
 </script>
 <script src="../assets/js/arsitu.js"></script>
@@ -7437,8 +7437,8 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
     version: '4.4.0',
     released: '2026-12-01',
     year: 2026,
-    author: { family: 'Harjana', given: 'N. P. A.', initials: 'NPA', full: 'N. P. A. Harjana and R. Primayuni', fullName: 'Anom Harjana & Rita Primayuni',
-      role: { id: 'Pendiri dan pengembang ARsitu', en: 'Founders and developers of ARsitu' }, co: { family: 'Primayuni', given: 'R.', initials: 'R' } },
+    author: { family: 'Harjana', given: 'N. P. A.', initials: 'NPA', full: 'N. P. A. Harjana and N. L. P. R. Primayuni', fullName: 'Anom Harjana & Rita Primayuni',
+      role: { id: 'Pendiri dan pengembang ARsitu', en: 'Founders and developers of ARsitu' }, co: { family: 'Primayuni', given: 'N. L. P. R.', initials: 'NLPR' } },
     operator: { name: 'ARsitu', role: { id: 'Pengembangan, hosting, dan pengelolaan aplikasi', en: 'Development, hosting and application management' } },
     zenodo: cfg.zenodo || '',
     affiliation: { id: 'ARsitu', en: 'ARsitu' },
@@ -7455,7 +7455,7 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
   var SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // citation strings; `today` lets tests fix the access date
   function citations(today) {
-    var L = lang(), d = today || new Date(), v = about.version, a = about.author, aff = about.affiliation[L], url = link();
+    var L = lang(), d = today || new Date(), v = about.version, a = about.author, aff = about.doi ? 'Zenodo' : about.affiliation[L], url = link();
     var accessed = d.getDate() + ' ' + MONTHS[L][d.getMonth()] + ' ' + d.getFullYear();
     var swType = L === 'en' ? 'Computer software' : 'Perangkat lunak komputer', ver = L === 'en' ? 'Version' : 'Versi';
     var key = a.family.toLowerCase() + about.year + 'arsitu';
@@ -7468,7 +7468,7 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
       ieee: a.full + ', "' + about.name + '," ' + (L === 'en' ? 'version ' : 'versi ') + v + ', ' + aff + ', ' + about.year + '. [Online]. ' + (L === 'en' ? 'Available: ' : 'Tersedia: ') + url,
       bibtex: '@software{' + key + ',\n  author    = {' + a.family + ', ' + a.given + ' and ' + a.co.family + ', ' + a.co.given + '},\n  title     = {' + about.name + '},\n  version   = {' + v + '},\n  year      = {' + about.year + '},\n  publisher = {' + about.affiliation.en + '},\n  url       = {' + about.url + '}' +
         (about.doi ? ',\n  doi       = {' + about.doi + '}' : '') + '\n}',
-      ris: ['TY  - COMP', 'AU  - ' + a.family + ', ' + a.given, 'AU  - ' + a.co.family + ', ' + a.co.given, 'TI  - ' + about.name, 'PY  - ' + about.year, 'ET  - ' + v, 'PB  - ' + about.affiliation.en, 'CY  - ' + about.city, 'UR  - ' + about.url]
+      ris: ['TY  - COMP', 'AU  - ' + a.family + ', ' + a.given, 'AU  - ' + a.co.family + ', ' + a.co.given, 'TI  - ' + about.name, 'PY  - ' + about.year, 'ET  - ' + v, 'PB  - ' + (about.doi ? 'Zenodo' : about.affiliation.en), 'CY  - ' + about.city, 'UR  - ' + about.url]
         .concat(about.doi ? ['DO  - ' + about.doi] : []).concat(['ER  - ']).join('\r\n'),
       methods: L === 'en'
         ? 'Statistical analyses were performed with ' + about.name + ' version ' + v + ' (' + a.family + ' & ' + a.co.family + ', ' + about.year + '), whose procedures are validated against the SciPy, statsmodels, lifelines, scikit-learn, pingouin, factor_analyzer and PySAL reference implementations. Statistical significance was set at α = 0.05.'
@@ -15694,7 +15694,7 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
   }
   function openAbout() {
     var a = P.about, L = P.i18n.lang === 'en' ? 'en' : 'id';
-    var rows = [['about.version', a.version + ' (' + a.released + ')'], ['about.author', a.author.fullName], ['about.role', a.author.role[L]], ['about.affil', a.affiliation[L]], ['about.operator', a.operator.name + ' (' + a.operator.role[L] + ')'], ['about.licenseL', a.license], ['about.url', a.url]].concat(a.doi ? [['DOI', 'https://doi.org/' + a.doi], ['Zenodo', a.zenodo]] : []);
+    var rows = [['about.version', a.version + ' (' + a.released + ')'], ['about.author', a.author.fullName], ['about.role', a.author.role[L]], ['about.affil', a.affiliation[L]], ['about.operator', a.operator.name + ' (' + a.operator.role[L] + ')'], ['about.licenseL', a.license], ['about.url', a.url]].concat(a.doi ? [['DOI', 'https://doi.org/' + a.doi], ].concat(a.zenodo ? [['Zenodo', a.zenodo]] : []) : []);
     modal(t('about.title'), h('div', { class: 'about-box' },
       h('div', { class: 'welcome-head' }, h('div', { class: 'logo big', html: document.getElementById('logoSvg').innerHTML }), h('div', null, h('h2', { text: a.name }), h('p', { class: 'muted', text: t('app.tagline') }))),
       h('table', { class: 'kv' }, h('tbody', null, rows.map(function (r) { return h('tr', null, h('th', { text: /\./.test(r[0]) ? t(r[0]) : r[0] }), h('td', null, /^https?:/.test(r[1]) ? h('a', { href: r[1], target: '_blank', rel: 'noopener', text: r[1] }) : r[1])); }))),

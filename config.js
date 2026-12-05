@@ -27,7 +27,11 @@ window.ARSITU_CONFIG = {
   },
 
   // 6) Kontak (opsional) untuk tombol bantuan: nomor WhatsApp (format 62…) dan email.
-  contact: { whatsapp: '', email: '' }
+  contact: { whatsapp: '', email: '' },
+
+  // 7) DOI Zenodo ARsitu (dialog Kutip di Stats dan Q, menu Tentang, footer portal). Kosongkan bila belum ada.
+  doi: '10.5281/zenodo.24861373',
+  zenodoUrl: 'https://zenodo.org/records/24861373'
 
   // Harga dan tautan pembayaran Mayar diatur di lembar "paket" pada spreadsheet server (bukan di sini).
 };
