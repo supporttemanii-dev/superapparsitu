@@ -1,4 +1,4 @@
-# ARsitu — aplikasi riset terpadu
+# ARsitu, aplikasi riset terpadu
 
 **ARsitu** = *AR* (Anom Harjana & Rita Primayuni) + *in situ* (riset langsung di lapangan).
 Satu aplikasi web, satu akun, tiga modul:
@@ -44,8 +44,8 @@ collect/                   ARsitu Collect (PWA: index.html, js/, css/, sw.js, ma
 stats/, q/                 Hasil build ARsitu Stats & ARsitu Q (index.html satu berkas + contoh-data)
 modules/stats, modules/q   Kode sumber Stats & Q (src/, web/build-web.js, test/)
 modules/shared/diagram.js  Kanvas diagram interaktif bersama (SEM Builder, peta Q); disalin ke src/ kedua modul saat build
-server/                    Kode.gs (server pusat) & Konektor.gs. Konektor.gs + appsscript.json DIBACA aplikasi untuk pemasangan otomatis — jangan dihapus
-dev/                       Server pengembangan lokal (meniru Apps Script di Node) — tanpa akun Google
+server/                    Kode.gs (server pusat) & Konektor.gs. Konektor.gs + appsscript.json DIBACA aplikasi untuk pemasangan otomatis, jangan dihapus
+dev/                       Server pengembangan lokal (meniru Apps Script di Node), tanpa akun Google
 test/                      Uji server, konektor, dan mesin formulir Collect
 privasi.html, syarat.html, LICENSE.txt, NOTICE.txt
 ```
@@ -62,16 +62,16 @@ privasi.html, syarat.html, LICENSE.txt, NOTICE.txt
    git remote add origin https://github.com/USERNAME/arsitu.git
    git push -u origin main
    ```
-   (Tanpa Git: *Add file › Upload files*, seret semua isi folder, termasuk `.nojekyll`, `.gitignore`, `.github`.)
-3. **Settings › Pages** › *Deploy from a branch* › `main` / `/ (root)` › Save. Situs aktif di `https://USERNAME.github.io/arsitu/`.
+   (Tanpa Git: *Add file > Upload files*, seret semua isi folder, termasuk `.nojekyll`, `.gitignore`, `.github`.)
+3. **Settings > Pages** > *Deploy from a branch* > `main` / `/ (root)` > Save. Situs aktif di `https://USERNAME.github.io/arsitu/`.
 4. Edit `config.js` langsung di GitHub (ikon pensil): `googleClientId`, `serverUrl`, `collectTemplateUrl`, `publicUrl`. Commit.
-5. Domain sendiri (nanti): Settings › Pages › Custom domain, lalu perbarui `publicUrl` di `config.js`, `APP_URL` di Kode.gs, dan
+5. Domain sendiri (nanti): Settings > Pages > Custom domain, lalu perbarui `publicUrl` di `config.js`, `APP_URL` di Kode.gs, dan
    *Authorized JavaScript origins* di Google Cloud.
 
 ## Mencoba di komputer sendiri (tanpa Google)
 
 ```bash
-npm run dev          # http://localhost:8080 — server pusat & konektor tiruan berjalan di memori
+npm run dev          # http://localhost:8080, server pusat & konektor tiruan berjalan di memori
 ```
 Daftar dengan email apa saja; kode verifikasi tercetak di terminal. Langganan uji: buka
 `http://localhost:8080/mock-grant?email=<email>&mod=all&months=1`. Saat menghubungkan proyek Collect, pakai URL
@@ -98,5 +98,5 @@ Harjana, N. P. A., & Primayuni, N. L. P. R. (2026). *ARsitu: An integrated web p
 
 ## Lisensi
 
-Hak cipta © 2026 Anom Harjana & Rita Primayuni. Perangkat lunak berpemilik — lihat `LICENSE.txt`.
+Hak cipta © 2026 Anom Harjana & Rita Primayuni. Perangkat lunak berpemilik, lihat `LICENSE.txt`.
 Repositori publik hanya untuk hosting GitHub Pages dan tidak memberi hak sumber terbuka. Komponen pihak ketiga: `NOTICE.txt`.
