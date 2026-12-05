@@ -1,13 +1,14 @@
 {
-  "name": "arsitu-stats",
-  "version": "4.4.0",
-  "description": "ARsitu Stats: statistical analysis, health modelling, health economics and maps (Bahasa Indonesia & English).",
+  "name": "arsitu-q",
+  "version": "1.1.0",
+  "description": "ARsitu Q: qualitative data analysis: coding, queries, matrices, inter-coder reliability, visualisations, reports, REFI-QDA (Bahasa Indonesia & English).",
   "private": true,
   "license": "SEE LICENSE IN ../../LICENSE.txt",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "build": "node web/build-web.js",
-    "validate": "PJS_VALIDATION=1 node --test --test-concurrency=1 test/stats.test.js test/stats-adv.test.js test/geo.test.js && node test/make_validation.js"
+    "build:samples": "node web/build-samples.js",
+    "reference": "python3 test/make_reference.py"
   },
   "engines": {
     "node": ">=20"
