@@ -176,3 +176,13 @@ table.tbl td { padding: 10px; border-bottom: 1px solid #edf3f3; vertical-align: 
   .form-row { grid-template-columns: 1fr; }
   .top .brand img { height: 28px; }
 }
+
+/* small phones (v1.1): keep every header control on screen */
+@media (max-width: 420px) {
+  .top .wrap { gap: 8px; }
+  .top .brand img { height: 24px; }
+  .lang button { padding: 4px 7px; }
+  .ars-switch-btn { width: 34px; height: 34px; }
+  .acct-btn { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 350px) { .lang { display: none; } }

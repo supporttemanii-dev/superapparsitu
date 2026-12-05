@@ -258,21 +258,35 @@
   }
   // module switcher shown in every app's top bar
   function moduleMenu(current) {
+    // The menu is attached to <body> with fixed positioning so that it is never clipped by a scrolling or
+    // overflow-hidden top bar; on small screens it opens as a bottom sheet with a backdrop.
     var wrap = el('div', { class: 'ars-switch' });
-    var btn = el('button', { type: 'button', class: 'ars-switch-btn', title: L('Modul ARsitu', 'ARsitu modules'), 'aria-label': L('Modul ARsitu', 'ARsitu modules'), html: icon('grid') });
-    var menu = null;
-    function close() { if (menu) { menu.remove(); menu = null; document.removeEventListener('click', outside, true); } }
-    function outside(e) { if (menu && !wrap.contains(e.target)) close(); }
+    var btn = el('button', { type: 'button', class: 'ars-switch-btn', title: L('Modul ARsitu', 'ARsitu modules'), 'aria-label': L('Modul ARsitu', 'ARsitu modules'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: icon('grid') });
+    var menu = null, back = null;
+    function close() { if (menu) { menu.remove(); menu = null; } if (back) { back.remove(); back = null; } btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', close); }
+    function outside(e) { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) close(); }
+    function onKey(e) { if (e.key === 'Escape') { close(); btn.focus(); } }
     btn.addEventListener('click', function () {
       if (menu) return close();
-      menu = el('div', { class: 'ars-switch-menu', role: 'menu' },
-        el('a', { href: BASE }, el('span', { class: 'ars-dot home', text: 'AR' }), el('span', null, 'Beranda ARsitu'.replace('Beranda', L('Beranda', 'Home')), el('small', { text: L('Akun, langganan & bantuan', 'Account, plans & help') }))),
+      var sheet = window.innerWidth <= 640 || window.innerHeight <= 480;
+      menu = el('div', { class: 'ars-switch-menu' + (sheet ? ' sheet' : ''), role: 'menu' },
+        sheet ? el('div', { class: 'ars-switch-head' }, el('strong', { text: L('Modul ARsitu', 'ARsitu modules') }), el('button', { type: 'button', class: 'ars-switch-x', 'aria-label': L('Tutup', 'Close'), text: '×', onclick: close })) : null,
+        el('a', { href: BASE, role: 'menuitem' }, el('span', { class: 'ars-dot home', text: 'AR' }), el('span', null, L('Beranda ARsitu', 'ARsitu home'), el('small', { text: L('Akun, langganan & bantuan', 'Account, plans & help') }))),
         Object.keys(MODULES).map(function (k) {
           var m = MODULES[k];
-          return el('a', { href: BASE + m.path, 'aria-current': k === current ? 'page' : null, style: k === current ? 'background:#E6F3F2' : null },
+          return el('a', { href: BASE + m.path, role: 'menuitem', 'aria-current': k === current ? 'page' : null, style: k === current ? 'background:#E6F3F2' : null },
             el('span', { class: 'ars-dot ' + k, text: m.short }), el('span', null, m.name, el('small', { text: L(m.id, m.en) })));
         }));
-      wrap.appendChild(menu); setTimeout(function () { document.addEventListener('click', outside, true); }, 0);
+      if (sheet) { back = el('div', { class: 'ars-switch-back', onclick: close }); document.body.appendChild(back); }
+      document.body.appendChild(menu);
+      if (!sheet) {
+        var r = btn.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+        var left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8)), top = r.bottom + 6;
+        if (top + mh > window.innerHeight - 8) top = Math.max(8, window.innerHeight - mh - 8);
+        menu.style.left = left + 'px'; menu.style.top = top + 'px';
+      }
+      btn.setAttribute('aria-expanded', 'true');
+      setTimeout(function () { document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', onKey, true); window.addEventListener('resize', close); var f = menu && menu.querySelector('a'); if (f) f.focus(); }, 0);
     });
     wrap.appendChild(btn);
     return wrap;

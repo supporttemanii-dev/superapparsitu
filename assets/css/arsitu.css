@@ -63,7 +63,13 @@
 
 /* ---------- top bar module switcher (shared) ---------- */
 .ars-switch { position: relative; }
-.ars-switch-menu { position: absolute; right: 0; top: calc(100% + 6px); background: #fff; border: 1px solid var(--ars-line); border-radius: 12px; box-shadow: var(--ars-shadow); padding: 6px; min-width: 240px; z-index: 9000; }
+.ars-switch-menu { position: fixed; background: #fff; border: 1px solid var(--ars-line); border-radius: 12px; box-shadow: var(--ars-shadow); padding: 6px; min-width: 240px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; z-index: 9000; }
+.ars-switch-menu.sheet { left: 0; right: 0; bottom: 0; top: auto; min-width: 0; max-width: none; border-radius: 16px 16px 0 0; padding: 8px 8px calc(12px + env(safe-area-inset-bottom)); animation: arsUp .18s ease-out; }
+.ars-switch-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 10px; font: 600 15px var(--ars-head); color: var(--ars-ink); }
+.ars-switch-x { border: 0; background: none; font-size: 24px; line-height: 1; color: var(--ars-muted); cursor: pointer; width: 36px; height: 36px; }
+.ars-switch-back { position: fixed; inset: 0; background: rgba(11, 42, 44, .35); z-index: 8999; }
+.ars-switch-menu.sheet a { padding: 12px 10px; }
+@keyframes arsUp { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 .ars-switch-menu a { display: flex; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 8px; color: var(--ars-ink); text-decoration: none; font: 500 13.5px var(--ars-font); }
 .ars-switch-menu a:hover { background: var(--ars-tint-2); }
 .ars-switch-menu a small { display: block; color: var(--ars-muted); font-weight: 400; font-size: 12px; }

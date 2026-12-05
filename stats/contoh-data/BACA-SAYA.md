@@ -22,3 +22,12 @@ Kalkulator yang tidak butuh dataset (buka dari menu **Analisis** tanpa membuka d
 | `contoh_peta_titik.csv` | Peta titik, kepadatan, dan klaster: 420 lokasi kasus di Bali dengan `lintang`, `bujur`, `penyakit`, `umur`, `rawat_inap` |
 
 Semua data peta di atas sintetis (bukan data resmi).
+
+## Data contoh v4.4 (SEM dan uji lanjutan)
+
+| Berkas | Coba untuk |
+|---|---|
+| `contoh_sem.csv` | 320 ibu. **CFA / CB-SEM / PLS-SEM**: butir Likert 1-5 `PG1`-`PG3` (pengetahuan), `SK1`-`SK4` (sikap), `NS1`-`NS3` (norma subjektif), `NI1`-`NI3` (niat), `PR1`-`PR3` (perilaku) · **Reliabilitas** (`SK1`-`SK4`) · **Analisis jalur dan IV/2SLS**: `jarak_km` (instrumen) memengaruhi `kunjungan_anc`, lalu `berat_lahir`, kovariat `pendapatan_jt`, `umur` · **Regresi robust, diagnostik, regresi kuantil** (`berat_lahir`, `biaya_obat_rb`) · **Tobit** (`biaya_obat_rb`, tersensor di 0) · **Probit** (`imunisasi_lengkap` = Ya) · **Uji normalitas** |
+| `contoh_panel.csv` | 40 puskesmas × 6 tahun (2019-2024). **Data panel FE/RE/Hausman** (`cakupan_imunisasi` ~ `anggaran_jt`, `jumlah_kader`, `rasio_dokter`, unit `puskesmas`, waktu `tahun`) · **Model campuran** (kelompok `puskesmas`, kemiringan acak `tahun_ke`) · **Difference-in-differences** (`program` = Ya × `pasca` = Ya, klaster `puskesmas`) |
+
+Uji post-hoc (Tukey, Games-Howell, Dunn) dan skor kecenderungan (PSM/IPW) dapat dicoba dengan `contoh_lanjutan.csv` (`td_bulan6` menurut `fasilitas`; perlakuan `kelompok` = Intervensi dengan kovariat `umur`, `imt`, `merokok`).
