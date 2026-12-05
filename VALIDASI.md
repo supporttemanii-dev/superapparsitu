@@ -1,31 +1,108 @@
-# Validasi ARsitu Q
+# Laporan validasi ARsitu Stats 4.3.0
 
-Perhitungan kuantitatif di ARsitu Q diuji otomatis setiap kali kode berubah (`npm test`, GitHub Actions). Nilai rujukan dibuat dengan `npm run reference` (`test/make_reference.py`) dan disimpan di `test/reference.json`.
+Setiap prosedur statistik dibandingkan secara otomatis dengan perangkat lunak rujukan yang diakui (SciPy, statsmodels, lifelines, scikit-learn, pingouin, factor_analyzer, PySAL) menggunakan data uji yang sama. Tabel menunjukkan jumlah nilai yang dibandingkan dan selisih relatif terbesar, |nilai ARsitu − nilai rujukan| / max(1, |nilai rujukan|).
 
-| Prosedur | Rujukan | Kasus uji | Toleransi | Hasil |
-|---|---|---|---|---|
-| Kappa Cohen per sumber (unit karakter, seperti NVivo) | scikit-learn `cohen_kappa_score` | 12 skenario acak, 1–3 sumber, 2 peneliti | 1e-9 | sama |
-| Kappa Cohen gabungan antar sumber dan persentase kesepakatan | scikit-learn, NumPy | 12 skenario | 1e-9 | sama |
-| Alfa Krippendorff (nominal), 2–4 peneliti | paket Python `krippendorff` (unit per karakter) | 10 skenario | 1e-9 | sama |
-| Pengelompokan hierarkis (complete, average/UPGMA, single) | SciPy `linkage` | 6 matriks jarak × 3 metode | 1e-6 | sama |
-| Korelasi Pearson (kemiripan kata) | NumPy `corrcoef` | 5 pasang vektor | 1e-12 | sama |
+| Prosedur | Rujukan | Nilai dibandingkan | Selisih relatif terbesar |
+|---|---|---:|---:|
+| Distribusi peluang (normal, t, χ², F, beta, gamma) | SciPy | 6 | 2.9 × 10^−13 |
+| Statistik deskriptif dan uji Shapiro-Wilk | SciPy | 10 | 1.4 × 10^−14 |
+| Uji t, Levene, Mann-Whitney, Wilcoxon | SciPy | 17 | 6.5 × 10^−15 |
+| ANOVA, Welch ANOVA, Kruskal-Wallis | SciPy, statsmodels | 7 | 2.1 × 10^−15 |
+| Chi-square, Fisher, tabel 2×2, IK Wilson | SciPy, statsmodels | 13 | 5.2 × 10^−16 |
+| Kurva ROC, AUC, SE DeLong | scikit-learn, DeLong (1988) | 2 | 1.1 × 10^−16 |
+| Korelasi Pearson dan Spearman | SciPy | 4 | 9.7 × 10^−16 |
+| Regresi linear berganda | statsmodels | 12 | 5.7 × 10^−15 |
+| Regresi logistik biner | statsmodels | 12 | 9.9 × 10^−10 |
+| Kaplan-Meier dan uji log-rank | lifelines | 109 | 3.2 × 10^−15 |
+| Regresi Poisson dengan offset | statsmodels | 9 | 9.2 × 10^−12 |
+| Regresi binomial negatif (NB2) | statsmodels | 8 | 1.3 × 10^−5 |
+| Regresi logistik ordinal | statsmodels OrderedModel | 8 | 1.7 × 10^−8 |
+| Regresi logistik multinomial | statsmodels MNLogit | 14 | 1.7 × 10^−10 |
+| ANOVA faktorial dan ANCOVA (JK tipe III) | statsmodels anova_lm | 7 | 1.0 × 10^−14 |
+| ANOVA berulang, Mauchly, Friedman | pingouin, SciPy | 9 | 1.6 × 10^−4 |
+| Regresi Cox (Efron) | lifelines | 6 | 6.1 × 10^−7 |
+| Tabel kehidupan aktuarial | perhitungan rujukan / reference calculation | 16 | 0 |
+| Besar sampel dan power | statsmodels | 1 | 1.6 × 10^−13 |
+| Analisis faktor/PCA, KMO, Bartlett, varimax | factor_analyzer, NumPy | 32 | 4.4 × 10^−6 |
+| Klaster K-means | scikit-learn | 1 | 2.3 × 10^−16 |
+| Analisis diskriminan | scikit-learn | 2 | 1.1 × 10^−16 |
+| Analisis mediasi (Sobel) | statsmodels | 5 | 3.9 × 10^−16 |
+| Mantel-Haenszel dan Breslow-Day | statsmodels StratifiedTable | 8 | 8.8 × 10^−16 |
+| Angka insidensi, standardisasi, SMR | SciPy, perhitungan rujukan | 9 | 3.7 × 10^−13 |
+| Model SEIR | SciPy solve_ivp | 10 | 2.8 × 10^−9 |
+| Harapan hidup, DALY, Markov, dampak anggaran | perhitungan rujukan / reference calculation | 16 | 1.9 × 10^−16 |
+| Efektivitas biaya (frontier, dominasi) | perhitungan rujukan / reference calculation | 2 | 0 |
+| Bobot queen, Moran's I, LISA, Getis-Ord Gi* | PySAL esda, libpysal | 1036 | 1.5 × 10^−14 |
+| Klasifikasi peta (kuantil, Jenks) | mapclassify | 12 | 0 |
 
-ARsitu Q menggabungkan karakter yang berurutan dengan status coding yang sama menjadi satu unit berbobot. Hasilnya identik dengan perhitungan per karakter, tetapi jauh lebih cepat untuk transkrip panjang.
+Total 1403 nilai dibandingkan; selisih relatif terbesar 1.6 × 10^−4. Selisih yang lebih besar dari 10^−6 terjadi pada Mauchly p (pingouin memakai koreksi aproksimasi orde lebih tinggi, ARsitu memakai χ² standar seperti SPSS), rotasi varimax (batas konvergensi iteratif), dan binomial negatif (estimasi α secara iteratif).
 
-## Pengecekan silang dengan R
+Cara mengulang: `pip install -r` paket di test/make_reference*.py, jalankan skrip tersebut, lalu `npm run validate`.
 
-Paket **Migrasi ke RStudio** berisi `analisis_kualitatif.R`. Skrip itu menghitung ulang angka-angka berikut di R lalu membandingkannya dengan ARsitu Q memakai fungsi `cek()`. Proyek contoh "Pengalaman pasien hipertensi" diuji di R 4.5.3:
+## English
 
-| Langkah | Hasil |
-|---|---|
-| Frekuensi kata (20 teratas, tanpa kata umum) | [OK] |
-| Referensi per kode (segmen digabung) | [OK] |
-| Tabulasi silang kasus × kode induk menurut atribut | [OK] |
-| Kappa Cohen per kode | [OK] |
-| Alfa Krippendorff per kode | [OK] |
+Every statistical procedure is compared automatically with established reference software using the same test data. The table lists the number of compared values and the largest relative difference.
 
-## Yang tidak divalidasi secara numerik
+| Procedure | Reference | Values compared | Largest relative difference |
+|---|---|---:|---:|
+| Probability distributions (normal, t, χ², F, beta, gamma) | SciPy | 6 | 2.9 × 10^−13 |
+| Descriptives and Shapiro-Wilk test | SciPy | 10 | 1.4 × 10^−14 |
+| t-tests, Levene, Mann-Whitney, Wilcoxon | SciPy | 17 | 6.5 × 10^−15 |
+| ANOVA, Welch ANOVA, Kruskal-Wallis | SciPy, statsmodels | 7 | 2.1 × 10^−15 |
+| Chi-square, Fisher, 2×2 tables, Wilson CI | SciPy, statsmodels | 13 | 5.2 × 10^−16 |
+| ROC curve, AUC, DeLong SE | scikit-learn, DeLong (1988) | 2 | 1.1 × 10^−16 |
+| Pearson and Spearman correlation | SciPy | 4 | 9.7 × 10^−16 |
+| Multiple linear regression | statsmodels | 12 | 5.7 × 10^−15 |
+| Binary logistic regression | statsmodels | 12 | 9.9 × 10^−10 |
+| Kaplan-Meier and log-rank test | lifelines | 109 | 3.2 × 10^−15 |
+| Poisson regression with offset | statsmodels | 9 | 9.2 × 10^−12 |
+| Negative binomial regression (NB2) | statsmodels | 8 | 1.3 × 10^−5 |
+| Ordinal logistic regression | statsmodels OrderedModel | 8 | 1.7 × 10^−8 |
+| Multinomial logistic regression | statsmodels MNLogit | 14 | 1.7 × 10^−10 |
+| Factorial ANOVA and ANCOVA (type III SS) | statsmodels anova_lm | 7 | 1.0 × 10^−14 |
+| Repeated-measures ANOVA, Mauchly, Friedman | pingouin, SciPy | 9 | 1.6 × 10^−4 |
+| Cox regression (Efron) | lifelines | 6 | 6.1 × 10^−7 |
+| Actuarial life table | perhitungan rujukan / reference calculation | 16 | 0 |
+| Sample size and power | statsmodels | 1 | 1.6 × 10^−13 |
+| Factor analysis/PCA, KMO, Bartlett, varimax | factor_analyzer, NumPy | 32 | 4.4 × 10^−6 |
+| K-means clustering | scikit-learn | 1 | 2.3 × 10^−16 |
+| Discriminant analysis | scikit-learn | 2 | 1.1 × 10^−16 |
+| Mediation analysis (Sobel) | statsmodels | 5 | 3.9 × 10^−16 |
+| Mantel-Haenszel and Breslow-Day | statsmodels StratifiedTable | 8 | 8.8 × 10^−16 |
+| Incidence rates, standardisation, SMR | SciPy, perhitungan rujukan | 9 | 3.7 × 10^−13 |
+| SEIR model | SciPy solve_ivp | 10 | 2.8 × 10^−9 |
+| Life expectancy, DALY, Markov, budget impact | perhitungan rujukan / reference calculation | 16 | 1.9 × 10^−16 |
+| Cost-effectiveness (frontier, dominance) | perhitungan rujukan / reference calculation | 2 | 0 |
+| Queen weights, Moran's I, LISA, Getis-Ord Gi* | PySAL esda, libpysal | 1036 | 1.5 × 10^−14 |
+| Map classification (quantile, Jenks) | mapclassify | 12 | 0 |
 
-- **Sentimen, tema otomatis, dan saran pola** adalah alat bantu heuristik. Kamus sentimen bahasa Indonesia dan aturan stemming ditulis khusus untuk ARsitu Q dan diuji pada contoh-contoh di `test/text.test.js` (negasi, penguat, bentuk kata turunan). Hasilnya ditandai sebagai saran dan wajib ditinjau peneliti.
-- **Saran AI** bergantung pada model yang dipilih pengguna dan selalu masuk sebagai saran untuk ditinjau.
-- **Interoperabilitas REFI-QDA**: ekspor lalu impor ulang `.qdpx` diuji agar kode, coding (termasuk posisi teks dengan emoji), kasus, atribut, memo, anotasi, dan set tetap sama (`test/io.test.js`).
+In total 1403 values were compared; the largest relative difference is 1.6 × 10^−4.
+
+## ARsitu Stats 4.4: SEM, PLS-SEM, dan uji lanjutan / SEM, PLS-SEM and advanced tests
+
+Mesin baru divalidasi terhadap pustaka rujukan Python dengan `test/make_reference_sem.py` (menghasilkan `test/reference_sem.json`) dan diuji otomatis oleh `test/stats-sem.test.js` pada data `contoh_sem.csv`, `contoh_panel.csv`, dan `contoh_lanjutan.csv`.
+The new engines are validated against Python reference libraries with `test/make_reference_sem.py` (writes `test/reference_sem.json`) and tested automatically by `test/stats-sem.test.js`.
+
+| Prosedur / Procedure | Rujukan / Reference | Selisih relatif terbesar / Largest relative difference |
+|---|---|---|
+| CB-SEM (ML): estimasi, SE, β, χ², df, TLI | semopy 2.3 (MLW) | < 1 × 10^−3 (konvergensi semopy) |
+| Analisis jalur rekursif, efek tidak langsung a×b | OLS per persamaan (statsmodels) | < 1 × 10^−6 |
+| PLS-SEM: koefisien jalur, bobot, muatan (path weighting, mode A) | implementasi Lohmöller independen (NumPy) | < 1 × 10^−5 |
+| OLS, SE robust HC1/HC3, SE klaster CR1 | statsmodels | < 1 × 10^−9 |
+| VIF, Breusch-Pagan (hettest), Koenker, White, RESET, Durbin-Watson | statsmodels | < 1 × 10^−9 |
+| Distribusi rentang terstudentisasi (ptukey, qtukey) | SciPy studentized_range | < 1 × 10^−9 |
+| Tukey HSD, Games-Howell, Dunn | pingouin, scikit-posthocs | < 1 × 10^−6 (Tukey < 1 × 10^−3, pembulatan pingouin) |
+| Model campuran REML/ML, intersep dan kemiringan acak | statsmodels MixedLM | log-likelihood < 1 × 10^−6 |
+| Panel FE, RE (Swamy-Arora), uji F u_i | linearmodels | < 1 × 10^−6 |
+| IV/2SLS, SE robust, Wu-Hausman, Sargan | linearmodels | < 1 × 10^−9 |
+| Regresi kuantil (IRLS, SE Powell) | statsmodels QuantReg | < 1 × 10^−6 |
+| Tobit | MLE langsung dengan SciPy | < 1 × 10^−4 |
+| Probit dan efek marginal rata-rata (kontinu dan diskret) | statsmodels Probit, get_margeff | < 1 × 10^−5 |
+| D'Agostino, Anscombe-Glynn, K², Jarque-Bera, Anderson-Darling, Lilliefors, Shapiro-Wilk | SciPy, statsmodels | < 1 × 10^−7 |
+| Cronbach α, skor kecenderungan, IPW ATE, ATT pencocokan | pingouin, statsmodels, perhitungan rujukan | < 1 × 10^−8 |
+
+Perbedaan konvensi yang disengaja / Deliberate convention differences:
+* SE efek tetap model campuran memakai rumus bersyarat σ²(X'V⁻¹X)⁻¹ seperti lme4 dan Stata; statsmodels memakai Hessian penuh (selisih sekitar 1%). / Mixed-model fixed-effect SEs use the conditional formula as lme4 and Stata do.
+* F tahap pertama IV memakai N − k seperti Stata (linearmodels memakai N). / The IV first-stage F uses N − k as in Stata.
+* Untuk model kemiringan acak, optimizer bawaan statsmodels (BFGS) tidak konvergen pada data contoh; dengan Nelder-Mead hasil statsmodels identik dengan aplikasi. / For the random-slope model statsmodels' default optimizer does not converge on the sample data; with Nelder-Mead it matches the app.
+* Paket Python `plspm` memberi bobot berbeda dari algoritma Lohmöller standar (dan tidak lagi kompatibel dengan pandas terbaru), sehingga PLS-SEM dibandingkan dengan implementasi independen. / The Python `plspm` package deviates from the standard Lohmöller algorithm, so PLS-SEM is compared with an independent implementation.
