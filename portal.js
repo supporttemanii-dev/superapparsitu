@@ -48,7 +48,7 @@
     var en = A.lang() === 'en';
     $$('[data-i]').forEach(function (n) { var k = n.dataset.i, v = en ? (EN[k] || ID[k]) : ID[k]; if (v === undefined) return; if (n.hasAttribute('data-html')) n.innerHTML = v; else n.textContent = v; });
     $$('.lang button').forEach(function (b) { b.classList.toggle('on', b.dataset.lang === A.lang()); b.setAttribute('aria-pressed', b.dataset.lang === A.lang()); });
-    document.title = en ? 'ARsitu: Integrated research app: Collect, Stats, Q' : 'ARsitu: Aplikasi riset terpadu: Collect, Stats, Q';
+    document.title = en ? 'ARsitu: Integrated research app (Collect, Stats, Q)' : 'ARsitu: Aplikasi riset terpadu (Collect, Stats, Q)';
     renderAcct(); renderPlans(); if (!$('#member').hidden) renderMember();
   }
   $$('.lang button').forEach(function (b) { b.addEventListener('click', function () { A.setLang(b.dataset.lang); applyLang(); }); });
