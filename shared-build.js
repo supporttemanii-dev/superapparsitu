@@ -19,8 +19,8 @@ function head(mod, title, description) {
 // window.PRIMAJANA_CONFIG is the settings object the module code was written for; it is filled from ARSITU_CONFIG.
 function bridge(mod, version) {
   const map = mod === 'stats'
-    ? "{ googleClientId: C.googleClientId || '', serverUrl: C.serverUrl || '', freeRows: Number(F.rows) || 30, doi: (C.stats && C.stats.doi) || '', publicUrl: base + 'stats/', version: " + JSON.stringify(version) + ' }'
-    : "{ googleClientId: C.googleClientId || '', serverUrl: C.serverUrl || '', freeLimits: { projects: Number(F.projects) || 1, sources: Number(F.sources) || 3, words: Number(F.words) || 10000, mediaMinutes: Number(F.mediaMinutes) || 10 }, doi: (C.q && C.q.doi) || '', zenodo: '', publicUrl: base + 'q/', version: " + JSON.stringify(version) + ' }';
+    ? "{ googleClientId: C.googleClientId || '', serverUrl: C.serverUrl || '', freeRows: Number(F.rows) || 30, doi: (C.stats && C.stats.doi) || C.doi || '', zenodo: C.zenodoUrl || '', publicUrl: base + 'stats/', version: " + JSON.stringify(version) + ' }'
+    : "{ googleClientId: C.googleClientId || '', serverUrl: C.serverUrl || '', freeLimits: { projects: Number(F.projects) || 1, sources: Number(F.sources) || 3, words: Number(F.words) || 10000, mediaMinutes: Number(F.mediaMinutes) || 10 }, doi: (C.q && C.q.doi) || C.doi || '', zenodo: C.zenodoUrl || '', publicUrl: base + 'q/', version: " + JSON.stringify(version) + ' }';
   return '<script src="../config.js"></script>\n<script>\n(function () {\n  var C = window.ARSITU_CONFIG || {}, F = (C.free && C.free.' + mod + ') || {}, base = C.publicUrl || \'https://arsitu.id/\';\n' +
     '  window.PRIMAJANA_CONFIG = ' + map + ';\n})();\n</script>\n<script src="../assets/js/arsitu.js"></script>\n' +
     // ARsitu module switcher in the top bar

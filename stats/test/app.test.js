@@ -110,11 +110,11 @@ test('about: version, citation formats and share links', () => {
   assert.strictEqual(P.about.version, pkg.version);
   P.i18n.setLang('id');
   const c = P.about.citations(new Date(2026, 11, 1));
-  assert.strictEqual(c.apa, 'Harjana, N. P. A., & Primayuni, R. (2026). ARsitu Stats (Versi ' + pkg.version + ') [Perangkat lunak komputer]. ARsitu. https://arsitu.id/stats/');
-  assert.ok(/author    = \{Harjana, N\. P\. A\. and Primayuni, R\.\}/.test(c.bibtex) && /AU  - Primayuni, R\./.test(c.ris), 'both authors in BibTeX and RIS');
+  assert.strictEqual(c.apa, 'Harjana, N. P. A., & Primayuni, N. L. P. R. (2026). ARsitu Stats (Versi ' + pkg.version + ') [Perangkat lunak komputer]. ARsitu. https://arsitu.id/stats/');
+  assert.ok(/author    = \{Harjana, N\. P\. A\. and Primayuni, N\. L\. P\. R\.\}/.test(c.bibtex) && /AU  - Primayuni, N\. L\. P\. R\./.test(c.ris), 'both authors in BibTeX and RIS');
   assert.strictEqual(P.about.author.fullName, 'Anom Harjana & Rita Primayuni');
   assert.strictEqual(P.about.operator.name, 'ARsitu');
-  assert.ok(/^Harjana NPA, Primayuni R\. ARsitu Stats \[Internet\]/.test(c.vancouver) && /diakses 2026 Dec 1/.test(c.vancouver));
+  assert.ok(/^Harjana NPA, Primayuni NLPR\. ARsitu Stats \[Internet\]/.test(c.vancouver) && /diakses 2026 Dec 1/.test(c.vancouver));
   assert.ok(/@software\{harjana2026arsitu,/.test(c.bibtex) && /version   = \{4\./.test(c.bibtex));
   assert.ok(c.ris.startsWith('TY  - COMP') && c.ris.endsWith('ER  - '));
   P.i18n.setLang('en');

@@ -1699,7 +1699,7 @@
   }
   function openAbout() {
     var a = P.about, L = P.i18n.lang === 'en' ? 'en' : 'id';
-    var rows = [['about.version', a.version + ' (' + a.released + ')'], ['about.author', a.author.fullName], ['about.role', a.author.role[L]], ['about.affil', a.affiliation[L]], ['about.operator', a.operator.name + ' (' + a.operator.role[L] + ')'], ['about.licenseL', a.license], ['about.url', a.url]].concat(a.doi ? [['DOI', 'https://doi.org/' + a.doi], ['Zenodo', a.zenodo]] : []);
+    var rows = [['about.version', a.version + ' (' + a.released + ')'], ['about.author', a.author.fullName], ['about.role', a.author.role[L]], ['about.affil', a.affiliation[L]], ['about.operator', a.operator.name + ' (' + a.operator.role[L] + ')'], ['about.licenseL', a.license], ['about.url', a.url]].concat(a.doi ? [['DOI', 'https://doi.org/' + a.doi], ].concat(a.zenodo ? [['Zenodo', a.zenodo]] : []) : []);
     modal(t('about.title'), h('div', { class: 'about-box' },
       h('div', { class: 'welcome-head' }, h('div', { class: 'logo big', html: document.getElementById('logoSvg').innerHTML }), h('div', null, h('h2', { text: a.name }), h('p', { class: 'muted', text: t('app.tagline') }))),
       h('table', { class: 'kv' }, h('tbody', null, rows.map(function (r) { return h('tr', null, h('th', { text: /\./.test(r[0]) ? t(r[0]) : r[0] }), h('td', null, /^https?:/.test(r[1]) ? h('a', { href: r[1], target: '_blank', rel: 'noopener', text: r[1] }) : r[1])); }))),
