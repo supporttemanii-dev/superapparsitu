@@ -1,0 +1,644 @@
+<script>
+/*
+ * ARsitu Stats: structural equation modelling engines.
+ *   PJS.sem.parse(text)                      lavaan-style model syntax (=~, <~, ~, ~~, :=, labels a*x, fixed values 1*x)
+ *   PJS.sem.fit(model, data, opts)           covariance-based SEM by maximum likelihood (RAM formulation):
+ *                                            CFA, full SEM and path analysis; expected-information SEs, standardised
+ *                                            solution, R2, direct/indirect/total effects, fit indices, modification indices,
+ *                                            reliability (alpha, omega, CR, AVE), Fornell-Larcker, HTMT, percentile bootstrap.
+ *   PJS.sem.pls(model, data, opts)           PLS-SEM (path weighting scheme, mode A/B) as in SmartPLS: outer loadings and
+ *                                            weights, path coefficients, R2, f2, VIF, rho_A, CR, AVE, HTMT, Fornell-Larcker,
+ *                                            cross loadings, SRMR, Q2predict (k-fold) and bootstrapping.
+ * Identification and defaults follow Stata's sem and lavaan's sem(): the first indicator of each factor has loading 1,
+ * every variable has a free (residual) variance, and all exogenous variables (latent and observed) covary freely.
+ */
+var PJS = (typeof PJS !== 'undefined') ? PJS : {};
+(function (P) {
+  'use strict';
+  var S = P.stats;
+
+  // ------------------------------------------------------------------ small linear algebra
+  function zeros(r, c) { var m = new Array(r); for (var i = 0; i < r; i++) { m[i] = new Array(c); for (var j = 0; j < c; j++) m[i][j] = 0; } return m; }
+  function eye(n) { var m = zeros(n, n); for (var i = 0; i < n; i++) m[i][i] = 1; return m; }
+  function mul(A, B) {
+    var n = A.length, m = B[0].length, k = B.length, C = zeros(n, m);
+    for (var i = 0; i < n; i++) { var Ai = A[i], Ci = C[i]; for (var t = 0; t < k; t++) { var a = Ai[t]; if (a === 0) continue; var Bt = B[t]; for (var j = 0; j < m; j++) Ci[j] += a * Bt[j]; } }
+    return C;
+  }
+  function tr(A) { var n = A.length, m = A[0].length, T = zeros(m, n); for (var i = 0; i < n; i++) for (var j = 0; j < m; j++) T[j][i] = A[i][j]; return T; }
+  // inverse and log-determinant by Gauss-Jordan with partial pivoting; null when singular
+  function invDet(M) {
+    var n = M.length, A = M.map(function (r) { return r.slice(); }), I = eye(n), logdet = 0, sign = 1;
+    for (var c = 0; c < n; c++) {
+      var p = c, best = Math.abs(A[c][c]);
+      for (var r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > best) { best = Math.abs(A[r][c]); p = r; }
+      if (!(best > 1e-13)) return null;
+      if (p !== c) { var tmp = A[p]; A[p] = A[c]; A[c] = tmp; tmp = I[p]; I[p] = I[c]; I[c] = tmp; sign = -sign; }
+      var piv = A[c][c]; if (piv < 0) sign = -sign; logdet += Math.log(Math.abs(piv));
+      for (var j = 0; j < n; j++) { A[c][j] /= piv; I[c][j] /= piv; }
+      for (r = 0; r < n; r++) if (r !== c) { var f = A[r][c]; if (f === 0) continue; for (j = 0; j < n; j++) { A[r][j] -= f * A[c][j]; I[r][j] -= f * I[c][j]; } }
+    }
+    return { inv: I, logdet: logdet, sign: sign };
+  }
+  function inv(M) { var r = invDet(M); return r ? r.inv : null; }
+  function covMatrix(cols, divisor) { // cols: p arrays of length n
+    var p = cols.length, n = cols[0].length, mu = cols.map(function (c) { var s = 0; for (var i = 0; i < n; i++) s += c[i]; return s / n; }), C = zeros(p, p);
+    for (var a = 0; a < p; a++) for (var b = a; b < p; b++) { var s = 0; for (var i = 0; i < n; i++) s += (cols[a][i] - mu[a]) * (cols[b][i] - mu[b]); C[a][b] = C[b][a] = s / (divisor === 'n1' ? n - 1 : n); }
+    return C;
+  }
+  function corFromCov(C) { var d = C.map(function (r, i) { return Math.sqrt(r[i]); }); return C.map(function (r, i) { return r.map(function (v, j) { return v / (d[i] * d[j]); }); }); }
+  function rng(seed) { return P.adv && P.adv.rng ? P.adv.rng(seed) : (function () { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })(); }
+  function pctl(sorted, q) { if (!sorted.length) return NaN; var h = (sorted.length - 1) * q, lo = Math.floor(h), hi = Math.ceil(h); return sorted[lo] + (sorted[hi] - sorted[lo]) * (h - lo); }
+  function sdOf(a) { var n = a.length; if (n < 2) return NaN; var m = 0; a.forEach(function (x) { m += x; }); m /= n; var s = 0; a.forEach(function (x) { s += (x - m) * (x - m); }); return Math.sqrt(s / (n - 1)); }
+
+  // ------------------------------------------------------------------ BFGS minimiser with backtracking line search
+  function bfgs(f, g, x0, opts) {
+    opts = opts || {};
+    var n = x0.length, x = x0.slice(), fx = f(x), gx = g(x), H = eye(n), it, maxIt = opts.maxIter || 1000, tol = opts.tol || 1e-9;
+    if (!isFinite(fx)) return { x: x, f: fx, converged: false, iter: 0 };
+    for (it = 0; it < maxIt; it++) {
+      var d = new Array(n), i, j, gn = 0;
+      for (i = 0; i < n; i++) { var s = 0; for (j = 0; j < n; j++) s -= H[i][j] * gx[j]; d[i] = s; gn = Math.max(gn, Math.abs(gx[i])); }
+      if (gn < (opts.gtol || 1e-7)) return { x: x, f: fx, converged: true, iter: it };
+      var dg = 0; for (i = 0; i < n; i++) dg += d[i] * gx[i];
+      if (!(dg < 0)) { H = eye(n); for (i = 0; i < n; i++) d[i] = -gx[i]; dg = 0; for (i = 0; i < n; i++) dg += d[i] * gx[i]; }
+      var step = 1, xn, fn, tries = 0;
+      while (true) {
+        xn = x.map(function (v, k) { return v + step * d[k]; }); fn = f(xn);
+        if (isFinite(fn) && fn <= fx + 1e-4 * step * dg) break;
+        step *= 0.5; if (++tries > 60) return { x: x, f: fx, converged: gn < 1e-4, iter: it };
+      }
+      var gn2 = g(xn), sv = xn.map(function (v, k) { return v - x[k]; }), yv = gn2.map(function (v, k) { return v - gx[k]; }), sy = 0;
+      for (i = 0; i < n; i++) sy += sv[i] * yv[i];
+      var df = Math.abs(fx - fn);
+      x = xn; gx = gn2; var fold = fx; fx = fn;
+      if (sy > 1e-12) {
+        var Hy = new Array(n); for (i = 0; i < n; i++) { var t = 0; for (j = 0; j < n; j++) t += H[i][j] * yv[j]; Hy[i] = t; }
+        var yHy = 0; for (i = 0; i < n; i++) yHy += yv[i] * Hy[i];
+        for (i = 0; i < n; i++) for (j = 0; j < n; j++) H[i][j] += ((sy + yHy) * sv[i] * sv[j]) / (sy * sy) - (Hy[i] * sv[j] + sv[i] * Hy[j]) / sy;
+      }
+      if (df < tol * (1 + Math.abs(fold)) && step === 1 && it > 3) { var gm = 0; for (i = 0; i < n; i++) gm = Math.max(gm, Math.abs(gx[i])); if (gm < 1e-5) return { x: x, f: fx, converged: true, iter: it }; }
+    }
+    return { x: x, f: fx, converged: false, iter: it };
+  }
+
+  // ------------------------------------------------------------------ model syntax
+  var NAME = /^(`[^`]+`|[A-Za-z_.À-￿][A-Za-z0-9_.À-￿]*)$/;
+  function unq(s) { s = s.trim(); return s.charAt(0) === '`' ? s.slice(1, -1) : s; }
+  function term(raw, line) {
+    var s = raw.trim(), mod = null, idx = s.lastIndexOf('*');
+    if (idx > 0 && s.charAt(0) !== '`' || (idx > 0 && s.indexOf('`') > idx)) { mod = s.slice(0, idx).trim(); s = s.slice(idx + 1).trim(); }
+    if (!NAME.test(s)) throw new P.UserError('err.sem.syntax', { line: line });
+    var t = { name: unq(s) };
+    if (mod !== null) {
+      if (/^NA$/i.test(mod)) t.free = true;
+      else if (/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(mod)) t.fixed = parseFloat(mod);
+      else if (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(mod)) t.label = mod;
+      else throw new P.UserError('err.sem.syntax', { line: line });
+    }
+    return t;
+  }
+  function parse(text) {
+    var m = { latents: [], regs: [], covs: [], defs: [] };
+    String(text || '').split(/\r?\n|;/).forEach(function (raw, li) {
+      var line = raw.replace(/#.*$/, '').trim(); if (!line) return;
+      var lineNo = li + 1, op = null, ops = ['=~', '<~', '~~', ':=', '~'], pos = -1;
+      for (var k = 0; k < ops.length; k++) { pos = line.indexOf(ops[k]); if (pos > 0) { op = ops[k]; break; } }
+      if (!op) throw new P.UserError('err.sem.syntax', { line: lineNo + ': ' + line });
+      var lhs = line.slice(0, pos).trim(), rhs = line.slice(pos + op.length).trim();
+      if (op === ':=') { if (!/^[A-Za-z_][A-Za-z0-9_.]*$/.test(lhs)) throw new P.UserError('err.sem.syntax', { line: lineNo + ': ' + line }); m.defs.push({ name: lhs, expr: rhs, fn: expr(rhs, lineNo) }); return; }
+      if (!NAME.test(lhs) || !rhs) throw new P.UserError('err.sem.syntax', { line: lineNo + ': ' + line });
+      lhs = unq(lhs);
+      var terms = rhs.split('+').map(function (x) { return term(x, lineNo + ': ' + line); });
+      if (op === '=~' || op === '<~') {
+        var L = m.latents.filter(function (x) { return x.name === lhs; })[0];
+        if (!L) { L = { name: lhs, inds: [], mode: op === '<~' ? 'B' : 'A' }; m.latents.push(L); }
+        terms.forEach(function (t) { if (!L.inds.some(function (z) { return z.name === t.name; })) L.inds.push(t); });
+      } else if (op === '~') terms.forEach(function (t) { m.regs.push({ lhs: lhs, rhs: t.name, label: t.label, fixed: t.fixed, free: t.free }); });
+      else terms.forEach(function (t) { m.covs.push({ a: lhs, b: t.name, label: t.label, fixed: t.fixed, free: t.free }); });
+    });
+    var lat = {}; m.latents.forEach(function (L) { lat[L.name] = 1; });
+    var obs = [], seen = {};
+    function addObs(n) { if (!lat[n] && !seen[n]) { seen[n] = 1; obs.push(n); } }
+    m.latents.forEach(function (L) { L.inds.forEach(function (t) { addObs(t.name); }); });
+    m.regs.forEach(function (r) { addObs(r.lhs); addObs(r.rhs); });
+    m.covs.forEach(function (c) { addObs(c.a); addObs(c.b); });
+    m.observed = obs; m.latentNames = m.latents.map(function (L) { return L.name; });
+    return m;
+  }
+  // tiny arithmetic expression compiler for := (labels, numbers, + - * / ^, parentheses)
+  function expr(src, line) {
+    var toks = String(src).match(/\s*([A-Za-z_][A-Za-z0-9_.]*|\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+|[-+*/^()])/g);
+    if (!toks || toks.join('').replace(/\s/g, '') !== String(src).replace(/\s/g, '')) throw new P.UserError('err.sem.syntax', { line: line });
+    toks = toks.map(function (x) { return x.trim(); }); var i = 0, names = [];
+    function peek() { return toks[i]; }
+    function prim() {
+      var t = toks[i++];
+      if (t === '(') { var e = add(); if (toks[i++] !== ')') throw new P.UserError('err.sem.syntax', { line: line }); return e; }
+      if (t === '-') { var u = prim(); return function (v) { return -u(v); }; }
+      if (t === undefined) throw new P.UserError('err.sem.syntax', { line: line });
+      if (/^[\d.]/.test(t)) { var c = parseFloat(t); return function () { return c; }; }
+      if (/^[A-Za-z_]/.test(t)) { if (names.indexOf(t) < 0) names.push(t); return function (v) { if (!(t in v)) throw new P.UserError('err.sem.label', { label: t }); return v[t]; }; }
+      throw new P.UserError('err.sem.syntax', { line: line });
+    }
+    function pow() { var a = prim(); if (peek() === '^') { i++; var b = pow(); return function (v) { return Math.pow(a(v), b(v)); }; } return a; }
+    function mulE() { var a = pow(); while (peek() === '*' || peek() === '/') { var o = toks[i++], b = pow(), x = a; a = o === '*' ? (function (x, b) { return function (v) { return x(v) * b(v); }; })(x, b) : (function (x, b) { return function (v) { return x(v) / b(v); }; })(x, b); } return a; }
+    function add() { var a = mulE(); while (peek() === '+' || peek() === '-') { var o = toks[i++], b = mulE(), x = a; a = o === '+' ? (function (x, b) { return function (v) { return x(v) + b(v); }; })(x, b) : (function (x, b) { return function (v) { return x(v) - b(v); }; })(x, b); } return a; }
+    var f = add(); if (i !== toks.length) throw new P.UserError('err.sem.syntax', { line: line });
+    f.names = names; return f;
+  }
+
+  // ------------------------------------------------------------------ RAM specification
+  function ram(m) {
+    var vars = m.observed.concat(m.latentNames), idx = {}, p = m.observed.length, v = vars.length;
+    vars.forEach(function (n, i) { idx[n] = i; });
+    var params = [], fixedA = [], fixedS = [], labels = {}, pos = {};
+    function key(k, i, j) { if (k === 'S' && j < i) { var t = i; i = j; j = t; } return k + i + ',' + j; }
+    function add(k, i, j, kind, spec) {
+      var ky = key(k, i, j);
+      if (pos[ky] !== undefined) { var pr = params[pos[ky]]; if (spec && spec.label && !pr.label) pr.label = spec.label; return; }
+      if (fixedA.concat(fixedS).some(function (f) { return f.key === ky; })) return;
+      if (spec && spec.fixed !== undefined && !spec.free) { (k === 'A' ? fixedA : fixedS).push({ key: ky, i: i, j: j, value: spec.fixed, kind: kind }); return; }
+      if (spec && spec.label && labels[spec.label] !== undefined) { var q = params[labels[spec.label]]; q.pos.push({ k: k, i: i, j: j }); pos[ky] = labels[spec.label]; return; }
+      params.push({ pos: [{ k: k, i: i, j: j }], kind: kind, label: spec && spec.label, lhs: vars[i], rhs: vars[j] });
+      pos[ky] = params.length - 1; if (spec && spec.label) labels[spec.label] = params.length - 1;
+    }
+    var hasIn = new Array(v).fill(false);
+    m.latents.forEach(function (L) {
+      if (L.mode === 'B') throw new P.UserError('err.sem.formative');
+      L.inds.forEach(function (t, k) {
+        var spec = { label: t.label, fixed: t.fixed, free: t.free };
+        if (k === 0 && spec.fixed === undefined && !spec.free && !spec.label) spec.fixed = 1;
+        add('A', idx[t.name], idx[L.name], 'load', spec); hasIn[idx[t.name]] = true;
+      });
+    });
+    m.regs.forEach(function (r) {
+      if (idx[r.lhs] === undefined || idx[r.rhs] === undefined) return;
+      if (r.lhs === r.rhs) throw new P.UserError('err.sem.selfLoop', { name: r.lhs });
+      add('A', idx[r.lhs], idx[r.rhs], 'reg', r); hasIn[idx[r.lhs]] = true;
+    });
+    // user (co)variances first so their labels/fixings take precedence
+    m.covs.forEach(function (c) { if (idx[c.a] === undefined || idx[c.b] === undefined) return; add('S', idx[c.a], idx[c.b], c.a === c.b ? 'var' : 'cov', c); });
+    for (var i = 0; i < v; i++) add('S', i, i, hasIn[i] ? 'resvar' : 'var', null);
+    var exo = []; for (i = 0; i < v; i++) if (!hasIn[i]) exo.push(i);
+    for (var a = 0; a < exo.length; a++) for (var b = a + 1; b < exo.length; b++) add('S', exo[a], exo[b], 'cov', null);
+    m.latents.forEach(function (L) { if (L.inds.length < 1) throw new P.UserError('err.sem.noInd', { name: L.name }); });
+    return { vars: vars, idx: idx, p: p, v: v, params: params, fixedA: fixedA, fixedS: fixedS, hasIn: hasIn, labels: labels };
+  }
+  function build(R, th) {
+    var A = zeros(R.v, R.v), Sm = zeros(R.v, R.v);
+    R.fixedA.forEach(function (f) { A[f.i][f.j] = f.value; });
+    R.fixedS.forEach(function (f) { Sm[f.i][f.j] = Sm[f.j][f.i] = f.value; });
+    R.params.forEach(function (pr, k) { pr.pos.forEach(function (q) { if (q.k === 'A') A[q.i][q.j] = th[k]; else Sm[q.i][q.j] = Sm[q.j][q.i] = th[k]; }); });
+    return { A: A, S: Sm };
+  }
+  function implied(R, th) {
+    var M = build(R, th), IA = eye(R.v);
+    for (var i = 0; i < R.v; i++) for (var j = 0; j < R.v; j++) IA[i][j] -= M.A[i][j];
+    var B = inv(IA); if (!B) return null;
+    var C = mul(mul(B, M.S), tr(B)), Sig = zeros(R.p, R.p);
+    for (i = 0; i < R.p; i++) for (j = 0; j < R.p; j++) Sig[i][j] = C[i][j];
+    return { A: M.A, S: M.S, B: B, C: C, Sigma: Sig };
+  }
+  function fml(R, Sobs, logdetS, th) {
+    var im = implied(R, th); if (!im) return Infinity;
+    var id = invDet(im.Sigma); if (!id || id.sign < 0) return Infinity;
+    var t = 0; for (var i = 0; i < R.p; i++) for (var j = 0; j < R.p; j++) t += Sobs[i][j] * id.inv[j][i];
+    return id.logdet + t - logdetS - R.p;
+  }
+  function gradFml(R, Sobs, th) {
+    var im = implied(R, th), g = new Array(th.length).fill(0); if (!im) return g;
+    var Si = inv(im.Sigma); if (!Si) return g;
+    var SiS = mul(Si, Sobs), Om = zeros(R.p, R.p);
+    var SiSSi = mul(SiS, Si);
+    for (var i = 0; i < R.p; i++) for (var j = 0; j < R.p; j++) Om[i][j] = Si[i][j] - SiSSi[i][j];
+    var FB = im.B.slice(0, R.p), FC = im.C.slice(0, R.p);
+    R.params.forEach(function (pr, k) {
+      var s = 0;
+      pr.pos.forEach(function (q) {
+        var u = FB.map(function (r) { return r[q.i]; }), w;
+        if (q.k === 'A') w = FC.map(function (r) { return r[q.j]; }); else w = FB.map(function (r) { return r[q.j]; });
+        var Ow = Om.map(function (r) { var t = 0; for (var a = 0; a < R.p; a++) t += r[a] * w[a]; return t; }), uOw = 0;
+        for (var a = 0; a < R.p; a++) uOw += u[a] * Ow[a];
+        s += (q.k === 'S' && q.i === q.j) ? uOw : 2 * uOw;
+      });
+      g[k] = s;
+    });
+    return g;
+  }
+  function dSigmas(R, im) { // list of p x p derivative matrices (one per parameter)
+    var FB = im.B.slice(0, R.p), FC = im.C.slice(0, R.p);
+    return R.params.map(function (pr) {
+      var D = zeros(R.p, R.p);
+      pr.pos.forEach(function (q) {
+        var u = FB.map(function (r) { return r[q.i]; }), w = q.k === 'A' ? FC.map(function (r) { return r[q.j]; }) : FB.map(function (r) { return r[q.j]; });
+        var sym = !(q.k === 'S' && q.i === q.j);
+        for (var a = 0; a < R.p; a++) for (var b = 0; b < R.p; b++) D[a][b] += sym ? u[a] * w[b] + w[a] * u[b] : u[a] * u[b];
+      });
+      return D;
+    });
+  }
+  function startValues(R, m, Sobs) {
+    var th = new Array(R.params.length).fill(0), idx = R.idx, psi0 = {};
+    m.latents.forEach(function (L) {
+      var ii = L.inds.map(function (t) { return idx[t.name]; }).filter(function (i) { return i < R.p; }), s = 0, n = 0;
+      for (var a = 0; a < ii.length; a++) for (var b = a + 1; b < ii.length; b++) { s += Math.abs(Sobs[ii[a]][ii[b]]); n++; }
+      psi0[L.name] = n ? Math.max(0.05, s / n) : (ii.length ? Sobs[ii[0]][ii[0]] * 0.5 : 1);
+    });
+    R.params.forEach(function (pr, k) {
+      var q = pr.pos[0], i = q.i, j = q.j;
+      if (pr.kind === 'load') {
+        var L = m.latents.filter(function (x) { return x.name === R.vars[j]; })[0], mk = idx[L.inds[0].name];
+        th[k] = (mk < R.p && mk !== i) ? Sobs[i][mk] / psi0[L.name] : 1;
+        if (!isFinite(th[k]) || Math.abs(th[k]) > 10) th[k] = 1;
+      } else if (pr.kind === 'reg') th[k] = 0;
+      else if (pr.kind === 'var' || pr.kind === 'resvar') {
+        if (i < R.p) th[k] = pr.kind === 'var' ? Sobs[i][i] : Sobs[i][i] * 0.5;
+        else th[k] = pr.kind === 'var' ? psi0[R.vars[i]] : psi0[R.vars[i]] * 0.5;
+      } else if (pr.kind === 'cov') th[k] = (i < R.p && j < R.p && !R.hasIn[i] && !R.hasIn[j]) ? Sobs[i][j] : 0;
+    });
+    return th;
+  }
+  function estimate(R, m, Sobs, th0) {
+    var ld = invDet(Sobs); if (!ld || ld.sign < 0) throw new P.UserError('err.sem.npd');
+    var f = function (th) { return fml(R, Sobs, ld.logdet, th); }, g = function (th) { return gradFml(R, Sobs, th); };
+    var r = bfgs(f, g, th0 || startValues(R, m, Sobs), { maxIter: 2000 });
+    if (!r.converged) { var r2 = bfgs(f, g, r.x, { maxIter: 2000 }); if (r2.f <= r.f) r = r2; }
+    // Fisher scoring polish (scale-invariant, quadratic near the optimum)
+    for (var it = 0; it < 25; it++) {
+      var im = implied(R, r.x); if (!im) break;
+      var Si = inv(im.Sigma); if (!Si) break;
+      var Mk = dSigmas(R, im).map(function (D) { return mul(Si, D); }), q = r.x.length, H = zeros(q, q), gr = gradFml(R, Sobs, r.x);
+      for (var a = 0; a < q; a++) for (var b = a; b < q; b++) { var s = 0; for (var i = 0; i < R.p; i++) for (var j = 0; j < R.p; j++) s += Mk[a][i][j] * Mk[b][j][i]; H[a][b] = H[b][a] = s; }
+      var Hi = inv(H); if (!Hi) break;
+      var d = Hi.map(function (row) { var t = 0; for (var k = 0; k < q; k++) t -= row[k] * gr[k]; return t; }), step = 1, xn, fn;
+      for (var bt = 0; bt < 20; bt++) { xn = r.x.map(function (v, k) { return v + step * d[k]; }); fn = f(xn); if (isFinite(fn) && fn <= r.f + 1e-14) break; step /= 2; }
+      if (!(isFinite(fn) && fn <= r.f + 1e-14)) break;
+      var rel = 0; d.forEach(function (v, k) { rel = Math.max(rel, Math.abs(step * v) / (Math.abs(r.x[k]) + 1)); });
+      r.x = xn; r.f = fn; r.converged = true;
+      if (rel < 1e-11) break;
+    }
+    r.logdetS = ld.logdet; return r;
+  }
+
+  // standardised parameters and effects from a parameter vector
+  function derived(R, m, th) {
+    var im = implied(R, th); if (!im) return null;
+    var sd = im.C.map(function (r, i) { return Math.sqrt(Math.max(0, r[i])); }), out = { std: [], r2: {}, eff: {} };
+    R.params.forEach(function (pr, k) {
+      var q = pr.pos[0];
+      if (q.k === 'A') out.std.push(th[k] * sd[q.j] / sd[q.i]);
+      else out.std.push(th[k] / (sd[q.i] * sd[q.j]));
+    });
+    for (var i = 0; i < R.v; i++) if (R.hasIn[i]) out.r2[R.vars[i]] = 1 - im.S[i][i] / im.C[i][i];
+    var T = im.B.map(function (r, a) { return r.map(function (x, b) { return a === b ? x - 1 : x; }); });
+    out.total = T; out.A = im.A; out.sd = sd; out.C = im.C;
+    var vals = {}; R.params.forEach(function (pr, k) { if (pr.label) vals[pr.label] = th[k]; });
+    out.defs = m.defs.map(function (d) { return d.fn(vals); });
+    return out;
+  }
+  function effectPairs(R, m, d) {
+    var ind = {}; m.latents.forEach(function (L) { L.inds.forEach(function (t) { ind[t.name] = ind[t.name] || []; ind[t.name].push(L.name); }); });
+    var list = [];
+    for (var i = 0; i < R.v; i++) for (var j = 0; j < R.v; j++) {
+      if (i === j) continue;
+      var nameI = R.vars[i];
+      if (ind[nameI] && !m.regs.some(function (r) { return r.lhs === nameI; })) continue;   // pure indicators
+      var tot = d.total[i][j], dir = d.A[i][j];
+      if (Math.abs(tot) < 1e-12 && Math.abs(dir) < 1e-12) continue;
+      if (Math.abs(tot - dir) < 1e-12) continue;   // no indirect part
+      list.push({ to: i, from: j });
+    }
+    return list;
+  }
+  function numJac(fn, th, h) {
+    var f0 = fn(th), J = [];
+    for (var k = 0; k < th.length; k++) {
+      var e = Math.max(1e-6, Math.abs(th[k]) * 1e-5), a = th.slice(), b = th.slice(); a[k] += e; b[k] -= e;
+      var fa = fn(a), fb = fn(b); J.push(fa.map(function (x, i) { return (x - fb[i]) / (2 * e); }));
+    }
+    return { f0: f0, J: J };
+  }
+  function deltaSE(J, V) { // J[k][i] = d f_i / d theta_k
+    var m = J.length ? J[0].length : 0, out = new Array(m);
+    for (var i = 0; i < m; i++) { var s = 0; for (var a = 0; a < J.length; a++) { if (!J[a][i]) continue; for (var b = 0; b < J.length; b++) s += J[a][i] * V[a][b] * J[b][i]; } out[i] = Math.sqrt(Math.max(0, s)); }
+    return out;
+  }
+
+  // noncentral chi-square CDF (Poisson mixture of central chi-squares)
+  function pnchisq(x, df, lam) {
+    if (x <= 0) return 0; if (lam <= 0) return S.gammaP(df / 2, x / 2);
+    var h = lam / 2, k0 = Math.floor(h), s = 0, w0 = Math.exp(-h + k0 * Math.log(h) - S.lgamma(k0 + 1)), w = w0, k;
+    for (k = k0; k < k0 + 2000; k++) { s += w * S.gammaP(df / 2 + k, x / 2); w *= h / (k + 1); if (w < 1e-14 && k > k0 + 5) break; }
+    w = w0; for (k = k0 - 1; k >= 0; k--) { w *= (k + 1) / h; s += w * S.gammaP(df / 2 + k, x / 2); if (w < 1e-14) break; }
+    return Math.min(1, s);
+  }
+  function lamFor(chi, df, target) { // lambda with pnchisq(chi, df, lambda) = target
+    if (pnchisq(chi, df, 0) < target) return 0;
+    var lo = 0, hi = Math.max(10, chi * 2); while (pnchisq(chi, df, hi) > target) hi *= 2;
+    for (var it = 0; it < 100; it++) { var mid = (lo + hi) / 2; if (pnchisq(chi, df, mid) > target) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+
+  function cronbach(cols) {
+    var k = cols.length; if (k < 2) return NaN; var n = cols[0].length, tot = new Array(n).fill(0), sv = 0;
+    cols.forEach(function (c) { sv += S.variance(c); c.forEach(function (x, i) { tot[i] += x; }); });
+    return k / (k - 1) * (1 - sv / S.variance(tot));
+  }
+  function htmt(R2, blocks) { // R2: indicator correlation lookup fn(a,b); blocks: [{name, inds}]
+    var out = blocks.map(function () { return blocks.map(function () { return NaN; }); });
+    function meanAbs(a, b, same) { var s = 0, n = 0; for (var i = 0; i < a.length; i++) for (var j = same ? i + 1 : 0; j < b.length; j++) { s += Math.abs(R2(a[i], b[j])); n++; } return n ? s / n : NaN; }
+    blocks.forEach(function (A, i) { blocks.forEach(function (B, j) { if (j >= i) return; var h = meanAbs(A.inds, B.inds, false) / Math.sqrt(meanAbs(A.inds, A.inds, true) * meanAbs(B.inds, B.inds, true)); out[i][j] = out[j][i] = h; }); });
+    return out;
+  }
+
+  // ------------------------------------------------------------------ covariance-based SEM
+  // data: { names: [...], cols: { name: [numbers] } } complete cases; opts: { nBoot, seed, mi }
+  function fit(m, data, opts) {
+    opts = opts || {};
+    var R = ram(m), N = data.cols[m.observed[0]].length, colsArr = m.observed.map(function (n) { return data.cols[n]; });
+    var Sobs = covMatrix(colsArr), q = R.params.length, p = R.p, nMom = p * (p + 1) / 2, df = nMom - q;
+    if (df < 0) throw new P.UserError('err.sem.underId', { q: q, m: nMom });
+    var est = estimate(R, m, Sobs), th = est.x, im = implied(R, th), F = est.f;
+    var Si = inv(im.Sigma), Ds = dSigmas(R, im), Mk = Ds.map(function (D) { return mul(Si, D); });
+    var I = zeros(q, q);
+    for (var a = 0; a < q; a++) for (var b = a; b < q; b++) { var s = 0, Ma = Mk[a], Mb = Mk[b]; for (var i = 0; i < p; i++) for (var j = 0; j < p; j++) s += Ma[i][j] * Mb[j][i]; I[a][b] = I[b][a] = N / 2 * s; }
+    var V = inv(I), identified = !!V;
+    if (!V) V = zeros(q, q).map(function (r) { return r.map(function () { return NaN; }); });
+    var se = V.map(function (r, k) { return Math.sqrt(Math.max(0, r[k])); });
+    var d0 = derived(R, m, th), pairs = effectPairs(R, m, d0);
+    function vecOf(th2) {
+      var d = derived(R, m, th2); if (!d) return null;
+      var v = d.std.slice();
+      pairs.forEach(function (pp) { v.push(d.A[pp.to][pp.from], d.total[pp.to][pp.from] - d.A[pp.to][pp.from], d.total[pp.to][pp.from]); });
+      pairs.forEach(function (pp) { var f = d.sd[pp.from] / d.sd[pp.to]; v.push(d.A[pp.to][pp.from] * f, (d.total[pp.to][pp.from] - d.A[pp.to][pp.from]) * f, d.total[pp.to][pp.from] * f); });
+      return v.concat(d.defs);
+    }
+    var nj = numJac(vecOf, th), dse = identified ? deltaSE(nj.J, V) : nj.f0.map(function () { return NaN; });
+    // fit statistics
+    var chi = N * F, pChi = df > 0 ? S.pchisqUpper(chi, df) : NaN;
+    var logSii = 0; for (var i2 = 0; i2 < p; i2++) logSii += Math.log(Sobs[i2][i2]);
+    var chiB = N * (logSii - est.logdetS), dfB = nMom - p;
+    var cfi = 1 - Math.max(chi - df, 0) / Math.max(chi - df, chiB - dfB, 1e-12), tli = df > 0 ? ((chiB / dfB) - (chi / df)) / ((chiB / dfB) - 1) : NaN;
+    var rmsea = df > 0 ? Math.sqrt(Math.max(chi - df, 0) / (df * N)) : 0;
+    var rmLo = df > 0 ? Math.sqrt(lamFor(chi, df, 0.95) / (df * N)) : 0, rmHi = df > 0 ? Math.sqrt(lamFor(chi, df, 0.05) / (df * N)) : 0;
+    var pclose = df > 0 ? 1 - pnchisq(chi, df, 0.05 * 0.05 * N * df) : NaN;
+    var srmr = 0; for (i2 = 0; i2 < p; i2++) for (var j2 = 0; j2 <= i2; j2++) { var rr = (Sobs[i2][j2] - im.Sigma[i2][j2]) / Math.sqrt(Sobs[i2][i2] * Sobs[j2][j2]); srmr += rr * rr; }
+    srmr = Math.sqrt(srmr / nMom);
+    var idS = invDet(im.Sigma), trSS = 0; for (i2 = 0; i2 < p; i2++) for (j2 = 0; j2 < p; j2++) trSS += Sobs[i2][j2] * idS.inv[j2][i2];
+    var ll = -N / 2 * (p * Math.log(2 * Math.PI) + idS.logdet + trSS), llSat = -N / 2 * (p * Math.log(2 * Math.PI) + est.logdetS + p);
+    var fitStats = { chi2: chi, df: df, p: pChi, chi2Base: chiB, dfBase: dfB, cfi: Math.max(0, Math.min(1, cfi)), tli: tli, rmsea: rmsea, rmseaLo: rmLo, rmseaHi: rmHi, pclose: pclose, srmr: srmr,
+      logLik: ll, logLikSat: llSat, aic: -2 * ll + 2 * q, bic: -2 * ll + q * Math.log(N), n: N, q: q, gfi: NaN };
+    // GFI / AGFI (Joreskog)
+    var SiS = mul(Si, Sobs), num = 0, den = 0, SiSob = mul(Si, Sobs);
+    for (i2 = 0; i2 < p; i2++) for (j2 = 0; j2 < p; j2++) { var x = SiS[i2][j2] - (i2 === j2 ? 1 : 0); num += x * (SiS[j2][i2] - (i2 === j2 ? 1 : 0)); den += SiSob[i2][j2] * SiSob[j2][i2]; }
+    fitStats.gfi = 1 - num / den; fitStats.agfi = df > 0 ? 1 - (nMom / df) * (1 - fitStats.gfi) : NaN;
+    // parameter rows
+    var nS = q, rows = R.params.map(function (pr, k) {
+      var z = th[k] / se[k];
+      return { kind: pr.kind, lhs: pr.lhs, rhs: pr.rhs, label: pr.label || '', est: th[k], se: se[k], z: z, p: 2 * S.pnormUpper(Math.abs(z)), lo: th[k] - 1.959963984540054 * se[k], hi: th[k] + 1.959963984540054 * se[k], std: nj.f0[k], stdSe: dse[k] };
+    });
+    var fixedRows = R.fixedA.map(function (f) { return { kind: f.kind, lhs: R.vars[f.i], rhs: R.vars[f.j], est: f.value, fixed: true, std: f.value * d0.sd[f.j] / d0.sd[f.i] }; })
+      .concat(R.fixedS.map(function (f) { return { kind: f.kind === 'var' ? 'var' : 'cov', lhs: R.vars[f.i], rhs: R.vars[f.j], est: f.value, fixed: true, std: f.value / (d0.sd[f.i] * d0.sd[f.j]) }; }));
+    var off = nS, effects = pairs.map(function (pp, k) {
+      var o = off + 3 * k, o2 = off + 3 * pairs.length + 3 * k;
+      return { from: R.vars[pp.from], to: R.vars[pp.to], direct: nj.f0[o], indirect: nj.f0[o + 1], total: nj.f0[o + 2], seDirect: dse[o], seIndirect: dse[o + 1], seTotal: dse[o + 2],
+        stdDirect: nj.f0[o2], stdIndirect: nj.f0[o2 + 1], stdTotal: nj.f0[o2 + 2] };
+    });
+    var defOff = off + 6 * pairs.length, defs = m.defs.map(function (dd, k) { var v = nj.f0[defOff + k], s2 = dse[defOff + k], z = v / s2; return { name: dd.name, expr: dd.expr, est: v, se: s2, z: z, p: 2 * S.pnormUpper(Math.abs(z)), lo: v - 1.959963984540054 * s2, hi: v + 1.959963984540054 * s2 }; });
+    // reliability per factor (reflective, >= 2 indicators)
+    var reli = m.latents.filter(function (L) { return L.inds.length >= 2; }).map(function (L) {
+      var j = R.idx[L.name], lam = [], lamStd = [], theta = [];
+      L.inds.forEach(function (t) {
+        var i = R.idx[t.name]; lam.push(im.A[i][j]); lamStd.push(im.A[i][j] * d0.sd[j] / d0.sd[i]); theta.push(im.S[i][i]);
+      });
+      var sl = lamStd.reduce(function (a, b) { return a + b; }, 0), e = lamStd.reduce(function (a, b) { return a + (1 - b * b); }, 0);
+      var su = lam.reduce(function (a, b) { return a + b; }, 0), psi = im.C[j][j] - 0, omegaDen = su * su * im.C[j][j] + theta.reduce(function (a, b) { return a + b; }, 0);
+      return { name: L.name, k: L.inds.length, alpha: cronbach(L.inds.map(function (t) { return data.cols[t.name]; })), omega: su * su * psi / omegaDen, cr: sl * sl / (sl * sl + e), ave: lamStd.reduce(function (a, b) { return a + b * b; }, 0) / lamStd.length, lambdas: lamStd };
+    });
+    var latCor = m.latentNames.map(function (a) { return m.latentNames.map(function (b) { var i = R.idx[a], j = R.idx[b]; return im.C[i][j] / Math.sqrt(im.C[i][i] * im.C[j][j]); }); });
+    var obsCor = corFromCov(Sobs), corOf = function (a, b) { return obsCor[R.idx[a]][R.idx[b]]; };
+    var ht = htmt(corOf, m.latents.filter(function (L) { return L.inds.length >= 2; }).map(function (L) { return { name: L.name, inds: L.inds.map(function (t) { return t.name; }) }; }));
+    // modification indices (score test) for cross-loadings, missing paths among structural variables, residual covariances
+    var mis = [];
+    if (opts.mi !== false && identified) {
+      var cand = [], exists = {}; R.params.forEach(function (pr) { pr.pos.forEach(function (qq) { exists[qq.k + Math.min(qq.i, qq.j) + ',' + Math.max(qq.i, qq.j) + (qq.k === 'A' ? ':' + qq.i + '>' + qq.j : '')] = 1; }); });
+      var isFixed = {}; R.fixedA.forEach(function (f) { isFixed['A' + f.i + ',' + f.j] = 1; }); R.fixedS.forEach(function (f) { isFixed['S' + Math.min(f.i, f.j) + ',' + Math.max(f.i, f.j)] = 1; });
+      var hasA = function (i, j) { return R.params.some(function (pr) { return pr.pos.some(function (qq) { return qq.k === 'A' && qq.i === i && qq.j === j; }); }) || isFixed['A' + i + ',' + j]; };
+      var hasS = function (i, j) { var a = Math.min(i, j), b = Math.max(i, j); return R.params.some(function (pr) { return pr.pos.some(function (qq) { return qq.k === 'S' && Math.min(qq.i, qq.j) === a && Math.max(qq.i, qq.j) === b; }); }) || isFixed['S' + a + ',' + b]; };
+      var indOf = {}; m.latents.forEach(function (L) { L.inds.forEach(function (t) { indOf[t.name] = 1; }); });
+      m.latents.forEach(function (L) { var j = R.idx[L.name]; m.observed.forEach(function (o) { var i = R.idx[o]; if (indOf[o] && !hasA(i, j) && !L.inds.some(function (t) { return t.name === o; })) cand.push({ k: 'A', i: i, j: j, op: '=~', a: L.name, b: o }); }); });
+      for (var x1 = 0; x1 < p; x1++) for (var x2 = x1 + 1; x2 < p; x2++) if (R.hasIn[x1] && R.hasIn[x2] && !hasS(x1, x2)) cand.push({ k: 'S', i: x1, j: x2, op: '~~', a: R.vars[x1], b: R.vars[x2] });
+      var structural = R.vars.map(function (n, i) { return i; }).filter(function (i) { return !(indOf[R.vars[i]] && i < p) || m.regs.some(function (r) { return r.lhs === R.vars[i] || r.rhs === R.vars[i]; }); });
+      structural.forEach(function (i) { structural.forEach(function (j) { if (i !== j && R.hasIn[i] && !hasA(i, j) && !hasA(j, i)) cand.push({ k: 'A', i: i, j: j, op: '~', a: R.vars[i], b: R.vars[j] }); }); });
+      var FB = im.B.slice(0, p), FC = im.C.slice(0, p);
+      var Om = zeros(p, p), SiSSi = mul(mul(Si, Sobs), Si); for (i2 = 0; i2 < p; i2++) for (j2 = 0; j2 < p; j2++) Om[i2][j2] = Si[i2][j2] - SiSSi[i2][j2];
+      cand.slice(0, 400).forEach(function (c) {
+        var u = FB.map(function (r) { return r[c.i]; }), w = c.k === 'A' ? FC.map(function (r) { return r[c.j]; }) : FB.map(function (r) { return r[c.j]; }), D = zeros(p, p);
+        for (var a2 = 0; a2 < p; a2++) for (var b2 = 0; b2 < p; b2++) D[a2][b2] = u[a2] * w[b2] + w[a2] * u[b2];
+        var g = 0; for (a2 = 0; a2 < p; a2++) for (b2 = 0; b2 < p; b2++) g += Om[a2][b2] * D[b2][a2];
+        g *= N / 2;
+        var Mc = mul(Si, D), Icc = 0, Ict = new Array(q).fill(0);
+        for (a2 = 0; a2 < p; a2++) for (b2 = 0; b2 < p; b2++) Icc += Mc[a2][b2] * Mc[b2][a2];
+        Icc *= N / 2;
+        for (var k2 = 0; k2 < q; k2++) { var s2 = 0, Mb = Mk[k2]; for (a2 = 0; a2 < p; a2++) for (b2 = 0; b2 < p; b2++) s2 += Mc[a2][b2] * Mb[b2][a2]; Ict[k2] = N / 2 * s2; }
+        var adj = 0; for (a2 = 0; a2 < q; a2++) for (b2 = 0; b2 < q; b2++) adj += Ict[a2] * V[a2][b2] * Ict[b2];
+        var den2 = Icc - adj; if (!(den2 > 1e-10)) return;
+        var mi = g * g / den2, epc = -g / den2;
+        if (isFinite(mi)) mis.push({ op: c.op, a: c.a, b: c.b, mi: mi, epc: epc, sepc: c.k === 'A' ? epc * d0.sd[c.j] / d0.sd[c.i] : epc / (d0.sd[c.i] * d0.sd[c.j]) });
+      });
+      mis.sort(function (a2, b2) { return b2.mi - a2.mi; });
+    }
+    var res = { R: R, theta: th, rows: rows, fixedRows: fixedRows, fit: fitStats, r2: d0.r2, effects: effects, defs: defs, reliability: reli, latCor: latCor, htmt: ht, mi: mis,
+      converged: est.converged, identified: identified, n: N, observed: m.observed, latents: m.latentNames, Sobs: Sobs, Sigma: im.Sigma,
+      heywood: R.params.some(function (pr, k) { return (pr.kind === 'var' || pr.kind === 'resvar') && th[k] < 0; }) };
+    // percentile bootstrap
+    var nb = Math.round(opts.nBoot || 0);
+    if (nb > 0) {
+      var r = rng(opts.seed || 2026), draws = [], fails = 0, lenV = nj.f0.length;
+      for (var bI = 0; bI < nb; bI++) {
+        var ids = new Array(N); for (var t2 = 0; t2 < N; t2++) ids[t2] = Math.floor(r() * N);
+        var cb = colsArr.map(function (c) { return ids.map(function (ix) { return c[ix]; }); });
+        try {
+          var Sb = covMatrix(cb), eb = estimate(R, m, Sb, th.slice());
+          if (!eb.converged || !isFinite(eb.f)) { fails++; continue; }
+          var vb = vecOf(eb.x); if (!vb) { fails++; continue; }
+          draws.push(eb.x.concat(vb));
+        } catch (e) { fails++; }
+      }
+      var ci = function (col) { var arr = draws.map(function (d) { return d[col]; }).filter(isFinite).sort(function (a2, b2) { return a2 - b2; }); return { lo: pctl(arr, 0.025), hi: pctl(arr, 0.975), se: sdOf(arr) }; };
+      rows.forEach(function (rw, k) { var c = ci(k); rw.bootLo = c.lo; rw.bootHi = c.hi; rw.bootSe = c.se; });
+      effects.forEach(function (ef, k) { var o = q + off + 3 * k, c1 = ci(o), c2 = ci(o + 1), c3 = ci(o + 2); ef.bootDirect = c1; ef.bootIndirect = c2; ef.bootTotal = c3; });
+      defs.forEach(function (dd, k) { var c = ci(q + defOff + k); dd.bootLo = c.lo; dd.bootHi = c.hi; dd.bootSe = c.se; });
+      res.boot = { n: draws.length, failed: fails };
+    }
+    return res;
+  }
+
+  // ------------------------------------------------------------------ PLS-SEM
+  function standardize(x) { var n = x.length, m = 0, i; for (i = 0; i < n; i++) m += x[i]; m /= n; var s = 0; for (i = 0; i < n; i++) s += (x[i] - m) * (x[i] - m); s = Math.sqrt(s / (n - 1)); return x.map(function (v) { return s > 0 ? (v - m) / s : 0; }); }
+  function corr(a, b) { var n = a.length, ma = 0, mb = 0, i; for (i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n; var sab = 0, sa = 0, sb = 0; for (i = 0; i < n; i++) { var da = a[i] - ma, db = b[i] - mb; sab += da * db; sa += da * da; sb += db * db; } return sab / Math.sqrt(sa * sb); }
+  function olsStd(y, Xs) { // standardized variables: coefficients via correlation matrix
+    if (!Xs.length) return { b: [], r2: 0 };
+    var k = Xs.length, Rxx = zeros(k, k), rxy = new Array(k);
+    for (var i = 0; i < k; i++) { rxy[i] = corr(Xs[i], y); for (var j = 0; j < k; j++) Rxx[i][j] = i === j ? 1 : corr(Xs[i], Xs[j]); }
+    var Ri = inv(Rxx); if (!Ri) throw new P.UserError('err.singular');
+    var b = Ri.map(function (r) { var s = 0; for (var j = 0; j < k; j++) s += r[j] * rxy[j]; return s; }), r2 = 0;
+    for (i = 0; i < k; i++) r2 += b[i] * rxy[i];
+    return { b: b, r2: r2, Rxx: Rxx, Ri: Ri };
+  }
+  function plsCore(spec, X, opts) {
+    // spec: { lv: [{name, mode, inds:[col idx]}], inner: [[from, to]] (lv indices) }, X: standardized columns (array of arrays)
+    var L = spec.lv.length, n = X[0].length, maxIt = opts.maxIter || 300, tol = opts.tol || 1e-7;
+    var pred = spec.lv.map(function () { return []; }), succ = spec.lv.map(function () { return []; });
+    spec.inner.forEach(function (e) { pred[e[1]].push(e[0]); succ[e[0]].push(e[1]); });
+    var W = spec.lv.map(function (lv) { return lv.inds.map(function () { return 1; }); }), Y, it, conv = false;
+    function scores() {
+      return spec.lv.map(function (lv, j) {
+        var y = new Array(n).fill(0); lv.inds.forEach(function (ci, k) { var x = X[ci], w = W[j][k]; for (var i = 0; i < n; i++) y[i] += w * x[i]; });
+        var s = Math.sqrt(y.reduce(function (a, v) { return a + v * v; }, 0) / (n - 1)); W[j] = W[j].map(function (w) { return w / s; });
+        return y.map(function (v) { return v / s; });
+      });
+    }
+    Y = scores();
+    for (it = 1; it <= maxIt; it++) {
+      // inner approximation: path weighting scheme
+      var E = spec.lv.map(function () { return new Array(L).fill(0); });
+      for (var j = 0; j < L; j++) {
+        if (pred[j].length) { var r = olsStd(Y[j], pred[j].map(function (i) { return Y[i]; })); pred[j].forEach(function (i, k) { E[j][i] = r.b[k]; }); }
+        succ[j].forEach(function (i) { E[j][i] = corr(Y[j], Y[i]); });
+      }
+      var Z = spec.lv.map(function (lv, j2) { var z = new Array(n).fill(0); for (var i = 0; i < L; i++) if (E[j2][i]) for (var t = 0; t < n; t++) z[t] += E[j2][i] * Y[i][t]; return standardize(z); });
+      var Wold = W.map(function (w) { return w.slice(); });
+      spec.lv.forEach(function (lv, j2) {
+        var Xj = lv.inds.map(function (ci) { return X[ci]; });
+        if (lv.mode === 'B' && Xj.length > 1) W[j2] = olsStd(Z[j2], Xj).b;
+        else W[j2] = Xj.map(function (x) { var s = 0; for (var t = 0; t < n; t++) s += x[t] * Z[j2][t]; return s / (n - 1); });
+      });
+      Y = scores();
+      var diff = 0; W.forEach(function (w, j2) { w.forEach(function (v, k) { diff += Math.abs(Math.abs(v) - Math.abs(Wold[j2][k])); }); });
+      if (diff < tol) { conv = true; break; }
+    }
+    // sign: make the sum of loadings positive (SmartPLS keeps weights so that most loadings are positive)
+    spec.lv.forEach(function (lv, j2) { var s = 0; lv.inds.forEach(function (ci) { s += corr(X[ci], Y[j2]); }); if (s < 0) { W[j2] = W[j2].map(function (v) { return -v; }); Y[j2] = Y[j2].map(function (v) { return -v; }); } });
+    var paths = spec.lv.map(function () { return new Array(L).fill(0); }), r2 = new Array(L).fill(NaN), r2adj = new Array(L).fill(NaN), vif = spec.lv.map(function () { return new Array(L).fill(NaN); });
+    for (var j3 = 0; j3 < L; j3++) if (pred[j3].length) {
+      var rr = olsStd(Y[j3], pred[j3].map(function (i) { return Y[i]; }));
+      pred[j3].forEach(function (i, k) { paths[i][j3] = rr.b[k]; vif[i][j3] = rr.Ri[k][k]; });
+      r2[j3] = rr.r2; var kk = pred[j3].length; r2adj[j3] = 1 - (1 - rr.r2) * (n - 1) / (n - kk - 1);
+    }
+    var load = spec.lv.map(function (lv, j2) { return lv.inds.map(function (ci) { return corr(X[ci], Y[j2]); }); });
+    return { W: W, Y: Y, paths: paths, r2: r2, r2adj: r2adj, vif: vif, load: load, iter: it, converged: conv, pred: pred, succ: succ };
+  }
+  function totalEffects(paths) { // T = P + P^2 + ... (acyclic)
+    var L = paths.length, T = paths.map(function (r) { return r.slice(); }), Pk = paths.map(function (r) { return r.slice(); });
+    for (var s = 2; s <= L; s++) { Pk = mul(Pk, paths); var nz = false; for (var i = 0; i < L; i++) for (var j = 0; j < L; j++) { T[i][j] += Pk[i][j]; if (Math.abs(Pk[i][j]) > 1e-15) nz = true; } if (!nz) break; }
+    return T;
+  }
+  function plsSpec(m, names) {
+    var lvNames = m.latentNames.slice(), lv = m.latents.map(function (L) { return { name: L.name, mode: L.mode, inds: L.inds.map(function (t) { return names.indexOf(t.name); }) }; });
+    // observed variables used directly in the structural model become single-item constructs
+    m.regs.forEach(function (r) { [r.lhs, r.rhs].forEach(function (nm) { if (lvNames.indexOf(nm) < 0) { lvNames.push(nm); lv.push({ name: nm, mode: 'A', inds: [names.indexOf(nm)], single: true }); } }); });
+    var inner = m.regs.map(function (r) { return [lvNames.indexOf(r.rhs), lvNames.indexOf(r.lhs)]; });
+    lv.forEach(function (x) { if (x.inds.some(function (i) { return i < 0; })) throw new P.UserError('err.sem.unknownVar'); });
+    return { lv: lv, inner: inner, names: lvNames };
+  }
+  function pls(m, data, opts) {
+    opts = opts || {};
+    if (!m.regs.length) throw new P.UserError('err.pls.noPaths');
+    var names = m.observed.slice(), n = data.cols[names[0]].length;
+    var spec = plsSpec(m, names), L = spec.lv.length;
+    // acyclic check
+    var order = [], state = {}; function visit(i) { if (state[i] === 1) throw new P.UserError('err.pls.cycle'); if (state[i] === 2) return; state[i] = 1; spec.inner.forEach(function (e) { if (e[0] === i) visit(e[1]); }); state[i] = 2; order.push(i); }
+    for (var i0 = 0; i0 < L; i0++) visit(i0);
+    var raw = names.map(function (nm) { return data.cols[nm]; }), X = raw.map(standardize);
+    var core = plsCore(spec, X, opts), T = totalEffects(core.paths);
+    // quality criteria
+    var qual = spec.lv.map(function (lv, j) {
+      var l = core.load[j], k = l.length, w = core.W[j], sl = l.reduce(function (a, b) { return a + b; }, 0), e = l.reduce(function (a, b) { return a + 1 - b * b; }, 0);
+      var alpha = k > 1 ? cronbach(lv.inds.map(function (ci) { return X[ci]; })) : 1, cr = sl * sl / (sl * sl + e), ave = l.reduce(function (a, b) { return a + b * b; }, 0) / k;
+      // rho_A (Dijkstra & Henseler 2015)
+      var rhoA = 1;
+      if (k > 1) {
+        var Sxx = lv.inds.map(function (a) { return lv.inds.map(function (b) { return a === b ? 1 : corr(X[a], X[b]); }); });
+        var wtw = w.reduce(function (a, b) { return a + b * b; }, 0), wSwOff = 0, wwOff = 0;
+        for (var a2 = 0; a2 < k; a2++) for (var b2 = 0; b2 < k; b2++) if (a2 !== b2) { wSwOff += w[a2] * Sxx[a2][b2] * w[b2]; wwOff += w[a2] * w[a2] * w[b2] * w[b2]; }
+        rhoA = wtw * wtw * wSwOff / wwOff;   // weights scaled so that w'Sw = 1
+      }
+      var vifOut = lv.mode === 'B' && k > 1 ? lv.inds.map(function (ci, a3) { var others = lv.inds.filter(function (_, b3) { return b3 !== a3; }).map(function (c) { return X[c]; }); return 1 / (1 - olsStd(X[ci], others).r2); }) : lv.inds.map(function (ci, a3) { var others = lv.inds.filter(function (_, b3) { return b3 !== a3; }).map(function (c) { return X[c]; }); return others.length ? 1 / (1 - olsStd(X[ci], others).r2) : 1; });
+      return { name: lv.name, mode: lv.mode, single: !!lv.single, k: k, alpha: alpha, rhoA: rhoA, cr: cr, ave: ave, vifOut: vifOut };
+    });
+    var lvCor = core.Y.map(function (a) { return core.Y.map(function (b) { return corr(a, b); }); });
+    var indCor = function (a, b) { return corr(X[names.indexOf(a)], X[names.indexOf(b)]); };
+    var blocks = spec.lv.map(function (lv) { return { name: lv.name, inds: lv.inds.map(function (ci) { return names[ci]; }) }; });
+    var ht = htmt(indCor, blocks);
+    var cross = names.map(function (nm, ci) { return core.Y.map(function (y) { return corr(X[ci], y); }); });
+    // f2
+    var f2 = spec.lv.map(function () { return new Array(L).fill(NaN); });
+    for (var j = 0; j < L; j++) if (core.pred[j].length) core.pred[j].forEach(function (i) {
+      var others = core.pred[j].filter(function (x) { return x !== i; }), r2ex = others.length ? olsStd(core.Y[j], others.map(function (x) { return core.Y[x]; })).r2 : 0;
+      f2[i][j] = (core.r2[j] - r2ex) / (1 - core.r2[j]);
+    });
+    // SRMR (saturated model): implied indicator correlations from loadings and construct correlations
+    var p = names.length, blockOf = new Array(p).fill(-1), lamOf = new Array(p).fill(0);
+    spec.lv.forEach(function (lv, j2) { lv.inds.forEach(function (ci, k) { if (blockOf[ci] < 0) { blockOf[ci] = j2; lamOf[ci] = core.load[j2][k]; } }); });
+    var srmr = 0, cnt = 0;
+    for (var a = 0; a < p; a++) for (var b = 0; b < a; b++) {
+      var obs = corr(X[a], X[b]), A = blockOf[a], B = blockOf[b], imp;
+      if (A === B) imp = spec.lv[A].mode === 'B' ? obs : lamOf[a] * lamOf[b]; else imp = lamOf[a] * lamOf[b] * lvCor[A][B];
+      srmr += (obs - imp) * (obs - imp); cnt++;
+    }
+    srmr = Math.sqrt(srmr / (cnt + p));
+    // Q2predict (construct level, k-fold, linear model benchmark is the training mean)
+    var endo = []; for (j = 0; j < L; j++) if (core.pred[j].length) endo.push(j);
+    var exoL = []; for (j = 0; j < L; j++) if (!core.pred[j].length) exoL.push(j);
+    var folds = Math.max(2, Math.min(10, Math.round(opts.folds || 10))), q2 = endo.map(function () { return { sse: 0, sso: 0 }; });
+    if (n >= folds * 5) {
+      for (var f = 0; f < folds; f++) {
+        var tr2 = [], te = []; for (var t = 0; t < n; t++) (t % folds === f ? te : tr2).push(t);
+        var Xtr = raw.map(function (c) { return tr2.map(function (t2) { return c[t2]; }); }), mu = Xtr.map(function (c) { return S.mean(c); }), sd = Xtr.map(function (c) { return S.sd(c); });
+        var Xs = Xtr.map(function (c, ci) { return c.map(function (v) { return sd[ci] > 0 ? (v - mu[ci]) / sd[ci] : 0; }); });
+        var ctr; try { ctr = plsCore(spec, Xs, opts); } catch (e) { continue; }
+        var Ttr = totalEffects(ctr.paths);
+        function scoreRow(t2, j2) { var lv = spec.lv[j2], s = 0; lv.inds.forEach(function (ci, k) { s += ctr.W[j2][k] * (sd[ci] > 0 ? (raw[ci][t2] - mu[ci]) / sd[ci] : 0); }); return s; }
+        var trMeans = endo.map(function (j2) { return S.mean(ctr.Y[j2]); });
+        te.forEach(function (t2) {
+          endo.forEach(function (j2, e) {
+            var actual = scoreRow(t2, j2), predV = 0; exoL.forEach(function (i) { predV += Ttr[i][j2] * scoreRow(t2, i); });
+            q2[e].sse += (actual - predV) * (actual - predV); q2[e].sso += (actual - trMeans[e]) * (actual - trMeans[e]);
+          });
+        });
+      }
+    }
+    var res = { names: names, lv: spec.lv, lvNames: spec.names, inner: spec.inner, core: core, total: T, quality: qual, lvCor: lvCor, htmt: ht, cross: cross, f2: f2, srmr: srmr, n: n,
+      q2: endo.map(function (j2, e) { return { lv: spec.names[j2], q2: q2[e].sso > 0 ? 1 - q2[e].sse / q2[e].sso : NaN }; }), endo: endo };
+    // bootstrapping (percentile CI; t = estimate / bootstrap SD; p from t with df = B - 1)
+    var nb = Math.round(opts.nBoot || 0);
+    if (nb > 0) {
+      var r = rng(opts.seed || 2026), dPath = [], dLoad = [], dW = [], dTot = [], dHt = [], fails = 0;
+      for (var bI = 0; bI < nb; bI++) {
+        var ids = new Array(n); for (t = 0; t < n; t++) ids[t] = Math.floor(r() * n);
+        var Xb = raw.map(function (c) { return standardize(ids.map(function (ix) { return c[ix]; })); });
+        try {
+          var cb = plsCore(spec, Xb, opts);
+          // keep the original sign orientation (no sign changes)
+          dPath.push(cb.paths); dLoad.push(cb.load); dW.push(cb.W); dTot.push(totalEffects(cb.paths));
+          dHt.push(htmt(function (a2, b2) { return corr(Xb[names.indexOf(a2)], Xb[names.indexOf(b2)]); }, blocks));
+        } catch (e) { fails++; }
+      }
+      function summ(arr, est) { var s = arr.filter(isFinite).sort(function (a2, b2) { return a2 - b2; }), sdv = sdOf(s), tv = est / sdv; return { mean: S.mean(s), se: sdv, t: tv, p: isFinite(tv) ? 2 * (1 - S.pt(Math.abs(tv), Math.max(1, s.length - 1))) : NaN, lo: pctl(s, 0.025), hi: pctl(s, 0.975) }; }
+      res.boot = { n: dPath.length, failed: fails,
+        path: function (i, j) { return summ(dPath.map(function (P2) { return P2[i][j]; }), core.paths[i][j]); },
+        total: function (i, j) { return summ(dTot.map(function (P2) { return P2[i][j]; }), T[i][j]); },
+        indirect: function (i, j) { return summ(dTot.map(function (P2, b2) { return P2[i][j] - dPath[b2][i][j]; }), T[i][j] - core.paths[i][j]); },
+        load: function (j, k) { return summ(dLoad.map(function (P2) { return P2[j][k]; }), core.load[j][k]); },
+        weight: function (j, k) { return summ(dW.map(function (P2) { return P2[j][k]; }), core.W[j][k]); },
+        htmt: function (i, j) { return summ(dHt.map(function (P2) { return P2[i][j]; }), ht[i][j]); } };
+    }
+    return res;
+  }
+
+  P.sem = { parse: parse, fit: fit, pls: pls, ram: ram, pnchisq: pnchisq, cronbach: cronbach, bfgs: bfgs, inv: inv, invDet: invDet, mul: mul, tr: tr, covMatrix: covMatrix, corr: corr, standardize: standardize, olsStd: olsStd };
+})(PJS);
+if (typeof module !== 'undefined' && module.exports) module.exports = PJS;
+</script>

@@ -1,0 +1,225 @@
+<script>
+/*
+ * ARsitu Stats v4.4: "Migrate to RStudio" templates for SEM, PLS-SEM, reliability and the Stata-style advanced tests.
+ * Packages: lavaan, seminr, psych, sandwich, lmtest, car, lme4, plm, AER, quantreg, nortest, moments, rstatix.
+ */
+var PJS = (typeof PJS !== 'undefined') ? PJS : {};
+(function (P) {
+  'use strict';
+  var R = P.rexport, T = R.templates, U = R.util, L = U.L, q = U.q, bt = U.bt, vec = U.vec, numOr = U.numOr, sub = U.sub, dropF = U.dropF, rhs = U.rhs, coefPairs = U.coefPairs, specsOf = U.specsOf;
+  function ascii(s) { return String(s).replace(/[^\x00-\x7f]/g, '?'); }
+  function modelText(txt) { return 'model <- "\n' + ascii(String(txt || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"')) + '\n"'; }
+  function semVars(c) { try { return P.sem.parse(c.o.model).observed; } catch (e) { return []; } }
+  function rowsWith(c, keys) { return c.allRows(keys); }
+  function coefChecks(c, o, model, specs, seCol) {
+    coefPairs(c, o.covs || [], o.facs || [], specs, true).forEach(function (pp) {
+      var r = c.row(['term', 'b', 'se'], { term: pp.app === '(Intercept)' ? c.t('lbl.adv.cons') : pp.app }); if (!r) return;
+      c.chk('B ' + pp.app, 'coef(' + model + ')[' + q(pp.r) + ']', r.b);
+      if (seCol) c.chk('SE ' + pp.app, seCol.replace('#', q(pp.r)), r.se, 1e-4);
+    });
+  }
+
+  // ---- CB-SEM (CFA, SEM, path analysis) with lavaan
+  function cbsemTemplate(c) {
+    var o = c.o, obs = semVars(c), fit = c.res && c.res.semFit, extra = [];
+    if (fit) { // free covariances among all exogenous variables, exactly as in the app (Stata sem default)
+      var Rr = fit.R, exo = []; for (var i = 0; i < Rr.v; i++) if (!Rr.hasIn[i]) exo.push(Rr.vars[i]);
+      for (var a = 0; a < exo.length; a++) for (var b = a + 1; b < exo.length; b++) extra.push(exo[a] + ' ~~ ' + exo[b]);
+    }
+    c.pkg('lavaan');
+    c.step(L('Data lengkap untuk variabel model', 'Complete data for the model variables'), [sub(c, obs)]);
+    c.step(L('Spesifikasi dan estimasi model (ML, N sebagai pembagi, eksogen saling berkovarians)', 'Specify and estimate the model (ML, N divisor, exogenous variables covary)'), [
+      modelText(o.model + (extra.length ? '\n# kovarians antarvariabel eksogen (default Stata sem)\n' + extra.join('\n') : '')),
+      'fit <- lavaan::sem(model, data = x, estimator = "ML", likelihood = "normal", fixed.x = FALSE, std.lv = FALSE)',
+      'summary(fit, fit.measures = TRUE, standardized = TRUE, rsquare = TRUE)',
+      'fm <- lavaan::fitMeasures(fit, c("chisq", "df", "pvalue", "cfi", "tli", "rmsea", "rmsea.ci.lower", "rmsea.ci.upper", "srmr", "aic", "bic")); round(fm, 4)',
+      'pe <- lavaan::parameterEstimates(fit, standardized = TRUE); pe']);
+    if (fit) {
+      c.chk('chi2', 'fm["chisq"]', fit.fit.chi2, 1e-4).chk('CFI', 'fm["cfi"]', fit.fit.cfi, 1e-4).chk('TLI', 'fm["tli"]', fit.fit.tli, 1e-4).chk('RMSEA', 'fm["rmsea"]', fit.fit.rmsea, 1e-4).chk('SRMR', 'fm["srmr"]', fit.fit.srmr, 1e-4);
+      fit.rows.filter(function (r) { return r.kind === 'reg' || r.kind === 'load'; }).slice(0, 12).forEach(function (r) {
+        var op = r.kind === 'reg' ? '~' : '=~', lhs = r.kind === 'reg' ? r.lhs : r.rhs, rhs2 = r.kind === 'reg' ? r.rhs : r.lhs;
+        c.chk(ascii(lhs + ' ' + op + ' ' + rhs2), 'pe$est[pe$lhs == ' + q(ascii(lhs)) + ' & pe$op == "' + op + '" & pe$rhs == ' + q(ascii(rhs2)) + ']', r.est, 1e-4);
+      });
+      fit.defs.forEach(function (d) { c.chk(d.name, 'pe$est[pe$lhs == ' + q(d.name) + ' & pe$op == ":="]', d.est, 1e-4); });
+    }
+    if (o.reli && fit && fit.reliability.length) c.step(L('Reliabilitas komposit dan AVE', 'Composite reliability and AVE'), ['std <- lavaan::standardizedSolution(fit); ld <- std[std$op == "=~", ]',
+      'cr <- tapply(ld$est.std, ld$lhs, function(l) sum(l)^2 / (sum(l)^2 + sum(1 - l^2))); ave <- tapply(ld$est.std, ld$lhs, function(l) mean(l^2)); round(cbind(CR = cr, AVE = ave), 4)']);
+    if (o.mi) c.step(L('Indeks modifikasi', 'Modification indices'), ['mi <- lavaan::modindices(fit, sort. = TRUE); head(mi[mi$mi > 3.84, ], 10)']);
+    if (Math.round(numOr(o.nBoot, 0)) > 0) c.note(L('Untuk IK bootstrap di R gunakan lavaan::sem(..., se = "bootstrap", bootstrap = ' + Math.round(numOr(o.nBoot, 0)) + '); angkanya sedikit berbeda karena urutan acak berbeda.', 'For bootstrap CIs in R use lavaan::sem(..., se = "bootstrap", bootstrap = ' + Math.round(numOr(o.nBoot, 0)) + '); the numbers differ slightly because the random sequence differs.'));
+    c.read(L('Bagian Model Test User Model memuat chi-square; CFI, TLI, RMSEA, dan SRMR ada di bagian fit measures. Std.all adalah estimasi terstandar (beta).', 'The Model Test User Model block gives the chi-square; CFI, TLI, RMSEA and SRMR are in the fit measures. Std.all is the standardised estimate (beta).'));
+  }
+  T.cfa = cbsemTemplate; T.sem = cbsemTemplate; T.pathAnalysis = cbsemTemplate;
+
+  // ---- PLS-SEM with seminr
+  T.plssem = function (c) {
+    var o = c.o, m; try { m = P.sem.parse(o.model); } catch (e) { return; }
+    var lvNames = m.latentNames.slice(), cons = m.latents.map(function (L2) { return 'seminr::composite(' + q(ascii(L2.name)) + ', ' + vec(L2.inds.map(function (x) { return ascii(x.name); })) + (L2.mode === 'B' ? ', weights = seminr::mode_B' : '') + ')'; });
+    m.regs.forEach(function (r) { [r.lhs, r.rhs].forEach(function (nm) { if (lvNames.indexOf(nm) < 0) { lvNames.push(nm); cons.push('seminr::composite(' + q(ascii(nm)) + ', seminr::single_item(' + q(ascii(nm)) + '))'); } }); });
+    var paths = {}; m.regs.forEach(function (r) { (paths[r.rhs] = paths[r.rhs] || []).push(r.lhs); });
+    c.pkg('seminr');
+    c.step(L('Data lengkap', 'Complete data'), [sub(c, m.observed)]);
+    c.step(L('Model pengukuran dan struktural, lalu algoritma PLS (path weighting)', 'Measurement and structural models, then the PLS algorithm (path weighting)'), [
+      'mm <- seminr::constructs(' + cons.join(',\n  ') + ')',
+      'sm <- seminr::relationships(' + Object.keys(paths).map(function (f) { return 'seminr::paths(from = ' + q(ascii(f)) + ', to = ' + vec(paths[f].map(ascii)) + ')'; }).join(',\n  ') + ')',
+      'pls <- seminr::estimate_pls(data = x, measurement_model = mm, structural_model = sm, inner_weights = seminr::path_weighting)',
+      's <- summary(pls); s$paths; s$reliability; s$validity$htmt']);
+    var nb = Math.round(numOr(o.nBoot, 0));
+    if (nb > 0) c.step(L('Bootstrapping', 'Bootstrapping'), ['boot <- seminr::bootstrap_model(pls, nboot = ' + nb + ', seed = 2026); summary(boot)$bootstrapped_paths']);
+    var rows = c.allRows(['x', 'y', 'b']).filter(function (r) { return r.f2 !== undefined; });
+    rows.forEach(function (r) { c.chk('beta ' + ascii(r.x) + ' -> ' + ascii(r.y), 'pls$path_coef[' + q(ascii(r.x)) + ', ' + q(ascii(r.y)) + ']', r.b, 1e-3); });
+    c.read(L('pls$path_coef memuat koefisien jalur; s$reliability memuat alpha, rhoC (CR), AVE, dan rhoA. Hasil bootstrap R memakai urutan acak berbeda, sehingga t dan p sedikit berbeda.', 'pls$path_coef holds the path coefficients; s$reliability holds alpha, rhoC (CR), AVE and rhoA. R bootstrapping uses a different random sequence, so t and p differ slightly.'));
+  };
+
+  // ---- reliability
+  T.reliability = function (c) {
+    var o = c.o; c.pkg('psych');
+    c.step(L('Cronbach alpha dan statistik butir', 'Cronbach alpha and item statistics'), [sub(c, o.vars), 'a <- psych::alpha(x[, ' + vec(o.vars) + ']); a$total; a$item.stats; a$alpha.drop']);
+    var r0 = c.row(['m', 'v'], { m: c.t('col.adv.alpha') }); if (r0) c.chk('alpha', 'a$total$raw_alpha', parseFloat(String(r0.v).replace(',', '.')), 1e-3);
+    if (o.omega !== false) { c.pkg('lavaan'); c.step(L('Omega dari CFA satu faktor', 'Omega from a one-factor CFA'), ['f1 <- lavaan::cfa(paste("F =~", paste(' + vec(o.vars.map(bt)) + ', collapse = " + ")), data = x, likelihood = "normal")', 'pe <- lavaan::parameterEstimates(f1); l <- pe$est[pe$op == "=~"]; th <- pe$est[pe$op == "~~" & pe$lhs != "F" & pe$lhs == pe$rhs]; psi <- pe$est[pe$op == "~~" & pe$lhs == "F"]', 'omega <- sum(l)^2 * psi / (sum(l)^2 * psi + sum(th)); omega']); }
+    c.read(L('raw_alpha adalah Cronbach alpha; alpha.drop menunjukkan alpha bila butir dihapus; r.drop adalah korelasi butir-sisa.', 'raw_alpha is Cronbach alpha; alpha.drop shows alpha if the item is dropped; r.drop is the item-rest correlation.'));
+  };
+
+  // ---- robust / cluster regression
+  T.linregRobust = function (c) {
+    var o = c.o, covs = o.covs || [], facs = o.facs || [], specs = specsOf(o, [{ name: o.dep, num: true }]), cl = o.vce === 'cluster';
+    c.pkg('sandwich', 'lmtest');
+    c.step(L('Data lengkap', 'Complete data'), [sub(c, [o.dep].concat(covs, facs, cl ? [o.cluster] : []))].concat(facs.map(function (f) { return dropF(c, f); })));
+    var V = o.vce === 'ols' ? 'vcov(model)' : cl ? 'sandwich::vcovCL(model, cluster = ~' + bt(o.cluster) + ', type = "HC1")' : 'sandwich::vcovHC(model, type = "' + o.vce.toUpperCase() + '")';
+    c.step(L('Model dan galat baku ', 'Model and standard errors ') + o.vce, ['model <- lm(' + bt(o.dep) + ' ~ ' + rhs(covs, facs) + ', data = x)', 'V <- ' + V, 'ct <- lmtest::coeftest(model, vcov. = V' + (cl ? ', df = length(unique(x$' + bt(o.cluster) + ')) - 1' : '') + '); ct', 'lmtest::coefci(model, vcov. = V' + (cl ? ', df = length(unique(x$' + bt(o.cluster) + ')) - 1' : '') + ')']);
+    coefChecks(c, o, 'model', specs, 'ct[#, 2]');
+    c.read(L('Kolom Std. Error memakai galat baku robust atau klaster; koefisien sama dengan lm biasa.', 'The Std. Error column uses robust or cluster standard errors; coefficients equal ordinary lm.'));
+  };
+
+  // ---- regression diagnostics
+  T.regDiag = function (c) {
+    var o = c.o, covs = o.covs || [], facs = o.facs || [];
+    c.pkg('lmtest', 'car');
+    c.step(L('Model', 'Model'), [sub(c, [o.dep].concat(covs, facs))].concat(facs.map(function (f) { return dropF(c, f); })).concat(['model <- lm(' + bt(o.dep) + ' ~ ' + rhs(covs, facs) + ', data = x)']));
+    c.step(L('Uji asumsi', 'Assumption tests'), ['car::vif(model)', 'bp <- lmtest::bptest(model, ~ fitted(model), studentize = FALSE); bp   # Breusch-Pagan / Cook-Weisberg (hettest Stata)',
+      'lmtest::bptest(model)   # Koenker (N R2)', 'reset <- lmtest::resettest(model, power = 2:4, type = "fitted"); reset', 'dw <- sum(diff(resid(model))^2) / sum(resid(model)^2); dw', 'shapiro.test(resid(model))',
+      'cd <- cooks.distance(model); sum(cd > 4 / nrow(x)); head(sort(cd, decreasing = TRUE), 5)']);
+    var rows = c.allRows(['t', 's', 'p']);
+    rows.forEach(function (r) { var v = parseFloat(String(r.s).replace(/^.*= /, '').replace(',', '.').replace('−', '-')); if (r.t === c.t('lbl.adv.bp')) c.chk('Breusch-Pagan', 'bp$statistic', v, 5e-3); if (r.t === c.t('lbl.adv.reset')) c.chk('RESET F', 'reset$statistic', v, 5e-3); if (r.t === c.t('lbl.adv.dw')) c.chk('Durbin-Watson', 'dw', v, 5e-3); });
+    c.read(L('car::vif memberi VIF (untuk faktor: GVIF). bptest dengan studentize = FALSE sama dengan hettest Stata; resettest sama dengan ovtest.', 'car::vif gives the VIF (GVIF for factors). bptest with studentize = FALSE equals Stata hettest; resettest equals ovtest.'));
+  };
+
+  // ---- linear mixed model
+  T.mixed = function (c) {
+    var o = c.o, covs = o.covs || [], facs = o.facs || [], specs = specsOf(o, [{ name: o.dep, num: true }]);
+    c.pkg('lme4');
+    c.step(L('Data lengkap', 'Complete data'), [sub(c, [o.dep, o.group].concat(covs, facs, o.slope && covs.indexOf(o.slope) < 0 ? [o.slope] : []))].concat(facs.map(function (f) { return dropF(c, f); })));
+    c.step(L('Model campuran ', 'Mixed model ') + (o.method === 'ml' ? 'ML' : 'REML'), ['model <- lme4::lmer(' + bt(o.dep) + ' ~ ' + rhs(covs, facs) + ' + (' + (o.slope ? '1 + ' + bt(o.slope) : '1') + ' | ' + bt(o.group) + '), data = x, REML = ' + (o.method === 'ml' ? 'FALSE' : 'TRUE') + ')',
+      'summary(model); lme4::VarCorr(model); logLik(model)', 'vc <- as.data.frame(lme4::VarCorr(model)); icc <- vc$vcov[1] / (vc$vcov[1] + sigma(model)^2); icc']);
+    coefPairs(c, covs, facs, specs, true).forEach(function (pp) { var r = c.row(['term', 'b', 'se'], { term: pp.app === '(Intercept)' ? c.t('lbl.adv.cons') : pp.app }); if (r) c.chk('B ' + pp.app, 'lme4::fixef(model)[' + q(pp.r) + ']', r.b, 1e-3); });
+    var rs = c.row(['k', 'sd', 'v'], { k: c.t('lbl.adv.residSd') }); if (rs) c.chk(L('SD residual', 'residual SD'), 'sigma(model)', rs.sd, 1e-3);
+    c.read(L('Fixed effects berisi koefisien; Random effects berisi SD antar kelompok dan residual. ICC = varians intersep / (varians intersep + varians residual).', 'Fixed effects holds the coefficients; Random effects holds the between-group and residual SDs. ICC = intercept variance / (intercept variance + residual variance).'));
+  };
+
+  // ---- panel data
+  T.panel = function (c) {
+    var o = c.o, covs = o.covs || [], tm = o.time || null, form = bt(o.dep) + ' ~ ' + covs.map(bt).join(' + ') + (o.timeFE && tm ? ' + factor(' + bt(tm) + ')' : '');
+    c.pkg('plm', 'lmtest', 'sandwich');
+    c.step(L('Data panel', 'Panel data'), [sub(c, [o.dep, o.id].concat(covs, tm ? [tm] : [])), tm ? 'pd <- plm::pdata.frame(x, index = c(' + q(o.id) + ', ' + q(tm) + '))' : 'x$.t <- ave(seq_len(nrow(x)), x$' + bt(o.id) + ', FUN = seq_along); pd <- plm::pdata.frame(x, index = c(' + q(o.id) + ', ".t"))']);
+    c.step(L('Efek tetap, efek acak, dan uji spesifikasi', 'Fixed effects, random effects and specification tests'), ['fe <- plm::plm(' + form + ', data = pd, model = "within"); summary(fe)', 're <- plm::plm(' + form + ', data = pd, model = "random", random.method = "swamy"); summary(re)',
+      'plm::pFtest(fe, plm::plm(' + form + ', data = pd, model = "pooling"))', 'plm::phtest(fe, re)', 'plm::plmtest(plm::plm(' + form + ', data = pd, model = "pooling"), type = "bp")'].concat(o.vce === 'cluster' ? ['lmtest::coeftest(fe, vcov. = plm::vcovHC(fe, cluster = "group", type = "HC1"))'] : []));
+    covs.forEach(function (v) {
+      var fe = c.allRows(['term', 'b', 'se']).filter(function (r) { return r.term === v; });
+      if (fe[0] && o.model !== 're') c.chk('FE ' + v, 'coef(fe)[' + q(v) + ']', fe[0].b, 1e-4);
+      if (fe.length > 1 && o.model === 'both') c.chk('RE ' + v, 'coef(re)[' + q(v) + ']', fe[1].b, 1e-3);
+    });
+    c.read(L('summary(fe) memuat koefisien efek tetap; phtest adalah uji Hausman (p kecil: pilih FE); plmtest type = "bp" adalah uji LM Breusch-Pagan.', 'summary(fe) holds the fixed-effects coefficients; phtest is the Hausman test (small p: choose FE); plmtest type = "bp" is the Breusch-Pagan LM test.'));
+  };
+
+  // ---- IV / 2SLS
+  T.iv = function (c) {
+    var o = c.o, covs = o.covs || [], facs = o.facs || [], ex = covs.concat(facs).map(bt), exo = ex.length ? ex.join(' + ') : '1';
+    c.pkg('AER');
+    c.step(L('Data lengkap', 'Complete data'), [sub(c, [o.dep].concat(o.endog, o.instr, covs, facs))].concat(facs.map(function (f) { return dropF(c, f); })));
+    c.step('2SLS', ['iv <- AER::ivreg(' + bt(o.dep) + ' ~ ' + exo + ' + ' + o.endog.map(bt).join(' + ') + ' | ' + exo + ' + ' + o.instr.map(bt).join(' + ') + ', data = x)', 'summary(iv, diagnostics = TRUE)   # weak instruments, Wu-Hausman, Sargan']);
+    o.endog.forEach(function (v) { var r = c.row(['term', 'b', 'se'], { term: v }); if (r) c.chk('2SLS ' + v, 'coef(iv)[' + q(v) + ']', r.b, 1e-4); });
+    c.read(L('Koefisien sama dengan aplikasi. AER memakai df residual (N - k) untuk SE sehingga SE sedikit lebih besar daripada ivregress Stata (N). Diagnostics: Weak instruments (F tahap pertama), Wu-Hausman, dan Sargan.', 'Coefficients match the app. AER uses residual df (N - k) for SEs, so SEs are slightly larger than Stata ivregress (N). Diagnostics: Weak instruments (first-stage F), Wu-Hausman and Sargan.'));
+  };
+
+  // ---- difference-in-differences
+  T.did = function (c) {
+    var o = c.o, covs = o.covs || [], facs = o.facs || [];
+    c.pkg('sandwich', 'lmtest');
+    c.step(L('Variabel perlakuan dan periode', 'Treatment and period indicators'), [sub(c, [o.dep, o.group, o.period].concat(covs, facs, o.vce === 'cluster' ? [o.cluster] : [])), 'x$perlakuan <- as.integer(x$' + bt(o.group) + ' == ' + q(o.treat) + '); x$sesudah <- as.integer(x$' + bt(o.period) + ' == ' + q(o.post) + ')'].concat(facs.map(function (f) { return dropF(c, f); })));
+    var V = o.vce === 'ols' ? 'vcov(model)' : o.vce === 'cluster' ? 'sandwich::vcovCL(model, cluster = ~' + bt(o.cluster) + ', type = "HC1")' : 'sandwich::vcovHC(model, type = "HC1")';
+    c.step(L('Regresi DiD', 'DiD regression'), ['model <- lm(' + bt(o.dep) + ' ~ perlakuan * sesudah' + (covs.length + facs.length ? ' + ' + rhs(covs, facs) : '') + ', data = x)', 'ct <- lmtest::coeftest(model, vcov. = ' + V + '); ct',
+      'with(x, tapply(' + bt(o.dep) + ', list(perlakuan, sesudah), mean))']);
+    var r = c.row(['term', 'b'], { term: c.t('lbl.adv.did') }); if (r) c.chk('DiD', 'coef(model)["perlakuan:sesudah"]', r.b).chk('SE DiD', 'ct["perlakuan:sesudah", 2]', r.se, 1e-4);
+    c.read(L('Baris perlakuan:sesudah adalah estimasi DiD.', 'The perlakuan:sesudah row is the DiD estimate.'));
+  };
+
+  // ---- propensity scores
+  T.psm = function (c) {
+    var o = c.o, covs = (o.covs || []).filter(function (v) { return v !== o.outcome; }), facs = o.facs || [];
+    c.step(L('Skor kecenderungan (logit)', 'Propensity score (logit)'), [sub(c, [o.treat, o.outcome].concat(covs, facs)), 'x$perlakuan <- as.integer(x$' + bt(o.treat) + ' == ' + q(o.treatLevel) + ')'].concat(facs.map(function (f) { return dropF(c, f); })).concat([
+      'ps_model <- glm(perlakuan ~ ' + rhs(covs, facs) + ', data = x, family = binomial); summary(ps_model)', 'x$ps <- fitted(ps_model)']));
+    c.step(L('Pencocokan 1 tetangga terdekat ', 'One nearest-neighbour matching ') + (o.replace !== false ? L('dengan pengembalian (seri dirata-ratakan, sama dengan aplikasi)', 'with replacement (ties averaged, as in the app)') : L('tanpa pengembalian', 'without replacement')), [
+      'tr <- which(x$perlakuan == 1); co <- which(x$perlakuan == 0); y <- x$' + bt(o.outcome),
+      o.replace !== false ? 'selisih <- sapply(tr, function(i) { d <- abs(x$ps[co] - x$ps[i]); y[i] - mean(y[co[abs(d - min(d)) <= 1e-15]]) })' : 'used <- logical(length(co)); selisih <- c(); for (i in tr[order(-x$ps[tr])]) { d <- abs(x$ps[co] - x$ps[i]); d[used] <- Inf; j <- which.min(d); used[j] <- TRUE; selisih <- c(selisih, y[i] - y[co[j]]) }',
+      'att <- mean(selisih); att']);
+    c.step(L('IPW (ATE, bobot ternormalisasi)', 'IPW (ATE, normalised weights)'), ['w1 <- x$perlakuan / x$ps; w0 <- (1 - x$perlakuan) / (1 - x$ps); ate <- sum(w1 * y) / sum(w1) - sum(w0 * y) / sum(w0); ate']);
+    var a = c.row(['m', 'e'], { m: c.t('lbl.adv.nnAtt') }), b = c.row(['m', 'e'], { m: c.t('lbl.adv.ipwAte') });
+    if (a && !(numOr(o.caliper, 0) > 0)) c.chk('ATT', 'att', a.e); if (b) c.chk('ATE IPW', 'ate', b.e);
+    c.note(L('Paket MatchIt dan teffects Stata dapat memberi angka sedikit berbeda karena cara memecah seri dan menghitung SE.', 'MatchIt and Stata teffects may give slightly different numbers because ties and SEs are handled differently.'));
+    c.read(L('att adalah efek rata-rata pada kelompok perlakuan; ate adalah efek rata-rata populasi dengan pembobotan IPW.', 'att is the average effect on the treated; ate is the population average effect with IPW.'));
+  };
+
+  // ---- quantile regression
+  T.quantreg = function (c) {
+    var o = c.o, covs = o.covs || [], facs = o.facs || [], specs = specsOf(o, [{ name: o.dep, num: true }]), qs = String(o.quantiles || '0.5').split(/[;\s]+/).filter(Boolean).map(function (s) { return numOr(s, 0.5); });
+    c.pkg('quantreg');
+    c.step(L('Data lengkap', 'Complete data'), [sub(c, [o.dep].concat(covs, facs))].concat(facs.map(function (f) { return dropF(c, f); })));
+    c.step(L('Regresi kuantil', 'Quantile regression'), ['qr <- quantreg::rq(' + bt(o.dep) + ' ~ ' + rhs(covs, facs) + ', tau = c(' + qs.join(', ') + '), data = x)', 'summary(qr, se = "ker")']);
+    var med = qs.indexOf(0.5);
+    if (med >= 0) { var tb = (c.res.tables || []).filter(function (x) { return /0[.,]5\)/.test(x.title); })[0]; if (tb) coefPairs(c, covs, facs, specs, true).forEach(function (pp) { var r = tb.rows.filter(function (x) { return x.term === (pp.app === '(Intercept)' ? c.t('lbl.adv.cons') : pp.app); })[0]; if (r) c.chk('q0.5 ' + pp.app, 'coef(qr)[' + q(pp.r) + ', ' + (med + 1) + ']', r.b, 0.02); }); }
+    c.read(L('rq memakai pemrograman linear (solusi eksak); aplikasi memakai IRLS seperti statsmodels, sehingga angka bisa berbeda di desimal ketiga.', 'rq uses linear programming (exact solution); the app uses IRLS like statsmodels, so numbers may differ in the third decimal.'));
+  };
+
+  // ---- Tobit
+  T.tobit = function (c) {
+    var o = c.o, covs = o.covs || [], facs = o.facs || [], specs = specsOf(o, [{ name: o.dep, num: true }]), lo = numOr(o.lower, NaN), hi = numOr(o.upper, NaN);
+    c.pkg('AER');
+    c.step(L('Data lengkap', 'Complete data'), [sub(c, [o.dep].concat(covs, facs))].concat(facs.map(function (f) { return dropF(c, f); })));
+    c.step('Tobit', ['tb <- AER::tobit(' + bt(o.dep) + ' ~ ' + rhs(covs, facs) + ', left = ' + (isNaN(lo) ? '-Inf' : lo) + ', right = ' + (isNaN(hi) ? 'Inf' : hi) + ', data = x)', 'summary(tb); tb$scale; logLik(tb)']);
+    coefChecks(c, o, 'tb', specs, null);
+    var s = c.row(['term', 'b'], { term: c.t('lbl.adv.sigma') }); if (s) c.chk('sigma', 'tb$scale', s.b, 1e-4);
+    c.read(L('Koefisien adalah efek pada variabel laten; Log(scale) adalah log sigma.', 'Coefficients are effects on the latent variable; Log(scale) is log sigma.'));
+  };
+
+  // ---- probit
+  T.probit = function (c) {
+    var o = c.o, covs = o.covs || [], facs = o.facs || [], specs = specsOf(o, [{ name: o.dep }]);
+    c.step(L('Data dan variabel kejadian', 'Data and event indicator'), [sub(c, [o.dep].concat(covs, facs)), 'x$kejadian <- as.integer(x$' + bt(o.dep) + ' == ' + q(o.event) + ')'].concat(facs.map(function (f) { return dropF(c, f); })));
+    c.step('Probit', ['model <- glm(kejadian ~ ' + rhs(covs, facs) + ', data = x, family = binomial(link = "probit")); summary(model)',
+      '# efek marginal rata-rata untuk prediktor numerik', 'ame <- mean(dnorm(predict(model, type = "link"))) * coef(model)[-1]; ame']);
+    coefChecks(c, o, 'model', specs, 'coef(summary(model))[#, 2]');
+    c.read(L('ame untuk prediktor numerik sama dengan margins, dydx(*) di Stata; untuk prediktor kategori aplikasi menghitung perubahan diskret (gunakan paket marginaleffects::avg_slopes).', 'ame for numeric predictors equals Stata margins, dydx(*); for categorical predictors the app computes a discrete change (use marginaleffects::avg_slopes).'));
+  };
+
+  // ---- post-hoc
+  T.posthoc = function (c) {
+    var o = c.o; c.pkg('rstatix');
+    c.step(L('Data dan uji lanjut', 'Data and post-hoc tests'), [sub(c, [o.dep, o.group]), dropF(c, o.group), 'tk <- TukeyHSD(aov(' + bt(o.dep) + ' ~ ' + bt(o.group) + ', data = x)); tk',
+      'rstatix::games_howell_test(x, ' + bt(o.dep) + ' ~ ' + bt(o.group) + ')', 'rstatix::dunn_test(x, ' + bt(o.dep) + ' ~ ' + bt(o.group) + ', p.adjust.method = ' + q(o.adjust === 'BH' ? 'BH' : o.adjust || 'holm') + ')']);
+    var tb = (c.res.tables || []).filter(function (x) { return x.title === c.t('tbl.adv.tukey'); })[0];
+    if (tb) tb.rows.slice(0, 6).forEach(function (r, k) { c.chk('Tukey p ' + ascii(r.pair), 'tk[[1]][' + (k + 1) + ', 4]', r.p, 1e-3); });
+    c.read(L('Urutan pasangan di TukeyHSD bisa berbeda dengan aplikasi; cocokkan berdasarkan nama pasangan.', 'The order of pairs in TukeyHSD may differ from the app; match them by pair name.'));
+  };
+
+  // ---- normality tests
+  T.normTests = function (c) {
+    var o = c.o; c.pkg('nortest', 'moments');
+    o.vars.forEach(function (v, k) {
+      c.step(L('Uji normalitas: ', 'Normality tests: ') + v, ['z <- na.omit(as.numeric(d$' + bt(v) + '))', 'sw <- shapiro.test(z); sw', 'nortest::sf.test(z); ad <- nortest::ad.test(z); ad; li <- nortest::lillie.test(z); li', 'moments::agostino.test(z); moments::anscombe.test(z); jb <- moments::jarque.test(z); jb']);
+      var tb = (c.res.tables || [])[k]; if (!tb) return;
+      tb.rows.forEach(function (r) { if (r.t === c.t('lbl.adv.sw')) c.chk('Shapiro-Wilk W ' + v, 'sw$statistic', r.s, 1e-4); if (r.t === c.t('lbl.adv.ad')) c.chk('Anderson-Darling ' + v, 'ad$statistic', r.s, 1e-4); if (r.t === c.t('lbl.adv.lillie')) c.chk('Lilliefors D ' + v, 'li$statistic', r.s, 1e-4); if (r.t === c.t('lbl.adv.jb')) c.chk('Jarque-Bera ' + v, 'jb$statistic', r.s, 1e-4); });
+    });
+    c.read(L('Nilai p di bawah 0,05 menandakan penyimpangan dari normal.', 'p values below .05 indicate departure from normality.'));
+  };
+})(PJS);
+if (typeof module !== 'undefined' && module.exports) module.exports = PJS;
+</script>
