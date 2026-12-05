@@ -1,19 +1,15 @@
-// Loads a <script> block from an Apps Script .html file into Node.
-const fs = require('fs');
+// Loads the non-DOM modules of ARsitu Q into one shared PJQ namespace for the tests (deflate via zlib).
 const path = require('path');
-const vm = require('vm');
-
-function loadHtmlScripts(files, ctx) {
-  ctx = ctx || {};
-  ctx.module = { exports: {} };
-  ctx.console = console;
-  vm.createContext(ctx);
-  for (const f of files) {
-    const html = fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
-    const m = html.match(/<script>([\s\S]*?)<\/script>/);
-    if (!m) throw new Error('no <script> in ' + f);
-    vm.runInContext(m[1], ctx, { filename: f });
-  }
-  return ctx;
-}
-module.exports = { loadHtmlScripts };
+const zlib = require('zlib');
+const SRC = path.join(__dirname, '..', 'src');
+let P = null;
+module.exports = function load() {
+  if (P) return P;
+  require('../web/build-samples').build();
+  ['Core', 'Text', 'Analysis', 'Zip', 'Import', 'Qdpx', 'Docx', 'Viz', 'Queries', 'Guide', 'About', 'Account', 'Samples', 'AI', 'Report', 'RExport']
+    .forEach(n => require(path.join(SRC, n + '.js')));
+  P = globalThis.PJQ;
+  P.zip.inflateRaw = u => Promise.resolve(new Uint8Array(zlib.inflateRawSync(u)));
+  P.zip.deflateRaw = u => Promise.resolve(new Uint8Array(zlib.deflateRawSync(u)));
+  return P;
+};

@@ -1,281 +1,185 @@
 /*
- * ARsitu Stats: backend for the stand-alone website (GitHub Pages etc.).
+ * ARsitu Q: storage backend for the website (GitHub Pages etc.).
  *
- * Provides the same functions as the Apps Script server (src/Code.js):
- *   api_bootstrap, api_listDatasets, api_createDataset, api_appendRows, api_finishDataset,
- *   api_getDataset, api_updateVars, api_renameDataset, api_deleteDataset,
- *   api_saveAnalyses, api_getAnalyses, api_setSetting
- * Every function returns a Promise.
+ *   PJQ.backend = { auth, mode(), listProjects(), loadProject(id), saveProject(p), deleteProject(id),
+ *                   putBlob(pid, key, bytes, mime), getBlob(pid, key), deleteBlobs(pid), getSettings(), setSetting(k, v), copyLocalToGoogle() }
  *
  * Two stores:
- *   - LocalStore : IndexedDB in the user's browser (default, no login).
- *   - GoogleStore: a "ARsitu Stats – Database" spreadsheet in the user's own Google Drive,
- *                  reached with the Google Sheets/Drive REST APIs after "Sign in with Google".
- *                  Scope drive.file: the app can only see files it created itself.
+ *   - LocalStore : IndexedDB in this browser (default, no sign-in).
+ *   - GoogleStore: a "ARsitu Q" folder in the user's own Google Drive (scope drive.file: the app sees only files it created).
+ *                  Each project is one JSON file; documents, PDFs, pictures and audio/video are separate files next to it.
  */
 (function (root) {
   'use strict';
   var CFG = root.PRIMAJANA_CONFIG || {};
-  var DB_NAME = 'ARsitu Stats – Database';
-  var CHUNK_ROWS = 4000;
-  function newId() { return 'ds' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
-  function checkId(id) { if (!/^[a-z0-9]{6,24}$/.test(String(id))) throw new Error('Invalid dataset id'); return String(id); }
-  function cleanVars(vars) {
-    return (vars || []).map(function (v) {
-      return { name: String(v.name || '').substring(0, 200), type: ['continuous', 'nominal', 'ordinal'].indexOf(v.type) >= 0 ? v.type : 'nominal',
-        levels: (v.levels || []).slice(0, 500).map(String), label: v.label ? String(v.label).substring(0, 500) : '' };
-    });
+  function checkId(id) { if (!/^[a-z0-9]{4,40}$/i.test(String(id))) throw new Error('Invalid id'); return String(id); }
+  function meta(p) {
+    var st = { sources: p.sources.length, codes: p.codes.length, cases: p.cases.length };
+    return { id: p.id, name: p.name, updatedAt: p.updatedAt, createdAt: p.createdAt, sample: !!p.sample, sampleKey: p.sampleKey || '', sources: st.sources, codes: st.codes, cases: st.cases };
   }
-  function cleanRow(r, n) { var o = new Array(n); for (var j = 0; j < n; j++) { var v = r && r[j] !== undefined && r[j] !== null ? String(r[j]) : ''; o[j] = v.length > 5000 ? v.substring(0, 5000) : v; } return o; }
 
   // =====================================================================
-  // LocalStore: IndexedDB key/value (falls back to memory)
+  // LocalStore: IndexedDB (falls back to memory)
   // =====================================================================
-  function KV() {
-    var mem = {}, dbp = null;
+  function LocalStore() {
+    var mem = { kv: {}, blobs: {} }, dbp = null;
     function open() {
       if (dbp) return dbp;
       dbp = new Promise(function (resolve) {
         try {
           if (!root.indexedDB) return resolve(null);
-          var req = root.indexedDB.open('primajana-stats', 1);
-          req.onupgradeneeded = function () { req.result.createObjectStore('kv'); };
+          var req = root.indexedDB.open('primajana-q', 1);
+          req.onupgradeneeded = function () { req.result.createObjectStore('kv'); req.result.createObjectStore('blobs'); };
           req.onsuccess = function () { resolve(req.result); };
           req.onerror = function () { resolve(null); };
         } catch (e) { resolve(null); }
       });
       return dbp;
     }
-    function tx(mode, fn) {
+    function op(store, mode, fn) {
       return open().then(function (db) {
-        if (!db) { var o = fn(null); return o && typeof o === 'object' && 'result' in o ? o.result : o; }
+        if (!db) return fn(null, mem[store]);
         return new Promise(function (resolve, reject) {
-          var t = db.transaction('kv', mode), store = t.objectStore('kv'), out = fn(store);
-          t.oncomplete = function () { resolve(out && typeof out === 'object' && 'result' in out ? out.result : out); };
+          var t = db.transaction(store, mode), s = t.objectStore(store), out = {};
+          var r = fn(s, null, out);
+          t.oncomplete = function () { resolve(out.req ? out.req.result : r); };
           t.onerror = function () { reject(t.error); };
-          t.onabort = function () { reject(t.error || new Error('IndexedDB aborted (storage full?)')); };
+          t.onabort = function () { reject(t.error || new Error('STORAGE_FULL')); };
         });
       });
     }
-    return {
-      get: function (k) { return tx('readonly', function (s) { if (!s) return { result: mem[k] }; return s.get(k); }); },
-      set: function (k, v) { return tx('readwrite', function (s) { if (!s) { mem[k] = v; return null; } s.put(v, k); return null; }); },
-      del: function (k) { return tx('readwrite', function (s) { if (!s) { delete mem[k]; return null; } s.delete(k); return null; }); },
-      persistent: function () { return open().then(function (db) { return !!db; }); }
-    };
-  }
-
-  function LocalStore() {
-    var kv = KV();
-    function index() { return kv.get('index').then(function (x) { return x || []; }); }
-    function meta(id) { return kv.get('ds:' + id).then(function (m) { if (!m) throw new Error('Dataset not found'); return m; }); }
+    function get(store, k) { return op(store, 'readonly', function (s, m, out) { if (!s) return m[k]; out.req = s.get(k); }); }
+    function set(store, k, v) { return op(store, 'readwrite', function (s, m) { if (!s) { m[k] = v; return; } s.put(v, k); }); }
+    function del(store, k) { return op(store, 'readwrite', function (s, m) { if (!s) { delete m[k]; return; } s.delete(k); }); }
+    function keys(store) { return op(store, 'readonly', function (s, m, out) { if (!s) return Object.keys(m); out.req = s.getAllKeys(); }); }
     var S = {
       kind: 'local',
-      info: function () { return Promise.resolve({ email: '', dbUrl: '' }); },
-      listDatasets: function () {
-        return index().then(function (ids) { return Promise.all(ids.map(function (id) { return kv.get('ds:' + id); })); })
-          .then(function (ms) { return ms.filter(function (m) { return m && m.status === 'ready'; }).sort(function (a, b) { return b.updatedAt - a.updatedAt; }); });
+      listProjects: function () { return get('kv', 'index').then(function (x) { return (x || []).slice().sort(function (a, b) { return b.updatedAt - a.updatedAt; }); }); },
+      loadProject: function (id) { return get('kv', 'p:' + checkId(id)).then(function (p) { if (!p) throw new Error('PROJECT_NOT_FOUND'); return typeof p === 'string' ? JSON.parse(p) : p; }); },
+      saveProject: function (p) {
+        checkId(p.id);
+        return set('kv', 'p:' + p.id, JSON.stringify(p)).then(function () { return get('kv', 'index'); }).then(function (idx) {
+          idx = (idx || []).filter(function (m) { return m.id !== p.id; }); idx.push(meta(p)); return set('kv', 'index', idx);
+        }).then(function () { return { ok: true }; });
       },
-      createDataset: function (m) {
-        var vars = cleanVars(m.vars); if (!vars.length) return Promise.reject(new Error('No variables'));
-        var id = newId(), now = Date.now();
-        var d = { id: id, name: String(m.name || 'Dataset').substring(0, 200), nRows: 0, nCols: vars.length, chunks: 0, createdAt: now, updatedAt: now, status: 'uploading' };
-        return index().then(function (ids) { ids.push(id); return kv.set('index', ids); })
-          .then(function () { return kv.set('vars:' + id, vars); }).then(function () { return kv.set('ds:' + id, d); }).then(function () { return { id: id }; });
+      deleteProject: function (id) {
+        checkId(id);
+        return del('kv', 'p:' + id).then(function () { return get('kv', 'index'); }).then(function (idx) { return set('kv', 'index', (idx || []).filter(function (m) { return m.id !== id; })); })
+          .then(function () { return S.deleteBlobs(id); }).then(function () { return { ok: true }; });
       },
-      appendRows: function (id, rows) {
-        id = checkId(id);
-        return meta(id).then(function (d) {
-          var clean = rows.map(function (r) { return cleanRow(r, d.nCols); });
-          return kv.set('rows:' + id + ':' + d.chunks, clean).then(function () {
-            d.chunks++; d.nRows += clean.length; d.updatedAt = Date.now(); return kv.set('ds:' + id, d);
-          }).then(function () { return { added: clean.length, total: d.nRows }; });
-        });
-      },
-      finishDataset: function (id) { return meta(checkId(id)).then(function (d) { d.status = 'ready'; d.updatedAt = Date.now(); return kv.set('ds:' + id, d); }).then(function () { return { ok: true }; }); },
-      getDataset: function (id, offset, limit) {
-        id = checkId(id);
-        return meta(id).then(function (d) {
-          var keys = []; for (var k = 0; k < d.chunks; k++) keys.push('rows:' + id + ':' + k);
-          return Promise.all(keys.map(kv.get)).then(function (chunks) {
-            var all = [].concat.apply([], chunks.map(function (c) { return c || []; }));
-            var res = { meta: d, rows: all.slice(offset, offset + limit), total: all.length, offset: offset };
-            if (!offset) return kv.get('vars:' + id).then(function (v) { res.vars = v || []; return res; });
-            return res;
-          });
-        });
-      },
-      updateVars: function (id, vars) { id = checkId(id); return kv.set('vars:' + id, cleanVars(vars)).then(function () { return meta(id); }).then(function (d) { d.updatedAt = Date.now(); return kv.set('ds:' + id, d); }).then(function () { return { ok: true }; }); },
-      renameDataset: function (id, name) { return meta(checkId(id)).then(function (d) { d.name = String(name).substring(0, 200); d.updatedAt = Date.now(); return kv.set('ds:' + id, d); }).then(function () { return { ok: true }; }); },
-      deleteDataset: function (id) {
-        id = checkId(id);
-        return kv.get('ds:' + id).then(function (d) {
-          var jobs = [kv.del('ds:' + id), kv.del('vars:' + id), kv.del('an:' + id)];
-          for (var k = 0; d && k < d.chunks; k++) jobs.push(kv.del('rows:' + id + ':' + k));
-          return Promise.all(jobs);
-        }).then(index).then(function (ids) { return kv.set('index', ids.filter(function (x) { return x !== id; })); }).then(function () { return { ok: true }; });
-      },
-      saveAnalyses: function (id, list) { return kv.set('an:' + checkId(id), (list || []).slice(0, 200)).then(function () { return { ok: true }; }); },
-      getAnalyses: function (id) { return kv.get('an:' + checkId(id)).then(function (x) { return x || []; }); },
-      getSettings: function () { return kv.get('settings').then(function (s) { return s || {}; }); },
-      setSetting: function (k, v) { return S.getSettings().then(function (s) { s[k] = String(v); return kv.set('settings', s); }).then(function () { return { ok: true }; }); }
+      putBlob: function (pid, key, bytes, mime) { return set('blobs', checkId(pid) + '/' + key, { data: bytes, mime: mime || '' }); },
+      getBlob: function (pid, key) { return get('blobs', checkId(pid) + '/' + key).then(function (x) { return x ? x.data : null; }); },
+      deleteBlobs: function (pid) { return keys('blobs').then(function (ks) { return Promise.all((ks || []).filter(function (k) { return String(k).indexOf(pid + '/') === 0; }).map(function (k) { return del('blobs', k); })); }); },
+      getSettings: function () { return get('kv', 'settings').then(function (s) { return s || {}; }); },
+      setSetting: function (k, v) { return S.getSettings().then(function (s) { s[k] = v; return set('kv', 'settings', s); }); },
+      usage: function () { return root.navigator && navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : Promise.resolve(null); }
     };
     return S;
   }
 
   // =====================================================================
-  // GoogleStore: Google Sheets in the user's Drive (REST API)
+  // GoogleStore: files in a "ARsitu Q" folder of the user's Drive
   // =====================================================================
-  var SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets', DRIVE = 'https://www.googleapis.com/drive/v3/files';
-  var JSON_COLS = 60, JSON_CHUNK = 45000;
-  var SCHEMA = {
-    _datasets: ['id', 'name', 'nRows', 'nCols', 'createdAt', 'updatedAt', 'status'],
-    _variables: ['key', 'parts', 'json'],
-    _analyses: ['key', 'parts', 'json'],
-    _settings: ['key', 'value']
-  };
-  function colLetter(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
-  function q(name) { return "'" + name.replace(/'/g, "''") + "'"; }
-
+  var DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
   function GoogleStore(getToken, fetchFn) {
-    var f = fetchFn || root.fetch.bind(root), ssId = null, sheetIds = {}, email = '';
-    function req(method, url, body) {
+    var f = fetchFn || root.fetch.bind(root), folder = null, fileIds = {}, blobIds = {}, email = '';
+    function req(method, url, body, headers, raw) {
       return getToken().then(function (tok) {
-        return f(url, { method: method, headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+        var h = Object.assign({ Authorization: 'Bearer ' + tok }, headers || {});
+        if (body && !headers) h['Content-Type'] = 'application/json';
+        return f(url, { method: method, headers: h, body: body && !headers ? JSON.stringify(body) : body });
       }).then(function (r) {
+        if (raw && r.ok) return r;
         return r.text().then(function (txt) {
-          var j = txt ? JSON.parse(txt) : {};
+          var j = {}; try { j = txt ? JSON.parse(txt) : {}; } catch (e) { j = {}; }
           if (!r.ok) { var e = new Error((j.error && j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
           return j;
         });
       });
     }
-    function vurl(range, extra) { return SHEETS + '/' + ssId + '/values/' + encodeURIComponent(range) + (extra || ''); }
-    function getValues(range) { return req('GET', vurl(range, '?valueRenderOption=UNFORMATTED_VALUE')).then(function (j) { return j.values || []; }); }
-    function putValues(range, values) { return req('PUT', vurl(range, '?valueInputOption=RAW'), { range: range, majorDimension: 'ROWS', values: values }); }
-    function batch(requests) { return req('POST', SHEETS + '/' + ssId + ':batchUpdate', { requests: requests }); }
-    function loadSheetIds() {
-      return req('GET', SHEETS + '/' + ssId + '?fields=sheets.properties(sheetId,title)').then(function (j) {
-        sheetIds = {}; (j.sheets || []).forEach(function (s) { sheetIds[s.properties.title] = s.properties.sheetId; });
+    function list(q, fields) {
+      var out = [];
+      function page(token) {
+        return req('GET', DRIVE + '?q=' + encodeURIComponent(q + ' and trashed=false') + '&spaces=drive&pageSize=1000&fields=' + encodeURIComponent('nextPageToken,files(' + (fields || 'id,name,appProperties,modifiedTime') + ')') + (token ? '&pageToken=' + token : ''))
+          .then(function (j) { out = out.concat(j.files || []); return j.nextPageToken ? page(j.nextPageToken) : out; });
+      }
+      return page();
+    }
+    function ensureFolder() {
+      if (folder) return Promise.resolve(folder);
+      return list("appProperties has { key='pjq' and value='root' }").then(function (fs) {
+        if (fs.length) { folder = fs[0].id; return folder; }
+        return req('POST', DRIVE, { name: 'ARsitu Q', mimeType: 'application/vnd.google-apps.folder', appProperties: { pjq: 'root' }, description: 'ARsitu Q projects' }).then(function (j) { folder = j.id; return folder; });
       });
     }
-    function open() {
-      if (ssId) return Promise.resolve(ssId);
-      var qs = encodeURIComponent("appProperties has { key='primajanaStats' and value='db' } and trashed=false");
-      return req('GET', DRIVE + '?q=' + qs + '&fields=files(id,name)&spaces=drive').then(function (j) {
-        if (j.files && j.files.length) { ssId = j.files[0].id; return loadSheetIds().then(ensureSchema); }
-        var sheets = Object.keys(SCHEMA).map(function (n) {
-          return { properties: { title: n, gridProperties: { rowCount: 200, columnCount: n === '_variables' || n === '_analyses' ? JSON_COLS : SCHEMA[n].length, frozenRowCount: 1 } } };
-        });
-        return req('POST', SHEETS, { properties: { title: DB_NAME }, sheets: sheets }).then(function (ss) {
-          ssId = ss.spreadsheetId;
-          return req('PATCH', DRIVE + '/' + ssId, { appProperties: { primajanaStats: 'db' }, description: 'ARsitu Stats database' });
-        }).then(loadSheetIds).then(function () {
-          return Promise.all(Object.keys(SCHEMA).map(function (n) { return putValues(q(n) + '!A1', [SCHEMA[n]]); }));
-        });
-      }).then(function () { return ssId; });
+    // multipart upload (metadata + content), create or update
+    function upload(id, metaObj, content, mime) {
+      var boundary = 'pjq' + Math.random().toString(36).slice(2);
+      var head = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(metaObj) + '\r\n--' + boundary + '\r\nContent-Type: ' + (mime || 'application/octet-stream') + '\r\n\r\n';
+      var body = new Blob([head, content, '\r\n--' + boundary + '--'], { type: 'multipart/related; boundary=' + boundary });
+      return req(id ? 'PATCH' : 'POST', UPLOAD + (id ? '/' + id : '') + '?uploadType=multipart&fields=id,modifiedTime', body, { 'Content-Type': 'multipart/related; boundary=' + boundary });
     }
-    function ensureSchema() {
-      var missing = Object.keys(SCHEMA).filter(function (n) { return sheetIds[n] === undefined; });
-      if (!missing.length) return Promise.resolve();
-      return batch(missing.map(function (n) { return { addSheet: { properties: { title: n, gridProperties: { rowCount: 200, columnCount: n === '_variables' || n === '_analyses' ? JSON_COLS : SCHEMA[n].length, frozenRowCount: 1 } } } }; }))
-        .then(loadSheetIds).then(function () { return Promise.all(missing.map(function (n) { return putValues(q(n) + '!A1', [SCHEMA[n]]); })); });
-    }
-    function table(name) { var w = colLetter(name === '_datasets' ? 7 : name === '_settings' ? 2 : JSON_COLS); return getValues(q(name) + '!A2:' + w); }
-    function findRow(rows, key) { for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === key) return i; return -1; }
-    function deleteRow(name, idx0) { return batch([{ deleteDimension: { range: { sheetId: sheetIds[name], dimension: 'ROWS', startIndex: idx0 + 1, endIndex: idx0 + 2 } } }]); }
-    function appendRow(name, row) {
-      return req('POST', vurl(q(name) + '!A1', ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS'), { values: [row] });
-    }
-    function putJson(name, key, obj) {
-      var s = JSON.stringify(obj), parts = [];
-      for (var i = 0; i < s.length; i += JSON_CHUNK) parts.push(s.substring(i, i + JSON_CHUNK));
-      if (parts.length > JSON_COLS - 2) return Promise.reject(new Error('Data too large to store'));
-      var row = [key, parts.length].concat(parts); while (row.length < JSON_COLS) row.push('');
-      return table(name).then(function (rows) {
-        var i = findRow(rows, key);
-        if (i < 0) return appendRow(name, row);
-        return putValues(q(name) + '!A' + (i + 2) + ':' + colLetter(JSON_COLS) + (i + 2), [row]);
-      });
-    }
-    function getJson(name, key) {
-      return table(name).then(function (rows) {
-        var i = findRow(rows, key); if (i < 0) return null;
-        var n = Number(rows[i][1]) || 0, s = rows[i].slice(2, 2 + n).join('');
-        try { return JSON.parse(s); } catch (e) { return null; }
-      });
-    }
-    function delJson(name, key) { return table(name).then(function (rows) { var i = findRow(rows, key); return i < 0 ? null : deleteRow(name, i); }); }
-    function dsRow(r) { return { id: String(r[0]), name: String(r[1] === undefined ? '' : r[1]), nRows: Number(r[2]) || 0, nCols: Number(r[3]) || 0, createdAt: Number(r[4]) || 0, updatedAt: Number(r[5]) || 0, status: String(r[6] || '') }; }
-    function getMeta(id) {
-      return table('_datasets').then(function (rows) { var i = findRow(rows, id); if (i < 0) throw new Error('Dataset not found'); return { i: i, d: dsRow(rows[i]) }; });
-    }
-    function putMeta(i, d) { return putValues(q('_datasets') + '!A' + (i + 2) + ':G' + (i + 2), [[d.id, d.name, d.nRows, d.nCols, d.createdAt, d.updatedAt, d.status]]); }
-
+    function download(id) { return req('GET', DRIVE + '/' + id + '?alt=media', null, null, true).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); }); }
+    function projectFiles() { return ensureFolder().then(function () { return list("appProperties has { key='pjq' and value='project' }"); }); }
     var S = {
       kind: 'google',
       setEmail: function (e) { email = e; },
-      info: function () { return open().then(function () { return { email: email, dbUrl: 'https://docs.google.com/spreadsheets/d/' + ssId + '/edit' }; }); },
-      listDatasets: function () {
-        return open().then(function () { return table('_datasets'); }).then(function (rows) {
-          return rows.map(dsRow).filter(function (d) { return d.status === 'ready'; }).sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+      email: function () { return email; },
+      folderUrl: function () { return folder ? 'https://drive.google.com/drive/folders/' + folder : ''; },
+      listProjects: function () {
+        return projectFiles().then(function (fs) {
+          // appProperties hold at most 124 bytes each, so project details are spread over short keys
+          return fs.map(function (x) { var a = x.appProperties || {}; fileIds[a.pid] = x.id; var n = String(a.n || '0/0/0').split('/');
+            return { id: a.pid, name: x.name.replace(/\.pjq\.json$/, ''), updatedAt: Number(a.u) || Date.parse(x.modifiedTime), sample: a.s === '1', sampleKey: a.k || '', sources: +n[0] || 0, codes: +n[1] || 0, cases: +n[2] || 0 }; })
+            .sort(function (a, b) { return b.updatedAt - a.updatedAt; });
         });
       },
-      createDataset: function (m) {
-        var vars = cleanVars(m.vars), n = vars.length, rowsWanted = Math.max(2, (Number(m.nRows) || 0) + 1), id = newId(), now = Date.now();
-        if (!n) return Promise.reject(new Error('No variables'));
-        return open().then(function () {
-          return batch([{ addSheet: { properties: { title: 'd_' + id, gridProperties: { rowCount: rowsWanted, columnCount: n, frozenRowCount: 1 } } } }]);
-        }).then(loadSheetIds).then(function () {
-          return putValues(q('d_' + id) + '!A1:' + colLetter(n) + '1', [cleanRow(vars.map(function (v) { return v.name; }), n)]);
-        }).then(function () { return appendRow('_datasets', [id, String(m.name || 'Dataset').substring(0, 200), 0, n, now, now, 'uploading']); })
-          .then(function () { return putJson('_variables', id, vars); }).then(function () { return { id: id }; });
+      loadProject: function (id) {
+        checkId(id);
+        var p = fileIds[id] ? Promise.resolve(fileIds[id]) : S.listProjects().then(function () { if (!fileIds[id]) throw new Error('PROJECT_NOT_FOUND'); return fileIds[id]; });
+        return p.then(download).then(function (u8) { return JSON.parse(new TextDecoder().decode(u8)); });
       },
-      appendRows: function (id, rows) {
-        id = checkId(id);
-        return getMeta(id).then(function (x) {
-          var d = x.d, clean = rows.map(function (r) { return cleanRow(r, d.nCols); }), start = d.nRows + 2, end = start + clean.length - 1;
-          return putValues(q('d_' + id) + '!A' + start + ':' + colLetter(d.nCols) + end, clean).then(function () {
-            d.nRows += clean.length; d.updatedAt = Date.now(); return putMeta(x.i, d);
-          }).then(function () { return { added: clean.length, total: d.nRows }; });
+      saveProject: function (p) {
+        checkId(p.id);
+        return ensureFolder().then(function () { return fileIds[p.id] ? fileIds[p.id] : S.listProjects().then(function () { return fileIds[p.id] || null; }); }).then(function (id) {
+          var m = meta(p), md = { name: String(p.name).replace(/[\\/]/g, '-') + '.pjq.json', appProperties: { pjq: 'project', pid: p.id, u: String(m.updatedAt), s: m.sample ? '1' : '0', k: String(m.sampleKey || '').slice(0, 20), n: m.sources + '/' + m.codes + '/' + m.cases } };
+          if (!id) md.parents = [folder];
+          return upload(id, md, JSON.stringify(p), 'application/json').then(function (j) { fileIds[p.id] = j.id; return { ok: true }; });
         });
       },
-      finishDataset: function (id) { return getMeta(checkId(id)).then(function (x) { x.d.status = 'ready'; x.d.updatedAt = Date.now(); return putMeta(x.i, x.d); }).then(function () { return { ok: true }; }); },
-      getDataset: function (id, offset, limit) {
-        id = checkId(id);
-        return getMeta(id).then(function (x) {
-          var d = x.d, n = Math.min(limit, d.nRows - offset), res = { meta: d, rows: [], total: d.nRows, offset: offset };
-          var p = n > 0 ? getValues(q('d_' + id) + '!A' + (offset + 2) + ':' + colLetter(d.nCols) + (offset + 1 + n)).then(function (vals) {
-            for (var i = 0; i < n; i++) { var r = vals[i] || []; res.rows.push(cleanRow(r, d.nCols)); }
-          }) : Promise.resolve();
-          return p.then(function () { return offset ? null : getJson('_variables', id); }).then(function (v) { if (!offset) res.vars = v || []; return res; });
+      deleteProject: function (id) {
+        checkId(id);
+        return S.listProjects().then(function () { return fileIds[id] ? req('DELETE', DRIVE + '/' + fileIds[id]) : null; }).then(function () { delete fileIds[id]; return S.deleteBlobs(id); }).then(function () { return { ok: true }; });
+      },
+      putBlob: function (pid, key, bytes, mime) {
+        checkId(pid);
+        return ensureFolder().then(function () {
+          return upload(blobIds[pid + '/' + key] || null, blobIds[pid + '/' + key] ? { appProperties: { pjq: 'blob', pid: pid, key: key } } : { name: pid + '_' + key, parents: [folder], appProperties: { pjq: 'blob', pid: pid, key: key } }, bytes, mime);
+        }).then(function (j) { blobIds[pid + '/' + key] = j.id; return { ok: true }; });
+      },
+      getBlob: function (pid, key) {
+        checkId(pid);
+        var k = pid + '/' + key;
+        var idP = blobIds[k] ? Promise.resolve(blobIds[k]) : list("appProperties has { key='pid' and value='" + pid + "' } and appProperties has { key='key' and value='" + String(key).replace(/'/g, '') + "' }").then(function (fs) { if (fs[0]) blobIds[k] = fs[0].id; return blobIds[k] || null; });
+        return idP.then(function (id) { return id ? download(id) : null; });
+      },
+      deleteBlobs: function (pid) {
+        return list("appProperties has { key='pjq' and value='blob' } and appProperties has { key='pid' and value='" + pid + "' }").then(function (fs) {
+          return Promise.all(fs.map(function (x) { return req('DELETE', DRIVE + '/' + x.id).catch(function () {}); }));
         });
       },
-      updateVars: function (id, vars) { id = checkId(id); return putJson('_variables', id, cleanVars(vars)).then(function () { return { ok: true }; }); },
-      renameDataset: function (id, name) { return getMeta(checkId(id)).then(function (x) { x.d.name = String(name).substring(0, 200); x.d.updatedAt = Date.now(); return putMeta(x.i, x.d); }).then(function () { return { ok: true }; }); },
-      deleteDataset: function (id) {
-        id = checkId(id);
-        return open().then(function () {
-          return sheetIds['d_' + id] !== undefined ? batch([{ deleteSheet: { sheetId: sheetIds['d_' + id] } }]).then(loadSheetIds) : null;
-        }).then(function () { return table('_datasets'); }).then(function (rows) { var i = findRow(rows, id); return i < 0 ? null : deleteRow('_datasets', i); })
-          .then(function () { return delJson('_variables', id); }).then(function () { return delJson('_analyses', id); }).then(function () { return { ok: true }; });
+      getSettings: function () {
+        return ensureFolder().then(function () { return list("appProperties has { key='pjq' and value='settings' }"); }).then(function (fs) { if (!fs[0]) return {}; fileIds._settings = fs[0].id; return download(fs[0].id).then(function (u) { try { return JSON.parse(new TextDecoder().decode(u)); } catch (e) { return {}; } }); });
       },
-      saveAnalyses: function (id, list) { return putJson('_analyses', checkId(id), (list || []).slice(0, 200)).then(function () { return { ok: true }; }); },
-      getAnalyses: function (id) { return getJson('_analyses', checkId(id)).then(function (x) { return x || []; }); },
-      getSettings: function () { return open().then(function () { return table('_settings'); }).then(function (rows) { var o = {}; rows.forEach(function (r) { o[String(r[0])] = String(r[1] === undefined ? '' : r[1]); }); return o; }); },
       setSetting: function (k, v) {
-        return open().then(function () { return table('_settings'); }).then(function (rows) {
-          var i = findRow(rows, String(k));
-          if (i < 0) return appendRow('_settings', [String(k), String(v)]);
-          return putValues(q('_settings') + '!A' + (i + 2) + ':B' + (i + 2), [[String(k), String(v)]]);
-        }).then(function () { return { ok: true }; });
+        return S.getSettings().then(function (s) { s[k] = v; return upload(fileIds._settings || null, fileIds._settings ? {} : { name: 'pengaturan.json', parents: [folder], appProperties: { pjq: 'settings' } }, JSON.stringify(s), 'application/json'); }).then(function (j) { fileIds._settings = j.id; });
       }
     };
     return S;
   }
 
   // =====================================================================
-  // Google sign-in (Google Identity Services, token model)
+  // Google sign-in (Google Identity Services, token model): same as ARsitu Stats
   // =====================================================================
   var SCOPES = 'https://www.googleapis.com/auth/drive.file openid email profile';
   function Auth(clientId) {
@@ -300,8 +204,7 @@
             callback: function (r) {
               var p = pending; pending = null; if (!p) return;
               if (r.error) return p.reject(new Error(r.error_description || r.error));
-              token = r.access_token; expires = Date.now() + (Number(r.expires_in) || 3600) * 1000;
-              p.resolve(token);
+              token = r.access_token; expires = Date.now() + (Number(r.expires_in) || 3600) * 1000; p.resolve(token);
             },
             error_callback: function (e) { var p = pending; pending = null; if (p) p.reject(new Error(e && e.type === 'popup_closed' ? 'POPUP_CLOSED' : (e && e.message) || 'Sign-in failed')); }
           });
@@ -318,10 +221,8 @@
       },
       email: function () { return user; },
       remembered: function () { try { return localStorage.getItem('arsitu.google') === '1'; } catch (e) { return false; } },
-      getToken: function () {
-        if (A.signedIn()) return Promise.resolve(token);
-        return Promise.reject(new Error('GOOGLE_SESSION_EXPIRED'));
-      },
+      getToken: function () { return A.signedIn() ? Promise.resolve(token) : Promise.reject(new Error('GOOGLE_SESSION_EXPIRED')); },
+      renew: function () { return requestToken('').then(function () { try { sessionStorage.setItem('arsitu.gtoken', JSON.stringify({ token: token, expires: expires, email: user })); } catch (e) { /* ignore */ } return token; }); },
       signIn: function () {
         return requestToken(A.remembered() ? '' : 'consent').then(function (tok) {
           return fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tok } }).then(function (r) { return r.ok ? r.json() : {}; });
@@ -340,9 +241,6 @@
     return A;
   }
 
-  // =====================================================================
-  // Router exposing the api_* functions to Api.html
-  // =====================================================================
   function createBackend(opts) {
     opts = opts || {};
     var local = LocalStore(), auth = Auth(opts.clientId), google = null;
@@ -352,34 +250,43 @@
     }
     var B = {
       auth: {
-        available: auth.available, preload: auth.preload, getToken: auth.getToken,
-        signedIn: auth.signedIn, email: auth.email, remembered: auth.remembered,
+        available: auth.available, preload: auth.preload, getToken: auth.getToken, signedIn: auth.signedIn, email: auth.email, remembered: auth.remembered, renew: auth.renew,
         signIn: function () { return auth.signIn().then(function (e) { google = null; return e; }); },
-        signOut: function () { auth.signOut(); google = null; },
-        mode: function () { return auth.signedIn() ? 'google' : 'local'; }
+        signOut: function () { auth.signOut(); google = null; }
       },
-      api_bootstrap: function () {
-        var s = store();
-        return Promise.all([s.info(), s.getSettings(), s.listDatasets()]).then(function (r) {
-          return { email: r[0].email, dbUrl: r[0].dbUrl, version: CFG.version || '1.0.0', settings: r[1], datasets: r[2], storage: s.kind };
+      mode: function () { return store().kind; },
+      folderUrl: function () { return google && google.folderUrl ? google.folderUrl() : ''; },
+      local: local,
+      listProjects: function () { return store().listProjects(); },
+      loadProject: function (id) { return store().loadProject(id); },
+      saveProject: function (p) { return store().saveProject(p); },
+      deleteProject: function (id) { return store().deleteProject(id); },
+      putBlob: function (pid, k, b, m) { return store().putBlob(pid, k, b, m); },
+      getBlob: function (pid, k) { return store().getBlob(pid, k); },
+      deleteBlobs: function (pid) { return store().deleteBlobs(pid); },
+      getSettings: function () { return store().getSettings(); },
+      setSetting: function (k, v) { return store().setSetting(k, v); },
+      usage: function () { return local.usage(); },
+      // copy every project (and its files) from this browser into Google Drive
+      copyLocalToGoogle: function (onProgress) {
+        if (store().kind !== 'google') return Promise.reject(new Error('NOT_SIGNED_IN'));
+        var g = store();
+        return local.listProjects().then(function (list) {
+          var chain = Promise.resolve(), done = 0;
+          list.forEach(function (m) {
+            chain = chain.then(function () { return local.loadProject(m.id); }).then(function (p) {
+              var blobs = p.sources.filter(function (s) { return s.blob; });
+              return blobs.reduce(function (c, s) { return c.then(function () { return local.getBlob(p.id, s.blob); }).then(function (b) { return b ? g.putBlob(p.id, s.blob, b, s.mime) : null; }); }, Promise.resolve()).then(function () { return g.saveProject(p); });
+            }).then(function () { done++; if (onProgress) onProgress(done / list.length); });
+          });
+          return chain.then(function () { return list.length; });
         });
-      },
-      api_listDatasets: function () { return store().listDatasets(); },
-      api_createDataset: function (m) { return store().createDataset(m); },
-      api_appendRows: function (id, rows) { return store().appendRows(id, rows); },
-      api_finishDataset: function (id) { return store().finishDataset(id); },
-      api_getDataset: function (id, o, l) { return store().getDataset(id, o, l); },
-      api_updateVars: function (id, v) { return store().updateVars(id, v); },
-      api_renameDataset: function (id, n) { return store().renameDataset(id, n); },
-      api_deleteDataset: function (id) { return store().deleteDataset(id); },
-      api_saveAnalyses: function (id, l) { return store().saveAnalyses(id, l); },
-      api_getAnalyses: function (id) { return store().getAnalyses(id); },
-      api_setSetting: function (k, v) { return store().setSetting(k, v); }
+      }
     };
     return B;
   }
 
-  var exported = { createBackend: createBackend, LocalStore: LocalStore, GoogleStore: GoogleStore, colLetter: colLetter, CHUNK_ROWS: CHUNK_ROWS };
+  var exported = { createBackend: createBackend, LocalStore: LocalStore, GoogleStore: GoogleStore };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
-  else root.PJS_BACKEND = createBackend({ clientId: CFG.googleClientId });
+  else { root.PJQ = root.PJQ || {}; root.PJQ.backend = createBackend({ clientId: CFG.googleClientId }); }
 })(typeof window !== 'undefined' ? window : globalThis);
