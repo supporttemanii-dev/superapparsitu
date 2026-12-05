@@ -1,6 +1,6 @@
 {
   "name": "arsitu",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "ARsitu: integrated research app — ARsitu Collect (forms, field data, dashboards, Kanban), ARsitu Stats (quantitative) and ARsitu Q (qualitative).",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.txt",

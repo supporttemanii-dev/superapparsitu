@@ -125,6 +125,7 @@ const App = (() => {
     app().innerHTML = UI.topbar(p.name, { right: `<span class="chip" style="background:rgba(255,255,255,.18);color:#fff">${esc(ROLE()[p.role] || p.role)}</span>` }) +
       `<div class="ptabs" role="tablist"><div class="wrap">${tabs.map(t => `<a role="tab" href="#/p/${esc(p.id)}/${t[0]}" class="${t[0] === tab ? 'on' : ''}">${I(t[2])}<span>${esc(t[1])}</span></a>`).join('')}</div></div><div class="wrap mt" id="pBody">${UI.loader()}</div>`;
     bindBack('#/');
+    try { const on = document.querySelector('.ptabs a.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* ignore */ }
     const body = $('#pBody');
     if (!p.connector && tab !== 'pengaturan' && tab !== 'tim') {
       body.innerHTML = p.role === 'owner' ? `<div class="card">${esc(L('Hubungkan dulu penyimpanan data proyek (Konektor Data).', 'Connect the project data storage (Data Connector) first.'))} <a href="#/p/${esc(p.id)}/pengaturan">${esc(L('Buka Pengaturan →', 'Open Settings →'))}</a></div>`

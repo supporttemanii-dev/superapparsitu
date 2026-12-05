@@ -643,3 +643,14 @@ h3 > svg[class=""] { margin-right: 4px; }
 .guide h4 { margin: 18px 0 6px; font-family: 'Sora', sans-serif; }
 .guide ol, .guide ul { padding-left: 20px; } .guide li { margin: 5px 0; font-size: 14px; }
 .guide .tbl td { white-space: normal; vertical-align: top; } .guide .tbl td:first-child { width: 32%; }
+
+/* ---- v1.1: project tabs always fully visible on phones (icon above a short label, equal widths) ---- */
+@media (max-width: 640px) {
+  .ptabs .wrap { gap: 0; padding: 0; overflow-x: hidden; }
+  .ptabs a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 8px 2px 7px; font-size: 11px; font-weight: 600; justify-content: center; text-align: center; }
+  .ptabs a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ptabs a svg { width: 19px; height: 19px; }
+}
+@media (max-width: 340px) { .ptabs a { font-size: 10px; } }
+/* language toggle stays reachable on phones from the account menu; keep the top bar inside the screen */
+@media (max-width: 640px) { .ab-name { min-width: 0; overflow: hidden; } }

@@ -6,8 +6,8 @@ Satu aplikasi web, satu akun, tiga modul:
 | Modul | Fungsi | Setara dengan |
 |---|---|---|
 | **ARsitu Collect** (`/collect/`) | Form builder (20+ jenis pertanyaan, skip logic, kolom hitung, validasi, GPS, foto, tanda tangan), pengisian offline (PWA), tautan & QR publik, dasbor interaktif, papan Kanban tugas, anggota & peran | KoBoToolbox, Clappia, Asana/Trello |
-| **ARsitu Stats** (`/stats/`) | Analisis kuantitatif: deskriptif, uji beda, regresi, survival, diagnostik, epidemiologi, ekonomi kesehatan, peta, laporan Word, skrip R | SPSS, STATA |
-| **ARsitu Q** (`/q/`) | Analisis kualitatif: coding teks/audio/video, kueri, matriks, reliabilitas antar-coder, visualisasi, COREQ, REFI-QDA | NVivo |
+| **ARsitu Stats** (`/stats/`) | Analisis kuantitatif: deskriptif, uji beda, regresi, survival, diagnostik, epidemiologi, ekonomi kesehatan, peta; **SEM Builder visual** untuk CFA, CB-SEM, analisis jalur, dan PLS-SEM; uji lanjutan (SE robust/klaster, diagnostik regresi, model campuran, data panel, IV/2SLS, DiD, PSM/IPW, regresi kuantil, Tobit, probit, post-hoc, uji normalitas); laporan Word, skrip R | SPSS, STATA, AMOS, SmartPLS |
+| **ARsitu Q** (`/q/`) | Analisis kualitatif: coding teks/audio/video, kueri, matriks, reliabilitas antar-coder, visualisasi interaktif (peta proyek, jaringan, peta konsep/pikiran dapat diatur dengan kursor; semua grafik dapat ditata ulang), COREQ, REFI-QDA | NVivo |
 
 **Data penelitian tidak pernah dikirim ke server ARsitu.** Collect menyimpan formulir, jawaban, foto, dan tugas di
 Google Spreadsheet & folder Drive milik pemilik proyek (lewat *Konektor Data* yang **dipasang otomatis** oleh aplikasi di Drive
@@ -43,6 +43,7 @@ config.js                  SATU-SATUNYA berkas yang perlu diisi (Client ID Googl
 collect/                   ARsitu Collect (PWA: index.html, js/, css/, sw.js, manifest.json)
 stats/, q/                 Hasil build ARsitu Stats & ARsitu Q (index.html satu berkas + contoh-data)
 modules/stats, modules/q   Kode sumber Stats & Q (src/, web/build-web.js, test/)
+modules/shared/diagram.js  Kanvas diagram interaktif bersama (SEM Builder, peta Q); disalin ke src/ kedua modul saat build
 server/                    Kode.gs (server pusat) & Konektor.gs. Konektor.gs + appsscript.json DIBACA aplikasi untuk pemasangan otomatis — jangan dihapus
 dev/                       Server pengembangan lokal (meniru Apps Script di Node) — tanpa akun Google
 test/                      Uji server, konektor, dan mesin formulir Collect
@@ -79,8 +80,8 @@ konektor `http://localhost:8080/mock/konektor/1`.
 ## Uji & build
 
 ```bash
-npm test             # 94 uji: server pusat, konektor, mesin formulir, ARsitu Stats (validasi statistik), ARsitu Q
-npm run build        # bangun ulang stats/index.html dan q/index.html setelah mengubah modules/*/src
+npm test             # 104 uji: server pusat, konektor, mesin formulir, ARsitu Stats (validasi statistik, termasuk SEM & uji lanjutan), ARsitu Q
+npm run build        # bangun ulang stats/index.html dan q/index.html setelah mengubah modules/*/src atau modules/shared
 ```
 Uji berjalan otomatis di GitHub Actions (`.github/workflows/test.yml`).
 
