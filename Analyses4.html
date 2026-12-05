@@ -1,0 +1,824 @@
+<script>
+/*
+ * ARsitu Stats v4.4: structural equation modelling (CFA, SEM, path analysis, PLS-SEM, reliability) and Stata-style
+ * advanced tests (robust/cluster regression, regression diagnostics, mixed models, panel data, IV/2SLS,
+ * difference-in-differences, propensity scores, quantile regression, Tobit, probit, post-hoc tests, normality tests).
+ * Engines: StatsSem.html (PJS.sem) and StatsAdv2.html (PJS.adv2). Strings: pairs [Bahasa Indonesia, English].
+ */
+var PJS = (typeof PJS !== 'undefined') ? PJS : {};
+(function (P) {
+  'use strict';
+  var H = P.ahelp, F = P.fmt, S = P.stats, A2 = P.adv2, SEM = P.sem;
+  var fVar = H.fVar, fVars = H.fVars, fLevel = H.fLevel, fCheck = H.fCheck, fNum = H.fNum, fSelect = H.fSelect, withIf = H.withIf, need = H.need, col = H.col, Interp = H.Interp;
+  var n2 = H.n2, n3 = H.n3, pTxt = H.pTxt, apaP = H.apaP, ciB = H.ciB, complete = H.complete, numsAt = H.numsAt, strsAt = H.strsAt, toNum = H.toNum, levelsOf = H.levelsOf, design = H.design, ALPHA = H.ALPHA;
+  var AN = P.analyses;
+
+  // ------------------------------------------------------------------ strings
+  var T = {
+    'nav.sample.S': ['320 ibu: butir kuesioner pengetahuan, sikap, norma, niat, dan perilaku (Likert 1-5), kunjungan ANC, jarak, berat lahir, biaya obat. Untuk SEM, PLS-SEM, IV, Tobit, dan probit.', '320 mothers: knowledge, attitude, norm, intention and behaviour items (Likert 1-5), ANC visits, distance, birth weight, drug spending. For SEM, PLS-SEM, IV, Tobit and probit.'],
+    'nav.sample.P': ['40 puskesmas diamati 6 tahun (2019-2024): cakupan imunisasi, anggaran, kader, program. Untuk data panel, model campuran, dan DiD.', '40 health centres observed for 6 years (2019-2024): immunisation coverage, budget, cadres, programme. For panel data, mixed models and DiD.'],
+    'ed.el.estimates': ['Angka estimasi pada panah', 'Estimates on arrows'],
+    'ed.el.errors': ['Galat (ε)', 'Error terms (ε)'],
+    'ed.el.r2': ['R² variabel endogen', 'R² of endogenous variables'],
+    'cat.sem': ['SEM & analisis jalur', 'SEM & path analysis'],
+    'cat.adv': ['Ekonometrika & regresi lanjutan', 'Econometrics & advanced regression'],
+    'cattip.sem': ['Model persamaan struktural (CB-SEM dan PLS-SEM), analisis faktor konfirmatori, analisis jalur, dan reliabilitas skala, lengkap dengan SEM Builder visual.', 'Structural equation models (CB-SEM and PLS-SEM), confirmatory factor analysis, path analysis and scale reliability, with a visual SEM Builder.'],
+    'cattip.adv': ['Uji lanjutan seperti di Stata: galat baku robust dan klaster, diagnostik regresi, model campuran, data panel, variabel instrumen, DiD, skor kecenderungan, regresi kuantil, Tobit, dan probit.', 'Stata-style advanced tests: robust and cluster standard errors, regression diagnostics, mixed models, panel data, instrumental variables, DiD, propensity scores, quantile regression, Tobit and probit.'],
+    'an.reliability': ['Reliabilitas skala (Cronbach dan omega)', 'Scale reliability (Cronbach and omega)'],
+    'an.cfa': ['Analisis faktor konfirmatori (CFA)', 'Confirmatory factor analysis (CFA)'],
+    'an.sem': ['Model persamaan struktural (CB-SEM)', 'Structural equation model (CB-SEM)'],
+    'an.pathAnalysis': ['Analisis jalur (path analysis)', 'Path analysis'],
+    'an.plssem': ['PLS-SEM (gaya SmartPLS)', 'PLS-SEM (SmartPLS style)'],
+    'an.linregRobust': ['Regresi linear dengan galat baku robust atau klaster', 'Linear regression with robust or cluster standard errors'],
+    'an.regDiag': ['Diagnostik regresi linear', 'Linear regression diagnostics'],
+    'an.mixed': ['Model linear campuran (multilevel)', 'Linear mixed model (multilevel)'],
+    'an.panel': ['Regresi data panel (FE, RE, Hausman)', 'Panel data regression (FE, RE, Hausman)'],
+    'an.iv': ['Variabel instrumen (2SLS)', 'Instrumental variables (2SLS)'],
+    'an.did': ['Difference-in-differences (DiD)', 'Difference-in-differences (DiD)'],
+    'an.psm': ['Skor kecenderungan (PSM dan IPW)', 'Propensity scores (PSM and IPW)'],
+    'an.quantreg': ['Regresi kuantil', 'Quantile regression'],
+    'an.tobit': ['Regresi Tobit (data tersensor)', 'Tobit regression (censored data)'],
+    'an.probit': ['Regresi probit dan efek marginal', 'Probit regression and marginal effects'],
+    'an.posthoc': ['Uji lanjut (post-hoc): Tukey, Games-Howell, Dunn', 'Post-hoc tests: Tukey, Games-Howell, Dunn'],
+    'an.normTests': ['Uji normalitas lengkap', 'Normality test battery'],
+    'help.reliability': ['Menilai konsistensi internal butir kuesioner: Cronbach alpha, alpha terstandar, omega McDonald, korelasi butir-total, dan alpha bila butir dihapus.', 'Assess the internal consistency of questionnaire items: Cronbach alpha, standardised alpha, McDonald omega, item-total correlations and alpha if item deleted.'],
+    'help.cfa': ['Uji apakah butir-butir mengukur konstruk laten sesuai teori. Gambar model di SEM Builder atau ketik sintaks, misalnya Sikap =~ SK1 + SK2 + SK3. Hasil: muatan faktor, kecocokan model (CFI, TLI, RMSEA, SRMR), reliabilitas komposit, AVE, HTMT, dan indeks modifikasi.', 'Test whether items measure latent constructs as theorised. Draw the model in the SEM Builder or type syntax such as Attitude =~ A1 + A2 + A3. Output: loadings, model fit (CFI, TLI, RMSEA, SRMR), composite reliability, AVE, HTMT and modification indices.'],
+    'help.sem': ['Model persamaan struktural berbasis kovarians (maximum likelihood) seperti sem di Stata: model pengukuran dan model struktural sekaligus, efek langsung, tidak langsung, dan total, serta indeks kecocokan. Gunakan SEM Builder untuk menggambar model dengan kursor.', 'Covariance-based structural equation model (maximum likelihood) like Stata sem: measurement and structural models together, direct, indirect and total effects, and fit indices. Use the SEM Builder to draw the model with the mouse.'],
+    'help.pathAnalysis': ['Analisis jalur dengan variabel teramati: beberapa persamaan regresi sekaligus, efek tidak langsung (mediasi berantai), dan kecocokan model. Ketik misalnya Y ~ M + X lalu M ~ X, atau gambar di SEM Builder.', 'Path analysis with observed variables: several regression equations at once, indirect (chained mediation) effects and model fit. Type for example Y ~ M + X and M ~ X, or draw it in the SEM Builder.'],
+    'help.plssem': ['PLS-SEM seperti SmartPLS: konstruk reflektif (=~) atau formatif (<~), algoritma PLS dengan skema path weighting, bootstrapping, R2, f2, Q2predict, VIF, rho_A, CR, AVE, HTMT, Fornell-Larcker, muatan silang, dan SRMR.', 'PLS-SEM like SmartPLS: reflective (=~) or formative (<~) constructs, the PLS algorithm with the path weighting scheme, bootstrapping, R2, f2, Q2predict, VIF, rho_A, CR, AVE, HTMT, Fornell-Larcker, cross loadings and SRMR.'],
+    'help.linregRobust': ['Regresi linear dengan pilihan galat baku: biasa, robust (HC1 seperti vce(robust) Stata, HC0, HC2, HC3), atau klaster (vce(cluster) Stata).', 'Linear regression with a choice of standard errors: classical, robust (HC1 as Stata vce(robust), HC0, HC2, HC3) or clustered (Stata vce(cluster)).'],
+    'help.regDiag': ['Periksa asumsi regresi linear: multikolinearitas (VIF), heteroskedastisitas (Breusch-Pagan, White), spesifikasi model (Ramsey RESET), normalitas residual, autokorelasi (Durbin-Watson), dan observasi berpengaruh (Cook, leverage).', 'Check linear regression assumptions: multicollinearity (VIF), heteroskedasticity (Breusch-Pagan, White), specification (Ramsey RESET), normality of residuals, autocorrelation (Durbin-Watson) and influential observations (Cook, leverage).'],
+    'help.mixed': ['Model linear campuran untuk data bertingkat (pasien dalam puskesmas, siswa dalam sekolah) atau pengukuran berulang: intersep acak dan kemiringan acak, REML atau ML, ICC, dan uji LR terhadap regresi biasa (seperti mixed di Stata).', 'Linear mixed model for nested data (patients in clinics, pupils in schools) or repeated measures: random intercepts and slopes, REML or ML, ICC and an LR test against ordinary regression (like Stata mixed).'],
+    'help.panel': ['Regresi data panel (unit diamati beberapa periode): efek tetap (within), efek acak (GLS Swamy-Arora), uji F efek unit, uji Hausman, dan uji LM Breusch-Pagan, seperti xtreg di Stata.', 'Panel regression (units observed over several periods): fixed effects (within), random effects (Swamy-Arora GLS), F test of unit effects, Hausman test and Breusch-Pagan LM test, like Stata xtreg.'],
+    'help.iv': ['Regresi dua tahap (2SLS) bila prediktor berkorelasi dengan galat (endogen): tahap pertama dengan F instrumen lemah, uji Wu-Hausman, uji overidentifikasi Sargan, dan pembanding OLS (seperti ivregress 2sls di Stata).', 'Two-stage least squares when a predictor is correlated with the error (endogenous): first stage with the weak-instrument F, Wu-Hausman test, Sargan overidentification test and an OLS comparison (like Stata ivregress 2sls).'],
+    'help.did': ['Difference-in-differences: membandingkan perubahan hasil sebelum dan sesudah program pada kelompok intervensi dengan kelompok pembanding, dengan kovariat dan galat baku robust atau klaster.', 'Difference-in-differences: compares the before-after change in the treated group with the change in a comparison group, with covariates and robust or cluster standard errors.'],
+    'help.psm': ['Perkirakan efek intervensi dari data observasional dengan skor kecenderungan: pencocokan tetangga terdekat (ATT, galat baku Abadie-Imbens), pembobotan IPW (ATE dan ATT), serta pemeriksaan keseimbangan kovariat.', 'Estimate treatment effects from observational data with propensity scores: nearest-neighbour matching (ATT, Abadie-Imbens SE), inverse probability weighting (ATE and ATT) and covariate balance checks.'],
+    'help.quantreg': ['Regresi kuantil (qreg di Stata): pengaruh prediktor pada median atau kuantil lain, tahan terhadap pencilan dan cocok untuk data menceng seperti biaya.', 'Quantile regression (Stata qreg): effects of predictors on the median or other quantiles, robust to outliers and suited to skewed data such as costs.'],
+    'help.tobit': ['Regresi Tobit untuk hasil yang tersensor, misalnya pengeluaran yang banyak bernilai nol atau skor dengan batas atas.', 'Tobit regression for censored outcomes, e.g. spending with many zeros or scores with a ceiling.'],
+    'help.probit': ['Regresi probit untuk hasil ya/tidak, dengan efek marginal rata-rata (dy/dx) seperti margins di Stata.', 'Probit regression for yes/no outcomes, with average marginal effects (dy/dx) like Stata margins.'],
+    'help.posthoc': ['Bandingkan semua pasangan kelompok setelah ANOVA atau Kruskal-Wallis: Tukey HSD (varians sama), Games-Howell (varians tidak sama), dan Dunn (non-parametrik) dengan koreksi p.', 'Compare all pairs of groups after ANOVA or Kruskal-Wallis: Tukey HSD (equal variances), Games-Howell (unequal variances) and Dunn (non-parametric) with p adjustment.'],
+    'help.normTests': ['Delapan uji normalitas sekaligus: Shapiro-Wilk, Shapiro-Francia, D\'Agostino (kemencengan, keruncingan, omnibus), Jarque-Bera, Anderson-Darling, dan Lilliefors.', 'Eight normality tests at once: Shapiro-Wilk, Shapiro-Francia, D\'Agostino (skewness, kurtosis, omnibus), Jarque-Bera, Anderson-Darling and Lilliefors.'],
+    // options
+    'opt.semModel': ['Model (gambar di SEM Builder atau ketik sintaks)', 'Model (draw in the SEM Builder or type syntax)'],
+    'opt.semLayout': ['Tata letak diagram', 'Diagram layout'],
+    'opt.items': ['Butir (item)', 'Items'],
+    'opt.itemStats': ['Statistik per butir', 'Item statistics'],
+    'opt.omega': ['Omega McDonald', 'McDonald omega'],
+    'opt.semStd': ['Tampilkan estimasi terstandar', 'Show standardised estimates'],
+    'opt.semMi': ['Indeks modifikasi', 'Modification indices'],
+    'opt.semReli': ['Reliabilitas dan validitas konstruk', 'Construct reliability and validity'],
+    'opt.semBoot': ['Jumlah bootstrap (0 = tanpa)', 'Bootstrap samples (0 = none)'],
+    'opt.semDiagram': ['Diagram jalur', 'Path diagram'],
+    'opt.plsBoot': ['Jumlah sampel bootstrap', 'Bootstrap subsamples'],
+    'opt.plsFolds': ['Jumlah lipatan Q2predict', 'Q2predict folds'],
+    'opt.plsCross': ['Muatan silang (cross loadings)', 'Cross loadings'],
+    'opt.plsHtmt': ['HTMT dan Fornell-Larcker', 'HTMT and Fornell-Larcker'],
+    'opt.vce': ['Galat baku', 'Standard errors'],
+    'opt.clusterVar': ['Variabel klaster', 'Cluster variable'],
+    'opt.forestPlot': ['Grafik koefisien', 'Coefficient plot'],
+    'opt.diagPlots': ['Grafik residual', 'Residual plots'],
+    'opt.groupVarMixed': ['Variabel kelompok (level 2)', 'Group variable (level 2)'],
+    'opt.slopeVar': ['Kemiringan acak untuk (boleh kosong)', 'Random slope for (optional)'],
+    'opt.estMethod': ['Metode estimasi', 'Estimation method'],
+    'opt.panelId': ['Variabel unit (id panel)', 'Unit variable (panel id)'],
+    'opt.panelTime': ['Variabel waktu (boleh kosong)', 'Time variable (optional)'],
+    'opt.timeFE': ['Tambahkan efek waktu (two-way)', 'Add time effects (two-way)'],
+    'opt.panelModels': ['Model', 'Models'],
+    'opt.endog': ['Prediktor endogen', 'Endogenous predictors'],
+    'opt.instruments': ['Instrumen (dikecualikan)', 'Excluded instruments'],
+    'opt.exogCovs': ['Kovariat eksogen (numerik)', 'Exogenous covariates (numeric)'],
+    'opt.exogFacs': ['Kovariat eksogen (kategori)', 'Exogenous covariates (categorical)'],
+    'opt.robustSE': ['Galat baku robust', 'Robust standard errors'],
+    'opt.olsCompare': ['Bandingkan dengan OLS', 'Compare with OLS'],
+    'opt.didGroup': ['Variabel kelompok', 'Group variable'],
+    'opt.didTreat': ['Kelompok intervensi', 'Treated group'],
+    'opt.didPeriod': ['Variabel periode', 'Period variable'],
+    'opt.didPost': ['Periode sesudah', 'Post period'],
+    'opt.didTime': ['Waktu untuk grafik tren (boleh kosong)', 'Time for the trend plot (optional)'],
+    'opt.trendPlot': ['Grafik tren rata-rata', 'Mean trend plot'],
+    'opt.treatVar': ['Variabel perlakuan', 'Treatment variable'],
+    'opt.treatLevel': ['Kategori perlakuan', 'Treated category'],
+    'opt.outcome': ['Variabel hasil', 'Outcome variable'],
+    'opt.psReplace': ['Pencocokan dengan pengembalian', 'Matching with replacement'],
+    'opt.caliper': ['Caliper (x SD logit skor; kosong = tanpa)', 'Caliper (x SD of the logit score; empty = none)'],
+    'opt.balance': ['Tabel keseimbangan kovariat', 'Covariate balance table'],
+    'opt.psPlot': ['Grafik skor dan keseimbangan', 'Score and balance plots'],
+    'opt.quantiles': ['Kuantil (pisahkan dengan titik koma)', 'Quantiles (separate with semicolons)'],
+    'opt.qPlot': ['Grafik koefisien per kuantil', 'Coefficient by quantile plot'],
+    'opt.lowerLimit': ['Batas bawah sensor (kosong = tanpa)', 'Lower censoring limit (empty = none)'],
+    'opt.upperLimit': ['Batas atas sensor (kosong = tanpa)', 'Upper censoring limit (empty = none)'],
+    'opt.ame': ['Efek marginal rata-rata (AME)', 'Average marginal effects (AME)'],
+    'opt.tukey': ['Tukey HSD', 'Tukey HSD'],
+    'opt.gamesHowell': ['Games-Howell', 'Games-Howell'],
+    'opt.dunn': ['Dunn (non-parametrik)', 'Dunn (non-parametric)'],
+    'opt.dunnAdjust': ['Koreksi p untuk Dunn', 'p adjustment for Dunn'],
+    'opt.normPlot': ['Histogram dengan kurva normal', 'Histogram with normal curve'],
+    'lbl.vce.ols': ['Biasa (homoskedastis)', 'Classical (homoskedastic)'],
+    'lbl.vce.hc1': ['Robust HC1 (Stata vce(robust))', 'Robust HC1 (Stata vce(robust))'],
+    'lbl.vce.hc0': ['Robust HC0 (White)', 'Robust HC0 (White)'],
+    'lbl.vce.hc2': ['Robust HC2', 'Robust HC2'],
+    'lbl.vce.hc3': ['Robust HC3 (sampel kecil)', 'Robust HC3 (small samples)'],
+    'lbl.vce.cluster': ['Klaster (Stata vce(cluster))', 'Clustered (Stata vce(cluster))'],
+    'lbl.reml': ['REML (disarankan)', 'REML (recommended)'],
+    'lbl.ml': ['Maximum likelihood (ML)', 'Maximum likelihood (ML)'],
+    'lbl.pm.both': ['Efek tetap dan efek acak', 'Fixed and random effects'],
+    'lbl.pm.fe': ['Efek tetap saja', 'Fixed effects only'],
+    'lbl.pm.re': ['Efek acak saja', 'Random effects only'],
+    'lbl.adj.bh': ['Benjamini-Hochberg (FDR)', 'Benjamini-Hochberg (FDR)'],
+    'lbl.adj.none': ['Tanpa koreksi', 'No adjustment'],
+    // columns and tables
+    'col.adv.term': ['Prediktor', 'Term'], 'col.adv.b': ['Koefisien', 'Coefficient'], 'col.adv.se': ['SE', 'SE'], 'col.adv.ci': ['IK 95%', '95% CI'],
+    'col.adv.measure': ['Ukuran', 'Measure'], 'col.adv.value': ['Nilai', 'Value'], 'col.adv.rule': ['Patokan', 'Rule of thumb'], 'col.adv.test': ['Uji', 'Test'], 'col.adv.stat': ['Statistik', 'Statistic'],
+    'col.adv.df': ['df', 'df'], 'col.adv.verdict': ['Kesimpulan', 'Verdict'], 'col.adv.latent': ['Konstruk', 'Construct'], 'col.adv.indicator': ['Indikator', 'Indicator'],
+    'col.adv.std': ['Terstandar (β)', 'Standardised (β)'], 'col.adv.dv': ['Variabel terikat', 'Outcome'], 'col.adv.from': ['Dari', 'From'], 'col.adv.to': ['Ke', 'To'],
+    'col.adv.direct': ['Langsung', 'Direct'], 'col.adv.indirect': ['Tidak langsung', 'Indirect'], 'col.adv.total': ['Total', 'Total'], 'col.adv.stdInd': ['Tidak langsung (β)', 'Indirect (β)'],
+    'col.adv.ciBoot': ['IK 95% bootstrap', '95% bootstrap CI'], 'col.adv.r2': ['R²', 'R²'], 'col.adv.r2adj': ['R² terkoreksi', 'Adjusted R²'], 'col.adv.alpha': ['Cronbach α', 'Cronbach α'],
+    'col.adv.omega': ['Omega ω', 'Omega ω'], 'col.adv.cr': ['Reliabilitas komposit (CR)', 'Composite reliability (CR)'], 'col.adv.ave': ['AVE', 'AVE'], 'col.adv.sqrtAve': ['√AVE', '√AVE'],
+    'col.adv.rhoA': ['rho_A', 'rho_A'], 'col.adv.mi': ['MI', 'MI'], 'col.adv.epc': ['EPC', 'EPC'], 'col.adv.sepc': ['EPC terstandar', 'Standardised EPC'], 'col.adv.param': ['Parameter', 'Parameter'],
+    'col.adv.kind': ['Jenis', 'Type'], 'col.adv.estimate': ['Estimasi', 'Estimate'], 'col.adv.bootMean': ['Rerata bootstrap', 'Bootstrap mean'], 'col.adv.f2': ['f²', 'f²'], 'col.adv.vif': ['VIF', 'VIF'],
+    'col.adv.q2': ['Q² predict', 'Q² predict'], 'col.adv.loading': ['Muatan', 'Loading'], 'col.adv.weight': ['Bobot', 'Weight'], 'col.adv.mode': ['Mode', 'Mode'], 'col.adv.item': ['Butir', 'Item'],
+    'col.adv.itemRest': ['Korelasi butir-sisa', 'Item-rest correlation'], 'col.adv.itemTotal': ['Korelasi butir-total', 'Item-total correlation'], 'col.adv.alphaDel': ['α bila dihapus', 'α if deleted'],
+    'col.adv.tol': ['Toleransi', 'Tolerance'], 'col.adv.sd': ['SD', 'SD'], 'col.adv.var': ['Varians', 'Variance'], 'col.adv.group': ['Kelompok', 'Group'], 'col.adv.pair': ['Pasangan', 'Pair'],
+    'col.adv.diff': ['Selisih', 'Difference'], 'col.adv.pAdj': ['p terkoreksi', 'Adjusted p'], 'col.adv.before': ['Sebelum', 'Before'], 'col.adv.after': ['Sesudah', 'After'], 'col.adv.smdBefore': ['SMD sebelum', 'SMD before'],
+    'col.adv.smdAfter': ['SMD sesudah', 'SMD after'], 'col.adv.vr': ['Rasio varians', 'Variance ratio'], 'col.adv.meanT': ['Rerata perlakuan', 'Mean treated'], 'col.adv.meanC': ['Rerata pembanding', 'Mean control'],
+    'col.adv.effect': ['Efek', 'Effect'], 'col.adv.method': ['Metode', 'Method'], 'col.adv.q': ['Kuantil', 'Quantile'], 'col.adv.dydx': ['dy/dx', 'dy/dx'], 'col.adv.partialR2': ['R² parsial', 'Partial R²'],
+    'col.adv.endog': ['Variabel endogen', 'Endogenous variable'], 'col.adv.period': ['Periode', 'Period'], 'col.adv.n': ['N', 'N'], 'col.adv.row': ['Baris data', 'Data row'], 'col.adv.cook': ["Cook's D", "Cook's D"],
+    'col.adv.lev': ['Leverage', 'Leverage'], 'col.adv.stud': ['Residual terstudentisasi', 'Studentised residual'], 'col.adv.variable': ['Variabel', 'Variable'], 'col.adv.mean': ['Rerata', 'Mean'],
+    'tbl.adv.fit': ['Kecocokan model', 'Model fit'], 'tbl.adv.measure': ['Model pengukuran (muatan faktor)', 'Measurement model (factor loadings)'], 'tbl.adv.struct': ['Model struktural (koefisien jalur)', 'Structural model (path coefficients)'],
+    'tbl.adv.varcov': ['Varians dan kovarians', 'Variances and covariances'], 'tbl.adv.r2': ['R² variabel endogen', 'R² of endogenous variables'], 'tbl.adv.effects': ['Efek langsung, tidak langsung, dan total', 'Direct, indirect and total effects'],
+    'tbl.adv.defs': ['Parameter turunan (:=)', 'Defined parameters (:=)'], 'tbl.adv.reli': ['Reliabilitas dan validitas konvergen', 'Reliability and convergent validity'], 'tbl.adv.fl': ['Kriteria Fornell-Larcker (diagonal = √AVE)', 'Fornell-Larcker criterion (diagonal = √AVE)'],
+    'tbl.adv.htmt': ['Heterotrait-monotrait ratio (HTMT)', 'Heterotrait-monotrait ratio (HTMT)'], 'tbl.adv.mi': ['Indeks modifikasi (MI > 3,84, 10 teratas)', 'Modification indices (MI > 3.84, top 10)'],
+    'tbl.adv.paths': ['Koefisien jalur', 'Path coefficients'], 'tbl.adv.r2q2': ['R², R² terkoreksi, dan Q²predict', 'R², adjusted R² and Q²predict'], 'tbl.adv.outer': ['Muatan dan bobot luar', 'Outer loadings and weights'],
+    'tbl.adv.cross': ['Muatan silang', 'Cross loadings'], 'tbl.adv.totalEff': ['Efek total dan tidak langsung', 'Total and indirect effects'], 'tbl.adv.f2vif': ['Ukuran efek f² dan VIF jalur', 'Effect size f² and inner VIF'],
+    'tbl.adv.plsFit': ['Ringkasan model PLS', 'PLS model summary'], 'tbl.adv.relSum': ['Ringkasan reliabilitas', 'Reliability summary'], 'tbl.adv.items': ['Statistik butir', 'Item statistics'],
+    'tbl.adv.coef': ['Koefisien regresi', 'Regression coefficients'], 'tbl.adv.model': ['Ringkasan model', 'Model summary'], 'tbl.adv.vif': ['Multikolinearitas', 'Multicollinearity'],
+    'tbl.adv.assump': ['Uji asumsi', 'Assumption tests'], 'tbl.adv.influence': ['Observasi berpengaruh (5 Cook\'s D terbesar)', 'Influential observations (5 largest Cook\'s D)'], 'tbl.adv.fixed': ['Efek tetap', 'Fixed effects'],
+    'tbl.adv.random': ['Efek acak (komponen varians)', 'Random effects (variance components)'], 'tbl.adv.fe': ['Efek tetap (within)', 'Fixed effects (within)'], 'tbl.adv.re': ['Efek acak (GLS)', 'Random effects (GLS)'],
+    'tbl.adv.panelTests': ['Uji spesifikasi panel', 'Panel specification tests'], 'tbl.adv.iv': ['Estimasi 2SLS', '2SLS estimates'], 'tbl.adv.first': ['Tahap pertama', 'First stage'], 'tbl.adv.ivTests': ['Uji endogenitas dan instrumen', 'Endogeneity and instrument tests'],
+    'tbl.adv.olsCmp': ['Pembanding OLS', 'OLS comparison'], 'tbl.adv.didMeans': ['Rerata per kelompok dan periode', 'Means by group and period'], 'tbl.adv.didReg': ['Regresi DiD', 'DiD regression'], 'tbl.adv.psModel': ['Model skor kecenderungan (logit)', 'Propensity score model (logit)'],
+    'tbl.adv.psEffects': ['Estimasi efek perlakuan', 'Treatment effect estimates'], 'tbl.adv.balance': ['Keseimbangan kovariat', 'Covariate balance'], 'tbl.adv.qr': ['Koefisien regresi kuantil', 'Quantile regression coefficients'],
+    'tbl.adv.tobit': ['Koefisien Tobit', 'Tobit coefficients'], 'tbl.adv.probit': ['Koefisien probit', 'Probit coefficients'], 'tbl.adv.ame': ['Efek marginal rata-rata', 'Average marginal effects'], 'tbl.adv.groupDesc': ['Deskripsi kelompok', 'Group descriptives'],
+    'tbl.adv.tukey': ['Tukey HSD', 'Tukey HSD'], 'tbl.adv.gh': ['Games-Howell', 'Games-Howell'], 'tbl.adv.dunn': ['Uji Dunn', 'Dunn test'], 'tbl.adv.norm': ['Uji normalitas', 'Normality tests'],
+    'chart.adv.sem': ['Diagram jalur', 'Path diagram'], 'chart.adv.coef': ['Koefisien dan IK 95%', 'Coefficients and 95% CI'], 'chart.adv.resid': ['Residual terhadap nilai prediksi', 'Residuals vs fitted'], 'chart.adv.residHist': ['Histogram residual', 'Histogram of residuals'],
+    'chart.adv.ps': ['Skor kecenderungan per kelompok', 'Propensity score by group'], 'chart.adv.smd': ['Selisih rerata terstandar sebelum dan sesudah', 'Standardised mean difference before and after'],
+    'chart.adv.qr': ['Koefisien per kuantil', 'Coefficient by quantile'], 'chart.adv.trend': ['Tren rerata per kelompok', 'Mean trend by group'], 'chart.adv.norm': ['Histogram', 'Histogram'],
+    // labels
+    'lbl.adv.chi2': ['χ² model', 'Model χ²'], 'lbl.adv.cfi': ['CFI', 'CFI'], 'lbl.adv.tli': ['TLI', 'TLI'], 'lbl.adv.rmsea': ['RMSEA [IK 90%]', 'RMSEA [90% CI]'], 'lbl.adv.pclose': ['PCLOSE', 'PCLOSE'],
+    'lbl.adv.srmr': ['SRMR', 'SRMR'], 'lbl.adv.gfi': ['GFI / AGFI', 'GFI / AGFI'], 'lbl.adv.aic': ['AIC', 'AIC'], 'lbl.adv.bic': ['BIC', 'BIC'], 'lbl.adv.n': ['Jumlah observasi', 'Observations'], 'lbl.adv.ll': ['Log-likelihood', 'Log-likelihood'],
+    'lbl.adv.good': ['Baik', 'Good'], 'lbl.adv.ok': ['Cukup', 'Acceptable'], 'lbl.adv.poor': ['Kurang', 'Poor'], 'lbl.adv.free': ['Parameter bebas', 'Free parameters'],
+    'lbl.adv.load': ['Muatan', 'Loading'], 'lbl.adv.var': ['Varians', 'Variance'], 'lbl.adv.resvar': ['Varians residual', 'Residual variance'], 'lbl.adv.cov': ['Kovarians', 'Covariance'], 'lbl.adv.fixedParam': ['(tetap)', '(fixed)'],
+    'lbl.adv.boot': ['Bootstrap {n} sampel', 'Bootstrap, {n} samples'], 'lbl.adv.yes': ['Ya', 'Yes'], 'lbl.adv.no': ['Tidak', 'No'], 'lbl.adv.reflective': ['Reflektif (A)', 'Reflective (A)'], 'lbl.adv.formative': ['Formatif (B)', 'Formative (B)'],
+    'lbl.adv.single': ['Indikator tunggal', 'Single item'], 'lbl.adv.r2w': ['R² within', 'R² within'], 'lbl.adv.r2b': ['R² between', 'R² between'], 'lbl.adv.r2o': ['R² overall', 'R² overall'], 'lbl.adv.sigmaU': ['σ_u (antar unit)', 'σ_u (between units)'],
+    'lbl.adv.sigmaE': ['σ_e (dalam unit)', 'σ_e (within units)'], 'lbl.adv.rho': ['rho (proporsi varians unit)', 'rho (share of unit variance)'], 'lbl.adv.groups': ['Jumlah unit/kelompok', 'Units / groups'], 'lbl.adv.tPer': ['Observasi per unit (min/rerata/maks)', 'Observations per unit (min/mean/max)'],
+    'lbl.adv.Fu': ['F semua u_i = 0', 'F test that all u_i = 0'], 'lbl.adv.hausman': ['Hausman (FE vs RE)', 'Hausman (FE vs RE)'], 'lbl.adv.bplm': ['Breusch-Pagan LM (RE vs pooled)', 'Breusch-Pagan LM (RE vs pooled)'],
+    'lbl.adv.wuh': ['Wu-Hausman (endogenitas)', 'Wu-Hausman (endogeneity)'], 'lbl.adv.sargan': ['Sargan (overidentifikasi)', 'Sargan (overidentification)'], 'lbl.adv.weakF': ['F instrumen (tahap pertama)', 'Instrument F (first stage)'],
+    'lbl.adv.did': ['DiD (kelompok × periode)', 'DiD (group × period)'], 'lbl.adv.change': ['Perubahan', 'Change'], 'lbl.adv.nnAtt': ['Pencocokan tetangga terdekat (ATT)', 'Nearest-neighbour matching (ATT)'],
+    'lbl.adv.ipwAte': ['IPW (ATE)', 'IPW (ATE)'], 'lbl.adv.ipwAtt': ['IPW (ATT)', 'IPW (ATT)'], 'lbl.adv.sigma': ['Sigma (σ)', 'Sigma (σ)'], 'lbl.adv.lr': ['Uji LR', 'LR test'], 'lbl.adv.pseudo': ['Pseudo R² (McFadden)', 'Pseudo R² (McFadden)'],
+    'lbl.adv.pseudoKM': ['Pseudo R² (Koenker-Machado)', 'Pseudo R² (Koenker-Machado)'], 'lbl.adv.censL': ['Tersensor kiri', 'Left-censored'], 'lbl.adv.censR': ['Tersensor kanan', 'Right-censored'], 'lbl.adv.unc': ['Tidak tersensor', 'Uncensored'],
+    'lbl.adv.acc': ['Ketepatan klasifikasi', 'Classification accuracy'], 'lbl.adv.icc': ['ICC (korelasi intrakelas)', 'ICC (intraclass correlation)'], 'lbl.adv.lrLin': ['LR vs regresi linear', 'LR vs linear regression'], 'lbl.adv.resid': ['Residual', 'Residual'],
+    'lbl.adv.intercept': ['Intersep (SD)', 'Intercept (SD)'], 'lbl.adv.slope': ['Kemiringan (SD)', 'Slope (SD)'], 'lbl.adv.corr': ['Korelasi intersep-kemiringan', 'Intercept-slope correlation'], 'lbl.adv.residSd': ['Residual (SD)', 'Residual (SD)'],
+    'lbl.adv.r2': ['R²', 'R²'], 'lbl.adv.adjR2': ['R² terkoreksi', 'Adjusted R²'], 'lbl.adv.F': ['F (Wald)', 'F (Wald)'], 'lbl.adv.rmse': ['Root MSE', 'Root MSE'], 'lbl.adv.clusters': ['Jumlah klaster', 'Number of clusters'],
+    'lbl.adv.bp': ['Breusch-Pagan / Cook-Weisberg (nilai prediksi)', 'Breusch-Pagan / Cook-Weisberg (fitted values)'], 'lbl.adv.koenker': ['Koenker (semua prediktor)', 'Koenker (all predictors)'], 'lbl.adv.white': ['White (imtest)', 'White (imtest)'],
+    'lbl.adv.reset': ['Ramsey RESET (pangkat 2-4)', 'Ramsey RESET (powers 2-4)'], 'lbl.adv.swResid': ['Shapiro-Wilk residual', 'Shapiro-Wilk on residuals'], 'lbl.adv.dw': ['Durbin-Watson', 'Durbin-Watson'], 'lbl.adv.cond': ['Angka kondisi', 'Condition number'],
+    'lbl.adv.nCook': ['Observasi dengan Cook\'s D > 4/n', 'Observations with Cook\'s D > 4/n'], 'lbl.adv.nLev': ['Observasi dengan leverage > 2k/n', 'Observations with leverage > 2k/n'], 'lbl.adv.nOut': ['Residual terstudentisasi |r| > 3', 'Studentised residuals |r| > 3'],
+    'lbl.adv.sw': ['Shapiro-Wilk', 'Shapiro-Wilk'], 'lbl.adv.sf': ['Shapiro-Francia', 'Shapiro-Francia'], 'lbl.adv.skewT': ['D\'Agostino kemencengan (z)', 'D\'Agostino skewness (z)'], 'lbl.adv.kurtT': ['Anscombe-Glynn keruncingan (z)', 'Anscombe-Glynn kurtosis (z)'],
+    'lbl.adv.k2': ['D\'Agostino-Pearson K²', 'D\'Agostino-Pearson K²'], 'lbl.adv.jb': ['Jarque-Bera', 'Jarque-Bera'], 'lbl.adv.ad': ['Anderson-Darling', 'Anderson-Darling'], 'lbl.adv.lillie': ['Lilliefors (KS)', 'Lilliefors (KS)'],
+    'lbl.adv.normal': ['Normal', 'Normal'], 'lbl.adv.notNormal': ['Tidak normal', 'Not normal'], 'lbl.adv.ok2': ['Terpenuhi', 'Met'], 'lbl.adv.violated': ['Dilanggar', 'Violated'], 'lbl.adv.alphaStd': ['Alpha terstandar', 'Standardised alpha'],
+    'lbl.adv.rbar': ['Rerata korelasi antarbutir', 'Mean inter-item correlation'], 'lbl.adv.k': ['Jumlah butir', 'Number of items'], 'lbl.adv.scale': ['Rerata (SD) skor total', 'Total score mean (SD)'], 'lbl.adv.srmrPls': ['SRMR (model jenuh)', 'SRMR (saturated model)'],
+    'lbl.adv.iter': ['Iterasi algoritma PLS', 'PLS algorithm iterations'], 'lbl.adv.matched': ['Unit perlakuan yang tercocokkan', 'Treated units matched'], 'lbl.adv.support': ['Rentang skor (perlakuan; pembanding)', 'Score range (treated; control)'],
+    'lbl.adv.cons': ['Konstanta', 'Constant'],
+    // errors
+    'err.sem.syntax': ['Sintaks model tidak dapat dibaca pada baris {line}. Contoh yang benar: F1 =~ x1 + x2 + x3, Y ~ F1 + X, x1 ~~ x2.', 'The model syntax cannot be read at line {line}. Valid examples: F1 =~ x1 + x2 + x3, Y ~ F1 + X, x1 ~~ x2.'],
+    'err.sem.label': ['Label "{label}" pada parameter turunan (:=) tidak ada di model.', 'The label "{label}" used in a defined parameter (:=) is not in the model.'],
+    'err.sem.formative': ['CB-SEM tidak mendukung konstruk formatif (<~). Gunakan PLS-SEM untuk konstruk formatif.', 'CB-SEM does not support formative constructs (<~). Use PLS-SEM for formative constructs.'],
+    'err.sem.selfLoop': ['Variabel "{name}" tidak boleh memprediksi dirinya sendiri.', 'Variable "{name}" cannot predict itself.'],
+    'err.sem.noInd': ['Konstruk "{name}" belum memiliki indikator.', 'Construct "{name}" has no indicators.'],
+    'err.sem.underId': ['Model belum teridentifikasi: {q} parameter bebas melebihi {m} informasi (varians dan kovarians) yang tersedia. Tambahkan indikator atau kurangi jalur.', 'The model is not identified: {q} free parameters exceed the {m} available moments (variances and covariances). Add indicators or remove paths.'],
+    'err.sem.npd': ['Matriks kovarians data tidak definit positif (ada variabel konstan atau kolinear sempurna).', 'The data covariance matrix is not positive definite (a variable is constant or perfectly collinear).'],
+    'err.sem.unknownVar': ['Ada indikator yang tidak ditemukan di data.', 'An indicator was not found in the data.'],
+    'err.sem.missingVar': ['Variabel "{name}" pada model tidak ada di data. Periksa ejaan nama kolom.', 'Variable "{name}" in the model is not in the data. Check the column name.'],
+    'err.sem.notNumeric': ['Variabel "{name}" harus numerik untuk SEM.', 'Variable "{name}" must be numeric for SEM.'],
+    'err.sem.empty': ['Model masih kosong. Gambar model di SEM Builder atau ketik sintaksnya.', 'The model is empty. Draw it in the SEM Builder or type its syntax.'],
+    'err.sem.noLatent': ['CFA memerlukan minimal satu konstruk laten (=~).', 'CFA needs at least one latent construct (=~).'],
+    'err.sem.noPath': ['Analisis jalur memerlukan minimal satu persamaan regresi (~).', 'Path analysis needs at least one regression equation (~).'],
+    'err.pls.noPaths': ['PLS-SEM memerlukan minimal satu jalur struktural (~) antar konstruk.', 'PLS-SEM needs at least one structural path (~) between constructs.'],
+    'err.pls.cycle': ['Model PLS tidak boleh berputar (rekursif saja).', 'The PLS model cannot contain loops (recursive models only).'],
+    'err.panel.groups': ['Data panel memerlukan minimal 2 unit.', 'Panel data need at least 2 units.'],
+    'err.panel.noVar': ['Tidak ada prediktor yang bervariasi di dalam unit; efek tetap tidak dapat dihitung.', 'No predictor varies within units; fixed effects cannot be estimated.'],
+    'err.iv.underId': ['Jumlah instrumen harus sama dengan atau lebih banyak dari jumlah prediktor endogen.', 'You need at least as many instruments as endogenous predictors.'],
+    'err.iv.overlap': ['Variabel yang sama tidak boleh menjadi prediktor endogen, instrumen, dan kovariat sekaligus.', 'A variable cannot be an endogenous predictor, instrument and covariate at the same time.'],
+    'err.psm.groups': ['Kelompok perlakuan dan pembanding masing-masing memerlukan minimal 2 observasi.', 'Treated and control groups each need at least 2 observations.'],
+    'err.psm.noMatch': ['Tidak cukup pasangan yang tercocokkan. Perbesar caliper atau aktifkan pencocokan dengan pengembalian.', 'Too few matched pairs. Widen the caliper or allow matching with replacement.'],
+    'err.did.levels': ['Variabel kelompok dan periode masing-masing harus memiliki tepat 2 kategori yang terisi.', 'The group and period variables must each have exactly 2 observed categories.'],
+    'err.q.bad': ['Kuantil harus di antara 0 dan 1, misalnya 0,25; 0,5; 0,75.', 'Quantiles must be between 0 and 1, e.g. 0.25; 0.5; 0.75.'],
+    'err.tobit.noCens': ['Isi minimal satu batas sensor (bawah atau atas).', 'Enter at least one censoring limit (lower or upper).'],
+    'err.mixed.groups': ['Model campuran memerlukan minimal 3 kelompok dan beberapa kelompok berisi lebih dari 1 observasi.', 'A mixed model needs at least 3 groups and some groups with more than 1 observation.'],
+    'err.adv.need3groups': ['Uji post-hoc memerlukan minimal 3 kelompok dengan masing-masing 2 observasi atau lebih.', 'Post-hoc tests need at least 3 groups with 2 or more observations each.'],
+    'opt.adv.event': ['Kategori kejadian (bernilai 1)', 'Event category (coded 1)'],
+    'err.need2items': ['Pilih minimal 2 butir.', 'Choose at least 2 items.'],
+    // notes
+    'note.adv.semDefaults': ['Estimasi maximum likelihood (N sebagai pembagi). Muatan indikator pertama tiap konstruk ditetapkan 1; semua variabel eksogen (laten dan teramati) dibiarkan saling berkovarians, seperti default sem di Stata. SE dari matriks informasi ekspektasi.', 'Maximum likelihood estimation (N as divisor). The first loading of each construct is fixed at 1; all exogenous variables (latent and observed) covary freely, as in Stata sem. SEs from the expected information matrix.'],
+    'note.adv.fitRules': ['Patokan Hu dan Bentler (1999): CFI dan TLI ≥ 0,95 baik (≥ 0,90 cukup); RMSEA ≤ 0,06 baik (≤ 0,08 cukup); SRMR ≤ 0,08 baik.', 'Hu and Bentler (1999) cut-offs: CFI and TLI ≥ .95 good (≥ .90 acceptable); RMSEA ≤ .06 good (≤ .08 acceptable); SRMR ≤ .08 good.'],
+    'note.adv.reli': ['Patokan: α, ω, dan CR ≥ 0,70; AVE ≥ 0,50 (validitas konvergen). Validitas diskriminan: √AVE lebih besar dari korelasi antarkonstruk, dan HTMT < 0,85 (ketat) atau < 0,90.', 'Rules of thumb: α, ω and CR ≥ .70; AVE ≥ .50 (convergent validity). Discriminant validity: √AVE above the inter-construct correlations, and HTMT < .85 (strict) or < .90.'],
+    'note.adv.effDelta': ['SE efek tidak langsung dan total dengan metode delta. Bila bootstrap aktif, IK persentil bootstrap ditampilkan dan sebaiknya dipakai untuk menyimpulkan mediasi.', 'SEs of indirect and total effects by the delta method. When bootstrapping is on, percentile bootstrap CIs are shown and should be used to judge mediation.'],
+    'note.adv.mi': ['MI adalah perkiraan penurunan χ² bila parameter ditambahkan; EPC adalah perkiraan nilainya. Tambahkan parameter hanya bila masuk akal secara teori.', 'MI is the expected drop in χ² if the parameter is freed; EPC is its expected value. Add parameters only when theory supports them.'],
+    'note.adv.heywood': ['Ada varians bernilai negatif (kasus Heywood). Model kemungkinan salah spesifikasi atau sampel terlalu kecil.', 'A variance is negative (Heywood case). The model may be misspecified or the sample too small.'],
+    'note.adv.notConv': ['Iterasi belum konvergen sepenuhnya; tafsirkan hasil dengan hati-hati.', 'The iterations did not fully converge; interpret with caution.'],
+    'note.adv.plsBoot': ['Bootstrapping {n} subsampel (seed 2026), IK persentil 95%. Nilai p dari t = estimasi / SD bootstrap dengan df = jumlah subsampel - 1.', 'Bootstrapping with {n} subsamples (seed 2026), 95% percentile CIs. p values from t = estimate / bootstrap SD with df = subsamples - 1.'],
+    'note.adv.plsNoBoot': ['Bootstrapping dimatikan, sehingga nilai p belum tersedia. Isi jumlah sampel bootstrap (misalnya 5000) untuk uji signifikansi.', 'Bootstrapping is off, so no p values are available. Enter a number of bootstrap subsamples (e.g. 5000) for significance testing.'],
+    'note.adv.plsAlgo': ['Algoritma PLS: skema path weighting, data distandardisasi, kriteria berhenti 1e-7, maksimum 300 iterasi (default SmartPLS).', 'PLS algorithm: path weighting scheme, standardised data, stop criterion 1e-7, at most 300 iterations (SmartPLS defaults).'],
+    'note.adv.formative': ['Untuk konstruk formatif (mode B) yang dinilai adalah bobot dan VIF indikator, bukan α, CR, atau AVE.', 'For formative constructs (mode B) assess indicator weights and VIF, not α, CR or AVE.'],
+    'note.adv.q2': ['Q²predict > 0 berarti model memprediksi lebih baik daripada rerata data latih (validasi silang {k} lipatan pada skor konstruk).', 'Q²predict > 0 means the model predicts better than the training mean ({k}-fold cross-validation on construct scores).'],
+    'note.adv.vce': ['Galat baku: {v}.', 'Standard errors: {v}.'],
+    'note.adv.cluster': ['Galat baku klaster ({g} klaster); uji t memakai df = jumlah klaster - 1, seperti Stata.', 'Cluster-robust SEs ({g} clusters); t tests use df = clusters - 1, as in Stata.'],
+    'note.adv.mixed': ['Estimasi {m}. Uji z untuk efek tetap (seperti mixed di Stata). IK komponen varians dihitung pada skala log-SD.', '{m} estimation. z tests for fixed effects (as in Stata mixed). CIs of variance components on the log-SD scale.'],
+    'note.adv.lrBoundary': ['Uji LR terhadap regresi linear bersifat konservatif karena varians berada di batas parameter (chibar2 untuk satu komponen).', 'The LR test against linear regression is conservative because variances are on the boundary (chibar2 for one component).'],
+    'note.adv.re': ['Efek acak dengan estimator varians Swamy-Arora (xtreg, re di Stata); uji z.', 'Random effects with the Swamy-Arora variance estimator (Stata xtreg, re); z tests.'],
+    'note.adv.hausmanNotPD': ['Selisih matriks kovarians FE dan RE tidak definit positif; statistik Hausman memakai invers umum.', 'The difference of the FE and RE covariance matrices is not positive definite; the Hausman statistic uses a generalised inverse.'],
+    'note.adv.timeFE': ['Efek waktu dimasukkan sebagai dummy periode (tidak ditampilkan).', 'Time effects are included as period dummies (not shown).'],
+    'note.adv.iv': ['2SLS dengan uji z dan σ² = SSR/N (seperti ivregress 2sls di Stata). F tahap pertama < 10 menandakan instrumen lemah.', '2SLS with z tests and σ² = SSR/N (as in Stata ivregress 2sls). A first-stage F below 10 signals weak instruments.'],
+    'note.adv.did': ['Estimasi DiD = koefisien interaksi kelompok × periode. Asumsi utama: tren paralel tanpa program.', 'The DiD estimate is the group × period interaction. Key assumption: parallel trends without the programme.'],
+    'note.adv.psm': ['Skor dari regresi logistik. Pencocokan 1 tetangga terdekat pada skor{r}; SE Abadie-Imbens tanpa koreksi estimasi skor. IPW memakai bobot ternormalisasi dan SE robust. SMD < 0,1 menandakan keseimbangan baik.', 'Scores from logistic regression. 1 nearest-neighbour matching on the score{r}; Abadie-Imbens SE without adjustment for score estimation. IPW uses normalised weights and robust SEs. SMD below 0.1 indicates good balance.'],
+    'note.adv.psmRepl': [' dengan pengembalian (seri dirata-ratakan)', ' with replacement (ties averaged)'],
+    'note.adv.psmNoRepl': [' tanpa pengembalian (urutan skor menurun); SE dari selisih berpasangan', ' without replacement (descending score order); SE from paired differences'],
+    'note.adv.qr': ['Estimasi IRLS; SE sandwich Powell dengan kernel Epanechnikov dan bandwidth Hall-Sheather (seperti statsmodels).', 'IRLS estimation; Powell sandwich SEs with an Epanechnikov kernel and Hall-Sheather bandwidth (as in statsmodels).'],
+    'note.adv.tobit': ['Koefisien Tobit adalah efek pada variabel laten (sebelum sensor). Estimasi maximum likelihood, SE dari Hessian teramati.', 'Tobit coefficients are effects on the latent (uncensored) variable. Maximum likelihood estimation, SEs from the observed Hessian.'],
+    'note.adv.probit': ['AME = rata-rata perubahan peluang; untuk prediktor kategori dihitung sebagai perubahan diskret (seperti margins, dydx(*) di Stata). SE metode delta.', 'AME = average change in probability; for categorical predictors computed as a discrete change (as Stata margins, dydx(*)). Delta-method SEs.'],
+    'note.adv.posthoc': ['Tukey memakai MSE gabungan (varians sama); Games-Howell memakai varians masing-masing kelompok dan df Welch; Dunn memakai peringkat dengan koreksi seri.', 'Tukey uses the pooled MSE (equal variances); Games-Howell uses each group\'s variance and Welch df; Dunn uses ranks with tie correction.'],
+    'note.adv.norm': ['H0: data berdistribusi normal. Shapiro-Wilk dan Shapiro-Francia paling kuat untuk sampel kecil sampai sedang; untuk N besar perhatikan juga histogram karena penyimpangan kecil pun menjadi bermakna.', 'H0: the data are normal. Shapiro-Wilk and Shapiro-Francia are the most powerful for small to moderate samples; with large N also inspect the histogram because tiny departures become significant.'],
+    'note.adv.reli': ['Omega dari CFA satu faktor (muatan bebas). Patokan α dan ω: ≥ 0,90 sangat baik, ≥ 0,80 baik, ≥ 0,70 dapat diterima.', 'Omega from a one-factor CFA (free loadings). Benchmarks for α and ω: ≥ .90 excellent, ≥ .80 good, ≥ .70 acceptable.'],
+    'note.adv.diag': ['Uji Breusch-Pagan memakai nilai prediksi dan asumsi galat normal (hettest di Stata); Koenker adalah versi N·R² yang tahan terhadap ketidaknormalan.', 'The Breusch-Pagan test uses fitted values and normal errors (Stata hettest); Koenker is the N·R² version robust to non-normality.'],
+    // interpretation
+    'ip.adv.fit': ['Kecocokan model: χ²({df}) = {chi}, {p}; CFI = {cfi}, TLI = {tli}, RMSEA = {rmsea} [{lo}; {hi}], SRMR = {srmr}. Secara keseluruhan kecocokan model {verdict}.', 'Model fit: χ²({df}) = {chi}, {p}; CFI = {cfi}, TLI = {tli}, RMSEA = {rmsea} [{lo}, {hi}], SRMR = {srmr}. Overall the fit is {verdict}.'],
+    'ip.adv.fitGood': ['baik', 'good'], 'ip.adv.fitOk': ['dapat diterima', 'acceptable'], 'ip.adv.fitPoor': ['kurang memadai', 'poor'],
+    'ip.adv.chiSig': ['Uji χ² bermakna, tetapi uji ini sangat peka terhadap ukuran sampel (N = {n}), sehingga indeks kecocokan lain lebih diutamakan.', 'The χ² test is significant, but it is very sensitive to sample size (N = {n}), so the other fit indices carry more weight.'],
+    'ip.adv.loadings': ['Muatan terstandar berkisar {min} sampai {max}. {weak}', 'Standardised loadings range from {min} to {max}. {weak}'],
+    'ip.adv.weakLoad': ['Muatan di bawah 0,50: {list}; pertimbangkan meninjau butir tersebut.', 'Loadings below .50: {list}; consider reviewing these items.'],
+    'ip.adv.allLoadOk': ['Semua muatan ≥ 0,50.', 'All loadings are ≥ .50.'],
+    'ip.adv.reliRow': ['{f}: CR = {cr}, AVE = {ave}, ω = {omega}. {verdict}', '{f}: CR = {cr}, AVE = {ave}, ω = {omega}. {verdict}'],
+    'ip.adv.reliOk': ['Reliabilitas dan validitas konvergen memadai.', 'Reliability and convergent validity are adequate.'],
+    'ip.adv.reliLowAve': ['Reliabilitas memadai, tetapi AVE < 0,50.', 'Reliability is adequate, but AVE is below .50.'],
+    'ip.adv.reliLow': ['Reliabilitas belum memadai.', 'Reliability is not adequate.'],
+    'ip.adv.htmtOk': ['Semua HTMT < 0,85, sehingga validitas diskriminan terpenuhi.', 'All HTMT values are below .85, so discriminant validity holds.'],
+    'ip.adv.htmtBad': ['HTMT ≥ 0,85 untuk pasangan: {list}; validitas diskriminan patut dipertanyakan.', 'HTMT ≥ .85 for: {list}; discriminant validity is questionable.'],
+    'ip.adv.path': ['{x} berpengaruh {res} terhadap {y} (b = {b}, β = {beta}, {p}).', '{x} has a {res} effect on {y} (b = {b}, β = {beta}, {p}).'],
+    'ip.adv.sigPos': ['positif bermakna', 'significant positive'], 'ip.adv.sigNeg': ['negatif bermakna', 'significant negative'], 'ip.adv.ns': ['tidak bermakna', 'non-significant'],
+    'ip.adv.r2': ['Variasi yang dijelaskan: {list}.', 'Variance explained: {list}.'],
+    'ip.adv.indirect': ['Efek tidak langsung {x} terhadap {y} = {ind} ({ci}); {res}.', 'Indirect effect of {x} on {y} = {ind} ({ci}); {res}.'],
+    'ip.adv.medYes': ['mediasi bermakna', 'significant mediation'], 'ip.adv.medNo': ['mediasi tidak bermakna', 'no significant mediation'],
+    'ip.adv.miTop': ['Indeks modifikasi terbesar: {op} (MI = {mi}).', 'Largest modification index: {op} (MI = {mi}).'],
+    'ip.adv.plsPath': ['{x} terhadap {y}: β = {b}{sig}.', '{x} on {y}: β = {b}{sig}.'],
+    'ip.adv.plsSig': [' (t = {t}, {p}, IK {lo} sampai {hi})', ' (t = {t}, {p}, CI {lo} to {hi})'],
+    'ip.adv.plsR2': ['R² {lv} = {r2} ({mag}); Q²predict = {q2}.', 'R² of {lv} = {r2} ({mag}); Q²predict = {q2}.'],
+    'ip.adv.r2Sub': ['substansial', 'substantial'], 'ip.adv.r2Mod': ['moderat', 'moderate'], 'ip.adv.r2Weak': ['lemah', 'weak'],
+    'ip.adv.srmr': ['SRMR = {v} ({verdict}; patokan < 0,08).', 'SRMR = {v} ({verdict}; cut-off < .08).'],
+    'ip.adv.relAlpha': ['Cronbach α = {a} ({mag}), alpha terstandar = {s}, ω = {o}, rerata korelasi antarbutir = {r} (k = {k}, N = {n}).', 'Cronbach α = {a} ({mag}), standardised alpha = {s}, ω = {o}, mean inter-item correlation = {r} (k = {k}, N = {n}).'],
+    'ip.adv.relDel': ['Menghapus {list} akan menaikkan α.', 'Deleting {list} would increase α.'],
+    'ip.adv.relNoDel': ['Tidak ada butir yang bila dihapus menaikkan α secara berarti.', 'No item deletion would increase α meaningfully.'],
+    'ip.adv.relLowItem': ['Korelasi butir-sisa < 0,30: {list}.', 'Item-rest correlation below .30: {list}.'],
+    'mag.adv.excellent': ['sangat baik', 'excellent'], 'mag.adv.good': ['baik', 'good'], 'mag.adv.acceptable': ['dapat diterima', 'acceptable'], 'mag.adv.questionable': ['diragukan', 'questionable'], 'mag.adv.poor': ['rendah', 'poor'],
+    'ip.adv.coef': ['{x}: b = {b} ({ci}), {p}.', '{x}: b = {b} ({ci}), {p}.'],
+    'ip.adv.modelR2': ['Model menjelaskan {r2} variasi {y} (F = {f}, {p}).', 'The model explains {r2} of the variance in {y} (F = {f}, {p}).'],
+    'ip.adv.vceCmp': ['Dibanding galat baku biasa, galat baku {v} rata-rata {dir} {pct}.', 'Compared with classical SEs, the {v} SEs are on average {dir} by {pct}.'],
+    'ip.adv.larger': ['lebih besar', 'larger'], 'ip.adv.smaller': ['lebih kecil', 'smaller'],
+    'ip.adv.vifOk': ['Tidak ada multikolinearitas serius (VIF maksimum {v}).', 'No serious multicollinearity (maximum VIF {v}).'],
+    'ip.adv.vifBad': ['Ada multikolinearitas (VIF > 10): {list}.', 'Multicollinearity present (VIF > 10): {list}.'],
+    'ip.adv.het': ['Heteroskedastisitas {res} (Breusch-Pagan {p}; White {p2}). {adv}', 'Heteroskedasticity is {res} (Breusch-Pagan {p}; White {p2}). {adv}'],
+    'ip.adv.hetYes': ['terdeteksi', 'detected'], 'ip.adv.hetNo': ['tidak terdeteksi', 'not detected'], 'ip.adv.useRobust': ['Gunakan galat baku robust.', 'Use robust standard errors.'],
+    'ip.adv.reset': ['Uji RESET {res} ({p}).', 'The RESET test {res} ({p}).'], 'ip.adv.resetBad': ['menunjukkan kemungkinan salah spesifikasi (bentuk nonlinear atau variabel terlewat)', 'suggests misspecification (nonlinearity or omitted variables)'], 'ip.adv.resetOk': ['tidak menunjukkan salah spesifikasi', 'shows no misspecification'],
+    'ip.adv.normRes': ['Residual {res} (Shapiro-Wilk {p}).', 'Residuals are {res} (Shapiro-Wilk {p}).'], 'ip.adv.normal': ['berdistribusi normal', 'normally distributed'], 'ip.adv.notNormal': ['tidak berdistribusi normal', 'not normally distributed'],
+    'ip.adv.dw': ['Durbin-Watson = {d} ({res}).', 'Durbin-Watson = {d} ({res}).'], 'ip.adv.dwOk': ['tidak ada indikasi autokorelasi', 'no sign of autocorrelation'], 'ip.adv.dwBad': ['ada indikasi autokorelasi residual', 'possible residual autocorrelation'],
+    'ip.adv.infl': ['{c} observasi memiliki Cook\'s D > 4/n dan {o} residual terstudentisasi melebihi 3.', '{c} observations have Cook\'s D > 4/n and {o} studentised residuals exceed 3.'],
+    'ip.adv.icc': ['ICC = {icc}: {pct} variasi {y} berada di tingkat kelompok ({g}). Uji LR terhadap regresi linear: χ² = {lr}, {p}.', 'ICC = {icc}: {pct} of the variation in {y} lies at the group level ({g}). LR test against linear regression: χ² = {lr}, {p}.'],
+    'ip.adv.slope': ['SD kemiringan acak {s} = {sd}: pengaruh {s} berbeda antar kelompok.', 'Random slope SD of {s} = {sd}: the effect of {s} varies between groups.'],
+    'ip.adv.hausman': ['Uji Hausman χ²({df}) = {chi}, {p}: {res}.', 'Hausman test χ²({df}) = {chi}, {p}: {res}.'], 'ip.adv.useFE': ['gunakan model efek tetap', 'use fixed effects'], 'ip.adv.useRE': ['model efek acak konsisten dan lebih efisien', 'random effects are consistent and more efficient'],
+    'ip.adv.Fu': ['Uji F efek unit: F({d1}, {d2}) = {f}, {p}; {res}.', 'F test of unit effects: F({d1}, {d2}) = {f}, {p}; {res}.'], 'ip.adv.FuYes': ['efek unit bermakna, regresi gabungan (pooled) tidak tepat', 'unit effects are significant, pooled OLS is inappropriate'], 'ip.adv.FuNo': ['efek unit tidak bermakna', 'unit effects are not significant'],
+    'ip.adv.bplm': ['Uji LM Breusch-Pagan: χ̄² = {chi}, {p}.', 'Breusch-Pagan LM test: chibar² = {chi}, {p}.'],
+    'ip.adv.weak': ['F instrumen tahap pertama untuk {x} = {f} ({res}).', 'First-stage instrument F for {x} = {f} ({res}).'], 'ip.adv.weakNo': ['instrumen kuat', 'strong instruments'], 'ip.adv.weakYes': ['instrumen lemah, hasil 2SLS bisa bias', 'weak instruments, 2SLS may be biased'],
+    'ip.adv.wuh': ['Uji Wu-Hausman: F = {f}, {p}; {res}.', 'Wu-Hausman test: F = {f}, {p}; {res}.'], 'ip.adv.endoYes': ['prediktor endogen, 2SLS lebih tepat daripada OLS', 'the predictor is endogenous, 2SLS is preferred to OLS'], 'ip.adv.endoNo': ['tidak ada bukti endogenitas, OLS lebih efisien', 'no evidence of endogeneity, OLS is more efficient'],
+    'ip.adv.sargan': ['Uji Sargan: χ²({df}) = {chi}, {p}; {res}.', 'Sargan test: χ²({df}) = {chi}, {p}; {res}.'], 'ip.adv.sarganOk': ['instrumen valid (tidak ada bukti melanggar eksklusi)', 'instruments look valid'], 'ip.adv.sarganBad': ['minimal satu instrumen diragukan validitasnya', 'at least one instrument may be invalid'],
+    'ip.adv.did': ['Pada kelompok {t}, {y} berubah {dt}; pada kelompok pembanding berubah {dc}. Estimasi DiD = {did} ({ci}), {p}: {res}.', 'In the {t} group {y} changed by {dt}; in the comparison group by {dc}. DiD estimate = {did} ({ci}), {p}: {res}.'],
+    'ip.adv.didYes': ['program berpengaruh bermakna', 'the programme had a significant effect'], 'ip.adv.didNo': ['tidak ada bukti efek program', 'no evidence of a programme effect'],
+    'ip.adv.psm': ['ATT dengan pencocokan = {att} ({ci}), {p}; IPW: ATE = {ate}, ATT = {att2}. {res}', 'Matching ATT = {att} ({ci}), {p}; IPW: ATE = {ate}, ATT = {att2}. {res}'],
+    'ip.adv.psmBal': ['Setelah pencocokan, SMD maksimum turun dari {b} menjadi {a} ({res}).', 'After matching the maximum SMD fell from {b} to {a} ({res}).'], 'ip.adv.balOk': ['seimbang', 'balanced'], 'ip.adv.balBad': ['masih ada ketidakseimbangan', 'imbalance remains'],
+    'ip.adv.qr': ['Pada kuantil {q}, {x} berpengaruh {res} (b = {b}, {p}).', 'At quantile {q}, {x} has a {res} effect (b = {b}, {p}).'],
+    'ip.adv.tobit': ['{l} observasi tersensor kiri dan {r} tersensor kanan dari {n}. Uji LR model: χ²({df}) = {chi}, {p}; σ = {s}.', '{l} observations are left-censored and {r} right-censored out of {n}. Model LR test: χ²({df}) = {chi}, {p}; σ = {s}.'],
+    'ip.adv.ame': ['{x}: peluang {y} = {ev} berubah rata-rata {d} poin persentase ({p}).', '{x}: the probability of {y} = {ev} changes on average by {d} percentage points ({p}).'],
+    'ip.adv.probitFit': ['Uji LR model: χ²({df}) = {chi}, {p}; pseudo R² = {r2}; ketepatan klasifikasi {acc}.', 'Model LR test: χ²({df}) = {chi}, {p}; pseudo R² = {r2}; classification accuracy {acc}.'],
+    'ip.adv.posthocPick': ['Uji Levene {p}: {res}', 'Levene test {p}: {res}'], 'ip.adv.pickGh': ['varians berbeda, utamakan Games-Howell.', 'variances differ, prefer Games-Howell.'], 'ip.adv.pickTukey': ['varians setara, Tukey HSD tepat dipakai.', 'variances are similar, Tukey HSD is appropriate.'],
+    'ip.adv.pairs': ['{m}: pasangan yang berbeda bermakna: {list}.', '{m}: significantly different pairs: {list}.'], 'ip.adv.noPairs': ['{m}: tidak ada pasangan yang berbeda bermakna.', '{m}: no pair differs significantly.'],
+    'ip.adv.normVar': ['{v}: {k} dari {n} uji menolak normalitas (Shapiro-Wilk {p}); kemencengan {s}, keruncingan {ku}. Kesimpulan: {res}.', '{v}: {k} of {n} tests reject normality (Shapiro-Wilk {p}); skewness {s}, kurtosis {ku}. Conclusion: {res}.']
+  };
+  var dct = P.i18n.dict; Object.keys(T).forEach(function (k) { dct.id[k] = T[k][0]; dct.en[k] = T[k][1]; });
+
+  // ------------------------------------------------------------------ helpers
+  function newRes(t, key) { return { title: t(key), tables: [], charts: [], warnings: [] }; }
+  function numOr(v, d) { var x = toNum(v); return isNaN(x) ? d : x; }
+  function fModel() { return { key: 'model', type: 'semModel', def: '', label: 'opt.semModel', required: true }; }
+  function fLayout() { return { key: 'layout', type: 'hidden', def: '', label: 'opt.semLayout' }; }
+  function sigStars(p) { return p < 0.001 ? '***' : p < 0.01 ? '**' : p < 0.05 ? '*' : ''; }
+  function fitVerdict(f) {
+    var good = f.cfi >= 0.95 && (f.df === 0 || f.rmsea <= 0.06) && f.srmr <= 0.08, ok = f.cfi >= 0.90 && (f.df === 0 || f.rmsea <= 0.08) && f.srmr <= 0.10;
+    return good ? 'good' : ok ? 'ok' : 'poor';
+  }
+  function rule(v, good, ok, higher) { if (!isFinite(v)) return ''; return (higher ? v >= good : v <= good) ? 'lbl.adv.good' : (higher ? v >= ok : v <= ok) ? 'lbl.adv.ok' : 'lbl.adv.poor'; }
+  function semData(ds, m, t) {
+    var vars = ds.vars.map(function (v) { return v.name; });
+    m.observed.forEach(function (n) { need(vars.indexOf(n) >= 0, 'err.sem.missingVar', { name: n }); });
+    var rows = complete(ds, m.observed.map(function (n) { return { name: n, num: true }; }));
+    need(rows.length > m.observed.length + 2, 'err.tooFew');
+    var cols = {}; m.observed.forEach(function (n) { cols[n] = numsAt(ds, n, rows); var sd = S.sd(cols[n]); need(sd > 0, 'err.constantVar'); });
+    return { cols: cols, n: rows.length, rows: rows };
+  }
+  function parseModel(o) { var txt = String(o.model || '').trim(); need(txt, 'err.sem.empty'); return SEM.parse(txt); }
+  function layoutOf(o) { try { return o.layout ? JSON.parse(o.layout) : null; } catch (e) { return null; } }
+  function magAlpha(a) { return a >= 0.9 ? 'mag.adv.excellent' : a >= 0.8 ? 'mag.adv.good' : a >= 0.7 ? 'mag.adv.acceptable' : a >= 0.6 ? 'mag.adv.questionable' : 'mag.adv.poor'; }
+  function coefCols(t, statLbl) { return [col('term', t('col.adv.term'), 'txt'), col('b', t('col.adv.b')), col('se', t('col.adv.se')), col('st', statLbl || 't'), col('p', 'p', 'p'), col('ci', t('col.adv.ci'), 'ci')]; }
+  function coefRows(names, coefs, zKey) { return coefs.map(function (c, j) { return { term: names[j], b: c.b, se: c.se, st: c[zKey || 't'], p: c.p, ci: [c.lo, c.hi] }; }); }
+  function termName(t, n) { return n === '(Intercept)' ? t('lbl.adv.cons') : n; }
+  function predictors(ds, o, extra) {
+    var covs = (o.covs || []).filter(function (c) { return c !== o.dep && (extra || []).indexOf(c) < 0; }), facs = (o.facs || []).filter(function (f) { return f !== o.dep && (extra || []).indexOf(f) < 0; });
+    return { covs: covs, facs: facs, specs: covs.map(function (c) { return { name: c, num: true }; }).concat(facs.map(function (f) { return { name: f }; })) };
+  }
+  function forest(t, names, coefs, skipFirst) { var rows = coefs.map(function (c, j) { return { label: names[j], est: c.b, lo: c.lo, hi: c.hi }; }); if (skipFirst) rows = rows.slice(1); return { type: 'forest', title: t('chart.adv.coef'), ref: 0, noLog: true, rows: rows }; }
+
+  // ------------------------------------------------------------------ SEM diagram spec (rendered by SemDiagram in SemBuilder.html)
+  function semDiagram(t, m, kind, o, est) {
+    var nodes = [], edges = [], lat = {}; m.latentNames.forEach(function (n) { lat[n] = 1; });
+    var used = {};
+    function node(name) { if (used[name]) return; used[name] = 1; var L = m.latents.filter(function (x) { return x.name === name; })[0]; nodes.push({ id: name, label: name, kind: L ? (L.mode === 'B' ? 'composite' : 'latent') : 'obs', r2: est.r2 ? est.r2[name] : undefined }); }
+    m.latents.forEach(function (L) { node(L.name); L.inds.forEach(function (x) { node(x.name); edges.push({ from: L.mode === 'B' ? x.name : L.name, to: L.mode === 'B' ? L.name : x.name, kind: 'load', label: est.edge(L.name, x.name, 'load') }); }); });
+    m.regs.forEach(function (r) { node(r.lhs); node(r.rhs); edges.push({ from: r.rhs, to: r.lhs, kind: 'path', label: est.edge(r.lhs, r.rhs, 'reg') }); });
+    (est.covs || []).forEach(function (c) { node(c.a); node(c.b); edges.push({ from: c.a, to: c.b, kind: 'cov', label: c.label }); });
+    return { type: 'sem', title: t('chart.adv.sem'), nodes: nodes, edges: edges, layout: layoutOf(o), model: kind };
+  }
+
+  // ------------------------------------------------------------------ CB-SEM (CFA, SEM, path analysis)
+  function cbsem(kind) {
+    return {
+      id: kind, cat: 'sem', title: 'an.' + kind,
+      fields: [fModel(), fLayout(), fCheck('std', true, 'opt.semStd'), fNum('nBoot', '0', 'opt.semBoot')]
+        .concat(kind === 'pathAnalysis' ? [] : [fCheck('reli', true, 'opt.semReli')])
+        .concat([fCheck('mi', true, 'opt.semMi'), fCheck('diagram', true, 'opt.semDiagram')]),
+      run: function (ds, o, t) {
+        var m = parseModel(o);
+        if (kind === 'cfa') need(m.latents.length >= 1, 'err.sem.noLatent');
+        if (kind === 'pathAnalysis') need(m.regs.length >= 1, 'err.sem.noPath');
+        var data = semData(ds, m, t), nb = Math.round(numOr(o.nBoot, 0)); need(nb >= 0 && nb <= 10000, 'err.badBoot');
+        var r = SEM.fit(m, data, { nBoot: nb, mi: !!o.mi }), f = r.fit, res = newRes(t, 'an.' + kind), ip = Interp(t), useStd = o.std !== false;
+        // fit table
+        res.tables.push({ title: t('tbl.adv.fit'), cols: [col('m', t('col.adv.measure'), 'txt'), col('v', t('col.adv.value'), 'txt'), col('r', t('col.adv.rule'), 'txt')], rows: [
+          { m: t('lbl.adv.chi2'), v: 'χ²(' + f.df + ') = ' + n2(f.chi2) + ', ' + pTxt(f.p), r: '' },
+          { m: t('lbl.adv.cfi'), v: n3(f.cfi), r: t(rule(f.cfi, 0.95, 0.90, true)) }, { m: t('lbl.adv.tli'), v: n3(f.tli), r: t(rule(f.tli, 0.95, 0.90, true)) },
+          { m: t('lbl.adv.rmsea'), v: n3(f.rmsea) + ' ' + ciB(n3(f.rmseaLo), n3(f.rmseaHi)), r: f.df ? t(rule(f.rmsea, 0.06, 0.08, false)) : '' }, { m: t('lbl.adv.pclose'), v: isFinite(f.pclose) ? n3(f.pclose) : '.', r: '' },
+          { m: t('lbl.adv.srmr'), v: n3(f.srmr), r: t(rule(f.srmr, 0.08, 0.10, false)) }, { m: t('lbl.adv.gfi'), v: n3(f.gfi) + ' / ' + (isFinite(f.agfi) ? n3(f.agfi) : '.'), r: '' },
+          { m: t('lbl.adv.aic'), v: n2(f.aic), r: '' }, { m: t('lbl.adv.bic'), v: n2(f.bic), r: '' }, { m: t('lbl.adv.ll'), v: n2(f.logLik), r: '' },
+          { m: t('lbl.adv.free'), v: String(f.q), r: '' }, { m: t('lbl.adv.n'), v: String(f.n), r: '' }], notes: [t('note.adv.semDefaults'), t('note.adv.fitRules')].concat(r.converged ? [] : [t('note.adv.notConv')]).concat(r.heywood ? [t('note.adv.heywood')] : []) });
+        var boot = !!r.boot, bootCol = boot ? [col('bci', t('col.adv.ciBoot'), 'ci')] : [];
+        // measurement model
+        var loadRows = [];
+        m.latents.forEach(function (L) {
+          L.inds.forEach(function (x) {
+            var pr = r.rows.filter(function (q) { return q.kind === 'load' && q.lhs === x.name && q.rhs === L.name; })[0], fx = r.fixedRows.filter(function (q) { return q.kind === 'load' && q.lhs === x.name && q.rhs === L.name; })[0];
+            if (pr) loadRows.push({ f: L.name, i: x.name, b: pr.est, se: pr.se, z: pr.z, p: pr.p, std: pr.std, r2: pr.std * pr.std, bci: boot ? [pr.bootLo, pr.bootHi] : null });
+            else if (fx) loadRows.push({ f: L.name, i: x.name + ' ' + t('lbl.adv.fixedParam'), b: fx.est, std: fx.std, r2: fx.std * fx.std });
+          });
+        });
+        if (loadRows.length) res.tables.push({ title: t('tbl.adv.measure'), cols: [col('f', t('col.adv.latent'), 'txt'), col('i', t('col.adv.indicator'), 'txt'), col('b', t('col.adv.b')), col('se', t('col.adv.se')), col('z', 'z'), col('p', 'p', 'p')].concat(useStd ? [col('std', t('col.adv.std')), col('r2', t('col.adv.r2'))] : []).concat(bootCol), rows: loadRows });
+        var regRows = r.rows.filter(function (q) { return q.kind === 'reg'; }).map(function (q) { return { y: q.lhs, x: q.rhs + (q.label ? ' (' + q.label + ')' : ''), b: q.est, se: q.se, z: q.z, p: q.p, ci: [q.lo, q.hi], std: q.std, bci: boot ? [q.bootLo, q.bootHi] : null }; });
+        if (regRows.length) res.tables.push({ title: t('tbl.adv.struct'), cols: [col('y', t('col.adv.dv'), 'txt'), col('x', t('col.adv.term'), 'txt'), col('b', t('col.adv.b')), col('se', t('col.adv.se')), col('z', 'z'), col('p', 'p', 'p'), col('ci', t('col.adv.ci'), 'ci')].concat(useStd ? [col('std', t('col.adv.std'))] : []).concat(bootCol), rows: regRows });
+        var vcRows = r.rows.filter(function (q) { return q.kind === 'var' || q.kind === 'resvar' || q.kind === 'cov'; }).map(function (q) { return { k: t(q.kind === 'cov' ? 'lbl.adv.cov' : q.kind === 'var' ? 'lbl.adv.var' : 'lbl.adv.resvar'), par: q.kind === 'cov' ? q.lhs + ' ~~ ' + q.rhs : q.lhs, b: q.est, se: q.se, z: q.z, p: q.p, std: q.std }; });
+        res.tables.push({ title: t('tbl.adv.varcov'), cols: [col('k', t('col.adv.kind'), 'txt'), col('par', t('col.adv.param'), 'txt'), col('b', t('col.adv.estimate')), col('se', t('col.adv.se')), col('z', 'z'), col('p', 'p', 'p')].concat(useStd ? [col('std', t('col.adv.std'))] : []), rows: vcRows });
+        var r2Keys = Object.keys(r.r2).filter(function (k) { return m.regs.some(function (q) { return q.lhs === k; }); });
+        if (r2Keys.length) res.tables.push({ title: t('tbl.adv.r2'), cols: [col('v', t('col.adv.dv'), 'txt'), col('r2', t('col.adv.r2'))], rows: r2Keys.map(function (k) { return { v: k, r2: r.r2[k] }; }) });
+        if (r.effects.length) res.tables.push({ title: t('tbl.adv.effects'), cols: [col('a', t('col.adv.from'), 'txt'), col('b', t('col.adv.to'), 'txt'), col('d', t('col.adv.direct')), col('i', t('col.adv.indirect')), col('se', 'SE'), col('p', 'p', 'p'), col('tot', t('col.adv.total'))].concat(useStd ? [col('si', t('col.adv.stdInd'))] : []).concat(bootCol),
+          rows: r.effects.map(function (e) { var z = e.indirect / e.seIndirect; return { a: e.from, b: e.to, d: e.direct, i: e.indirect, se: e.seIndirect, p: 2 * S.pnormUpper(Math.abs(z)), tot: e.total, si: e.stdIndirect, bci: boot ? [e.bootIndirect.lo, e.bootIndirect.hi] : null }; }), notes: [t('note.adv.effDelta')].concat(boot ? [t('lbl.adv.boot', { n: r.boot.n })] : []) });
+        if (r.defs.length) res.tables.push({ title: t('tbl.adv.defs'), cols: [col('n', t('col.adv.param'), 'txt'), col('e', '', 'txt'), col('b', t('col.adv.estimate')), col('se', 'SE'), col('z', 'z'), col('p', 'p', 'p'), col('ci', t('col.adv.ci'), 'ci')].concat(bootCol),
+          rows: r.defs.map(function (d) { return { n: d.name, e: d.expr, b: d.est, se: d.se, z: d.z, p: d.p, ci: [d.lo, d.hi], bci: boot ? [d.bootLo, d.bootHi] : null }; }) });
+        if (o.reli && r.reliability.length) {
+          res.tables.push({ title: t('tbl.adv.reli'), cols: [col('f', t('col.adv.latent'), 'txt'), col('k', 'k', 'int'), col('a', t('col.adv.alpha')), col('o', t('col.adv.omega')), col('cr', t('col.adv.cr')), col('ave', t('col.adv.ave')), col('s', t('col.adv.sqrtAve'))],
+            rows: r.reliability.map(function (x) { return { f: x.name, k: x.k, a: x.alpha, o: x.omega, cr: x.cr, ave: x.ave, s: Math.sqrt(x.ave) }; }), notes: [t('note.adv.reli')] });
+          var rl = r.reliability.map(function (x) { return x.name; });
+          if (rl.length >= 2) {
+            res.tables.push({ title: t('tbl.adv.fl'), cols: [col('f', '', 'txt')].concat(rl.map(function (x, j) { return col('c' + j, x); })), rows: rl.map(function (a, i) { var row = { f: a }; rl.forEach(function (b, j) { var ia = r.latents.indexOf(a), ib = r.latents.indexOf(b); row['c' + j] = j > i ? null : i === j ? Math.sqrt(r.reliability[i].ave) : r.latCor[ia][ib]; }); return row; }) });
+            res.tables.push({ title: t('tbl.adv.htmt'), cols: [col('f', '', 'txt')].concat(rl.map(function (x, j) { return col('c' + j, x); })), rows: rl.map(function (a, i) { var row = { f: a }; rl.forEach(function (b, j) { row['c' + j] = j >= i ? null : r.htmt[i][j]; }); return row; }) });
+          }
+        }
+        var mis = r.mi.filter(function (x) { return x.mi > 3.84; }).slice(0, 10);
+        if (o.mi && mis.length) res.tables.push({ title: t('tbl.adv.mi'), cols: [col('p', t('col.adv.param'), 'txt'), col('mi', t('col.adv.mi')), col('epc', t('col.adv.epc')), col('s', t('col.adv.sepc'))], rows: mis.map(function (x) { return { p: x.op === '=~' ? x.a + ' =~ ' + x.b : x.op === '~' ? x.a + ' ~ ' + x.b : x.a + ' ~~ ' + x.b, mi: x.mi, epc: x.epc, s: x.sepc }; }), notes: [t('note.adv.mi')] });
+        if (o.diagram !== false) {
+          var lab = function (q) { if (!q) return ''; var v = useStd ? q.std : q.est; return F.num(Math.round(v * 100) / 100, 2) + (q.fixed ? '' : sigStars(q.p)); };
+          var covList = r.rows.filter(function (q) { return q.kind === 'cov'; }).map(function (q) { return { a: q.lhs, b: q.rhs, label: lab(q) }; });
+          res.charts.push(semDiagram(t, m, 'cb', o, { r2: r.r2, covs: covList, edge: function (a, b, k) { var q = r.rows.filter(function (x) { return x.kind === k && ((k === 'load' && x.lhs === b && x.rhs === a) || (k === 'reg' && x.lhs === a && x.rhs === b)); })[0] || r.fixedRows.filter(function (x) { return x.kind === k && x.lhs === b && x.rhs === a; })[0]; return lab(q); } }));
+        }
+        // interpretation
+        var v = fitVerdict(f);
+        ip.text('ip.adv.fit', { df: f.df, chi: n2(f.chi2), p: pTxt(f.p), cfi: n3(f.cfi), tli: n3(f.tli), rmsea: n3(f.rmsea), lo: n3(f.rmseaLo), hi: n3(f.rmseaHi), srmr: n3(f.srmr), verdict: t(v === 'good' ? 'ip.adv.fitGood' : v === 'ok' ? 'ip.adv.fitOk' : 'ip.adv.fitPoor') });
+        if (f.p < ALPHA && f.df > 0 && f.n > 200) ip.text('ip.adv.chiSig', { n: f.n });
+        if (loadRows.length) { var ls = loadRows.map(function (x) { return x.std; }), weak = loadRows.filter(function (x) { return Math.abs(x.std) < 0.5; }).map(function (x) { return x.i + ' (' + n2(x.std) + ')'; }); ip.text('ip.adv.loadings', { min: n2(Math.min.apply(null, ls)), max: n2(Math.max.apply(null, ls)), weak: weak.length ? t('ip.adv.weakLoad', { list: weak.join(', ') }) : t('ip.adv.allLoadOk') }); }
+        if (o.reli) r.reliability.forEach(function (x) { ip.text('ip.adv.reliRow', { f: x.name, cr: n2(x.cr), ave: n2(x.ave), omega: n2(x.omega), verdict: t(x.cr >= 0.7 && x.ave >= 0.5 ? 'ip.adv.reliOk' : x.cr >= 0.7 ? 'ip.adv.reliLowAve' : 'ip.adv.reliLow') }); });
+        if (o.reli && r.reliability.length >= 2) { var bad = []; r.reliability.forEach(function (a, i) { r.reliability.forEach(function (b, j) { if (j < i && r.htmt[i][j] >= 0.85) bad.push(a.name + '-' + b.name + ' (' + n2(r.htmt[i][j]) + ')'); }); }); ip.text(bad.length ? 'ip.adv.htmtBad' : 'ip.adv.htmtOk', { list: bad.join(', ') }); }
+        regRows.forEach(function (q) { ip.text('ip.adv.path', { x: q.x, y: q.y, res: t(q.p < ALPHA ? (q.b > 0 ? 'ip.adv.sigPos' : 'ip.adv.sigNeg') : 'ip.adv.ns'), b: n2(q.b), beta: n2(q.std), p: pTxt(q.p) }); });
+        if (r2Keys.length) ip.text('ip.adv.r2', { list: r2Keys.map(function (k) { return k + ' ' + F.pct(r.r2[k]); }).join(', ') });
+        r.effects.forEach(function (e) {
+          var ci = boot ? [e.bootIndirect.lo, e.bootIndirect.hi] : [e.indirect - 1.959963984540054 * e.seIndirect, e.indirect + 1.959963984540054 * e.seIndirect], sigI = ci[0] > 0 || ci[1] < 0;
+          ip.text('ip.adv.indirect', { x: e.from, y: e.to, ind: n3(e.indirect), ci: (boot ? t('col.adv.ciBoot') : t('col.adv.ci')) + ' ' + ciB(n3(ci[0]), n3(ci[1])), res: t(sigI ? 'ip.adv.medYes' : 'ip.adv.medNo') });
+        });
+        if (o.mi && mis.length) ip.text('ip.adv.miTop', { op: res.tables[res.tables.length - 1].rows[0].p, mi: n2(mis[0].mi) });
+        ip.apa('χ²(' + f.df + ', N = ' + f.n + ') = ' + n2(f.chi2) + ', ' + apaP(f.p) + ', CFI = ' + H.lz(n3(f.cfi)) + ', TLI = ' + H.lz(n3(f.tli)) + ', RMSEA = ' + H.lz(n3(f.rmsea)) + ' ' + ciB(H.lz(n3(f.rmseaLo)), H.lz(n3(f.rmseaHi))) + ', SRMR = ' + H.lz(n3(f.srmr)));
+        regRows.forEach(function (q) { ip.apa(q.x + ' -> ' + q.y + ': β = ' + H.lz(n2(q.std)) + ', b = ' + n2(q.b) + ', SE = ' + n2(q.se) + ', ' + apaP(q.p)); });
+        res.interp = ip.done(); res.semFit = r;
+        return res;
+      }
+    };
+  }
+  AN.push(cbsem('cfa')); AN.push(cbsem('sem')); AN.push(cbsem('pathAnalysis'));
+
+  // ------------------------------------------------------------------ PLS-SEM
+  AN.push({
+    id: 'plssem', cat: 'sem', title: 'an.plssem',
+    fields: [fModel(), fLayout(), fNum('nBoot', '500', 'opt.plsBoot'), fNum('folds', '10', 'opt.plsFolds'), fCheck('htmt', true, 'opt.plsHtmt'), fCheck('cross', false, 'opt.plsCross'), fCheck('diagram', true, 'opt.semDiagram')],
+    run: function (ds, o, t) {
+      var m = parseModel(o), data = semData(ds, m, t), nb = Math.round(numOr(o.nBoot, 0)); need(nb >= 0 && nb <= 10000, 'err.badBoot');
+      var r = SEM.pls(m, data, { nBoot: nb, folds: numOr(o.folds, 10) }), res = newRes(t, 'an.plssem'), ip = Interp(t), L = r.lvNames, c = r.core, bs = r.boot;
+      var bCols = bs ? [col('mb', t('col.adv.bootMean')), col('se', 'SE'), col('t', 't'), col('p', 'p', 'p'), col('ci', t('col.adv.ciBoot'), 'ci')] : [];
+      function bRow(row, s) { if (s) { row.mb = s.mean; row.se = s.se; row.t = s.t; row.p = s.p; row.ci = [s.lo, s.hi]; } return row; }
+      res.tables.push({ title: t('tbl.adv.paths'), cols: [col('x', t('col.adv.from'), 'txt'), col('y', t('col.adv.to'), 'txt'), col('b', 'β')].concat(bCols).concat([col('f2', t('col.adv.f2')), col('vif', t('col.adv.vif'))]),
+        rows: r.inner.map(function (e) { return bRow({ x: L[e[0]], y: L[e[1]], b: c.paths[e[0]][e[1]], f2: r.f2[e[0]][e[1]], vif: c.vif[e[0]][e[1]] }, bs && bs.path(e[0], e[1])); }), notes: [t(bs ? 'note.adv.plsBoot' : 'note.adv.plsNoBoot', { n: bs ? bs.n : 0 }), t('note.adv.plsAlgo')] });
+      res.tables.push({ title: t('tbl.adv.r2q2'), cols: [col('lv', t('col.adv.latent'), 'txt'), col('r2', t('col.adv.r2')), col('r2a', t('col.adv.r2adj')), col('q2', t('col.adv.q2'))],
+        rows: r.endo.map(function (j) { var q = r.q2.filter(function (x) { return x.lv === L[j]; })[0]; return { lv: L[j], r2: c.r2[j], r2a: c.r2adj[j], q2: q ? q.q2 : NaN }; }), notes: [t('note.adv.q2', { k: Math.round(numOr(o.folds, 10)) })] });
+      var outRows = [];
+      r.lv.forEach(function (lv, j) { lv.inds.forEach(function (ci, k) { var row = { lv: lv.name, i: r.names[ci], l: c.load[j][k], w: c.W[j][k], vif: r.quality[j].vifOut[k] }; if (bs) { var sl = bs.load(j, k), sw = bs.weight(j, k); row.lt = sl.t; row.lp = sl.p; row.wt = sw.t; row.wp = sw.p; } outRows.push(row); }); });
+      res.tables.push({ title: t('tbl.adv.outer'), cols: [col('lv', t('col.adv.latent'), 'txt'), col('i', t('col.adv.indicator'), 'txt'), col('l', t('col.adv.loading'))].concat(bs ? [col('lt', 't'), col('lp', 'p', 'p')] : []).concat([col('w', t('col.adv.weight'))]).concat(bs ? [col('wt', 't'), col('wp', 'p', 'p')] : []).concat([col('vif', t('col.adv.vif'))]), rows: outRows });
+      var qRows = r.quality.filter(function (q) { return !q.single; });
+      res.tables.push({ title: t('tbl.adv.reli'), cols: [col('lv', t('col.adv.latent'), 'txt'), col('mode', t('col.adv.mode'), 'txt'), col('a', t('col.adv.alpha')), col('ra', t('col.adv.rhoA')), col('cr', t('col.adv.cr')), col('ave', t('col.adv.ave'))],
+        rows: qRows.map(function (q) { var f2 = q.mode === 'B'; return { lv: q.name, mode: t(f2 ? 'lbl.adv.formative' : 'lbl.adv.reflective'), a: f2 ? null : q.alpha, ra: f2 ? null : q.rhoA, cr: f2 ? null : q.cr, ave: f2 ? null : q.ave }; }), notes: [t('note.adv.reli')].concat(qRows.some(function (q) { return q.mode === 'B'; }) ? [t('note.adv.formative')] : []) });
+      if (o.htmt !== false && L.length >= 2) {
+        res.tables.push({ title: t('tbl.adv.fl'), cols: [col('f', '', 'txt')].concat(L.map(function (x, j) { return col('c' + j, x); })), rows: L.map(function (a, i) { var row = { f: a }; L.forEach(function (b, j) { row['c' + j] = j > i ? null : i === j ? Math.sqrt(r.quality[i].ave) : r.lvCor[i][j]; }); return row; }) });
+        res.tables.push({ title: t('tbl.adv.htmt'), cols: [col('f', '', 'txt')].concat(L.map(function (x, j) { return col('c' + j, x); })), rows: L.map(function (a, i) { var row = { f: a }; L.forEach(function (b, j) { row['c' + j] = j >= i ? null : r.htmt[i][j]; }); return row; }) });
+      }
+      if (o.cross) res.tables.push({ title: t('tbl.adv.cross'), cols: [col('i', t('col.adv.indicator'), 'txt')].concat(L.map(function (x, j) { return col('c' + j, x); })), rows: r.names.map(function (nm, ci) { var row = { i: nm }; L.forEach(function (_, j) { row['c' + j] = r.cross[ci][j]; }); return row; }) });
+      var effRows = []; for (var i = 0; i < L.length; i++) for (var j = 0; j < L.length; j++) { if (Math.abs(r.total[i][j]) < 1e-12) continue; var ind = r.total[i][j] - c.paths[i][j], row = { x: L[i], y: L[j], d: c.paths[i][j], ind: Math.abs(ind) > 1e-12 ? ind : null, tot: r.total[i][j] }; if (bs) { var si = bs.indirect(i, j), st = bs.total(i, j); if (row.ind !== null) { row.ip = si.p; row.ici = [si.lo, si.hi]; } row.tp = st.p; } effRows.push(row); }
+      res.tables.push({ title: t('tbl.adv.totalEff'), cols: [col('x', t('col.adv.from'), 'txt'), col('y', t('col.adv.to'), 'txt'), col('d', t('col.adv.direct')), col('ind', t('col.adv.indirect'))].concat(bs ? [col('ip', 'p', 'p'), col('ici', t('col.adv.ciBoot'), 'ci')] : []).concat([col('tot', t('col.adv.total'))]).concat(bs ? [col('tp', 'p', 'p')] : []), rows: effRows });
+      res.tables.push({ title: t('tbl.adv.plsFit'), cols: [col('m', t('col.adv.measure'), 'txt'), col('v', t('col.adv.value'), 'txt')], rows: [{ m: t('lbl.adv.srmrPls'), v: n3(r.srmr) }, { m: t('lbl.adv.iter'), v: String(c.iter) }, { m: t('lbl.adv.n'), v: String(r.n) }].concat(bs ? [{ m: t('lbl.adv.boot', { n: bs.n }), v: '' }] : []) });
+      if (o.diagram !== false) {
+        var lab = function (v, p) { return F.num(Math.round(v * 100) / 100, 2) + (p !== undefined && isFinite(p) ? sigStars(p) : ''); };
+        var r2map = {}; r.endo.forEach(function (j2) { r2map[L[j2]] = c.r2[j2]; });
+        res.charts.push(semDiagram(t, m, 'pls', o, { r2: r2map, edge: function (a, b, k) {
+          if (k === 'load') { var j2 = L.indexOf(a), lv = r.lv[j2], kk = lv.inds.map(function (ci) { return r.names[ci]; }).indexOf(b); if (kk < 0) return ''; var v2 = lv.mode === 'B' ? c.W[j2][kk] : c.load[j2][kk], sp = bs ? (lv.mode === 'B' ? bs.weight(j2, kk) : bs.load(j2, kk)).p : undefined; return lab(v2, sp); }
+          var ia = L.indexOf(b), ib = L.indexOf(a); return lab(c.paths[ia][ib], bs ? bs.path(ia, ib).p : undefined);
+        } }));
+      }
+      r.inner.forEach(function (e) { var s = bs && bs.path(e[0], e[1]); ip.text('ip.adv.plsPath', { x: L[e[0]], y: L[e[1]], b: n3(c.paths[e[0]][e[1]]), sig: s ? t('ip.adv.plsSig', { t: n2(s.t), p: pTxt(s.p), lo: n3(s.lo), hi: n3(s.hi) }) : '' }); });
+      r.endo.forEach(function (j2) { var q = r.q2.filter(function (x) { return x.lv === L[j2]; })[0], r2v = c.r2[j2]; ip.text('ip.adv.plsR2', { lv: L[j2], r2: n2(r2v), mag: t(r2v >= 0.67 ? 'ip.adv.r2Sub' : r2v >= 0.33 ? 'ip.adv.r2Mod' : 'ip.adv.r2Weak'), q2: q && isFinite(q.q2) ? n2(q.q2) : '.' }); });
+      qRows.filter(function (q) { return q.mode === 'A'; }).forEach(function (q) { ip.text('ip.adv.reliRow', { f: q.name, cr: n2(q.cr), ave: n2(q.ave), omega: n2(q.rhoA), verdict: t(q.cr >= 0.7 && q.ave >= 0.5 ? 'ip.adv.reliOk' : q.cr >= 0.7 ? 'ip.adv.reliLowAve' : 'ip.adv.reliLow') }); });
+      if (o.htmt !== false && L.length >= 2) { var bad = []; L.forEach(function (a, i2) { L.forEach(function (b, j2) { if (j2 < i2 && r.htmt[i2][j2] >= 0.85) bad.push(a + '-' + b + ' (' + n2(r.htmt[i2][j2]) + ')'); }); }); ip.text(bad.length ? 'ip.adv.htmtBad' : 'ip.adv.htmtOk', { list: bad.join(', ') }); }
+      ip.text('ip.adv.srmr', { v: n3(r.srmr), verdict: t(r.srmr < 0.08 ? 'ip.adv.fitGood' : 'ip.adv.fitPoor') });
+      r.inner.forEach(function (e) { var s = bs && bs.path(e[0], e[1]); ip.apa(L[e[0]] + ' -> ' + L[e[1]] + ': β = ' + H.lz(n3(c.paths[e[0]][e[1]])) + (s ? ', t = ' + n2(s.t) + ', ' + apaP(s.p) : '')); });
+      res.interp = ip.done();
+      return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ reliability
+  AN.push({
+    id: 'reliability', cat: 'sem', title: 'an.reliability',
+    fields: [fVars('vars', 'continuous', true, 'opt.items', 2), fCheck('itemStats', true, 'opt.itemStats'), fCheck('omega', true, 'opt.omega')],
+    run: function (ds, o, t) {
+      need(o.vars.length >= 2, 'err.need2items');
+      var rows = complete(ds, o.vars.map(function (v) { return { name: v, num: true }; })); need(rows.length > o.vars.length + 2, 'err.tooFew');
+      var cols = o.vars.map(function (v) { return numsAt(ds, v, rows); }); cols.forEach(function (c) { need(S.sd(c) > 0, 'err.constantVar'); });
+      var r = A2.reliability(cols, o.vars), res = newRes(t, 'an.reliability'), ip = Interp(t);
+      res.tables.push({ title: t('tbl.adv.relSum'), cols: [col('m', t('col.adv.measure'), 'txt'), col('v', t('col.adv.value'), 'txt')], rows: [
+        { m: t('col.adv.alpha'), v: n3(r.alpha) + ' (' + t(magAlpha(r.alpha)) + ')' }, { m: t('lbl.adv.alphaStd'), v: n3(r.stdAlpha) }].concat(o.omega !== false ? [{ m: t('col.adv.omega'), v: isFinite(r.omega) ? n3(r.omega) : '.' }] : []).concat([
+        { m: t('lbl.adv.rbar'), v: n3(r.rbar) }, { m: t('lbl.adv.k'), v: String(r.k) }, { m: t('lbl.adv.scale'), v: n2(r.scaleMean) + ' (' + n2(r.scaleSd) + ')' }, { m: t('lbl.adv.n'), v: String(r.n) }]), notes: [t('note.adv.reli')] });
+      if (o.itemStats !== false) res.tables.push({ title: t('tbl.adv.items'), cols: [col('i', t('col.adv.item'), 'txt'), col('m', t('col.adv.mean')), col('sd', t('col.adv.sd')), col('it', t('col.adv.itemTotal')), col('ir', t('col.adv.itemRest')), col('ad', t('col.adv.alphaDel'))].concat(o.omega !== false && r.loadings ? [col('l', t('col.adv.loading'))] : []),
+        rows: r.items.map(function (x, k) { return { i: x.name, m: x.mean, sd: x.sd, it: x.itemTotal, ir: x.itemRest, ad: x.alphaDel, l: r.loadings ? r.loadings[k] : null }; }) });
+      ip.text('ip.adv.relAlpha', { a: n3(r.alpha), mag: t(magAlpha(r.alpha)), s: n3(r.stdAlpha), o: isFinite(r.omega) ? n3(r.omega) : '.', r: n3(r.rbar), k: r.k, n: r.n });
+      var up = r.items.filter(function (x) { return x.alphaDel > r.alpha + 0.01; }).map(function (x) { return x.name + ' (α = ' + n3(x.alphaDel) + ')'; });
+      ip.text(up.length ? 'ip.adv.relDel' : 'ip.adv.relNoDel', { list: up.join(', ') });
+      var low = r.items.filter(function (x) { return x.itemRest < 0.3; }).map(function (x) { return x.name + ' (' + n2(x.itemRest) + ')'; }); if (low.length) ip.text('ip.adv.relLowItem', { list: low.join(', ') });
+      ip.apa('Cronbach α = ' + H.lz(n2(r.alpha)) + (isFinite(r.omega) ? ', McDonald ω = ' + H.lz(n2(r.omega)) : '') + ' (' + r.k + ' items, N = ' + r.n + ')');
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ robust / cluster regression
+  var VCE = [['ols', 'lbl.vce.ols'], ['hc1', 'lbl.vce.hc1'], ['hc0', 'lbl.vce.hc0'], ['hc2', 'lbl.vce.hc2'], ['hc3', 'lbl.vce.hc3'], ['cluster', 'lbl.vce.cluster']];
+  function linFields(extra) { return [fVar('dep', 'continuous', true, 'opt.depVar'), fVars('covs', 'continuous', false, 'opt.covariates'), fVars('facs', 'factor', false, 'opt.factors')].concat(extra || []); }
+  function linData(ds, o, extraSpecs) {
+    var pr = predictors(ds, o); need(pr.covs.length + pr.facs.length >= 1, 'err.needPredictor');
+    var rows = complete(ds, [{ name: o.dep, num: true }].concat(pr.specs, extraSpecs || [])), dm = design(ds, rows, pr.covs, pr.facs), y = numsAt(ds, o.dep, rows);
+    need(rows.length > dm.names.length + 1, 'err.tooFew'); return { rows: rows, dm: dm, y: y, pr: pr };
+  }
+  AN.push({
+    id: 'linregRobust', cat: 'adv', title: 'an.linregRobust',
+    fields: linFields([fSelect('vce', VCE, 'hc1', 'opt.vce'), withIf(fVar('cluster', 'any', true, 'opt.clusterVar'), { field: 'vce', eq: 'cluster' }), fCheck('forest', true, 'opt.forestPlot')]),
+    run: function (ds, o, t) {
+      var d = linData(ds, o, o.vce === 'cluster' ? [{ name: o.cluster }] : []), cl = o.vce === 'cluster' ? strsAt(ds, o.cluster, d.rows) : null;
+      var f = A2.ols(d.dm.X, d.y, { vce: o.vce, cluster: cl }), f0 = A2.ols(d.dm.X, d.y), res = newRes(t, 'an.linregRobust'), ip = Interp(t), names = d.dm.names.map(function (n) { return termName(t, n); });
+      var vl = t('lbl.vce.' + o.vce);
+      res.tables.push({ title: t('tbl.adv.coef'), cols: coefCols(t), rows: coefRows(names, f.coefs), notes: [t('note.adv.vce', { v: vl })].concat(cl ? [t('note.adv.cluster', { g: f.nClusters })] : []) });
+      res.tables.push({ title: t('tbl.adv.model'), cols: [col('m', t('col.adv.measure'), 'txt'), col('v', t('col.adv.value'), 'txt')], rows: [{ m: t('lbl.adv.n'), v: String(f.n) }, { m: t('lbl.adv.r2'), v: n3(f.r2) }, { m: t('lbl.adv.adjR2'), v: n3(f.adjR2) },
+        { m: t('lbl.adv.F'), v: 'F(' + f.dfF + ', ' + f.dfInf + ') = ' + n2(f.F) + ', ' + pTxt(f.pF) }, { m: t('lbl.adv.rmse'), v: n3(f.rmse) }].concat(cl ? [{ m: t('lbl.adv.clusters'), v: String(f.nClusters) }] : []) });
+      if (o.forest !== false && f.coefs.length > 1) res.charts.push(forest(t, names, f.coefs, true));
+      ip.text('ip.adv.modelR2', { r2: F.pct(f.r2), y: o.dep, f: n2(f.F), p: pTxt(f.pF) });
+      f.coefs.forEach(function (c, j) { if (j) ip.text('ip.adv.coef', { x: names[j], b: n3(c.b), ci: t('col.adv.ci') + ' ' + ciB(n3(c.lo), n3(c.hi)), p: pTxt(c.p) }); });
+      if (o.vce !== 'ols') { var ratio = S.mean(f.se.slice(1).map(function (s, j) { return s / f0.se[j + 1]; })); ip.text('ip.adv.vceCmp', { v: vl, dir: t(ratio >= 1 ? 'ip.adv.larger' : 'ip.adv.smaller'), pct: F.pct(Math.abs(ratio - 1)) }); }
+      f.coefs.forEach(function (c, j) { if (j) ip.apa(names[j] + ': b = ' + n2(c.b) + ', SE = ' + n2(c.se) + ', t(' + f.dfInf + ') = ' + n2(c.t) + ', ' + apaP(c.p)); });
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ regression diagnostics
+  AN.push({
+    id: 'regDiag', cat: 'adv', title: 'an.regDiag',
+    fields: linFields([fCheck('plots', true, 'opt.diagPlots')]),
+    run: function (ds, o, t) {
+      var d = linData(ds, o), names = d.dm.names.map(function (n) { return termName(t, n); }), g = A2.regDiagnostics(d.dm.X, d.y, names), res = newRes(t, 'an.regDiag'), ip = Interp(t);
+      if (g.vif.length) res.tables.push({ title: t('tbl.adv.vif'), cols: [col('v', t('col.adv.term'), 'txt'), col('vif', t('col.adv.vif')), col('tol', t('col.adv.tol'))], rows: g.vif.map(function (x) { return { v: x.name, vif: x.vif, tol: x.tol }; }) });
+      var tests = [{ t: t('lbl.adv.bp'), s: 'χ²(1) = ' + n2(g.bp.chi2), p: g.bp.p, v: t(g.bp.p < ALPHA ? 'lbl.adv.violated' : 'lbl.adv.ok2') }, { t: t('lbl.adv.koenker'), s: 'χ²(' + g.bpAll.df + ') = ' + n2(g.bpAll.chi2), p: g.bpAll.p, v: t(g.bpAll.p < ALPHA ? 'lbl.adv.violated' : 'lbl.adv.ok2') },
+        { t: t('lbl.adv.white'), s: 'χ²(' + g.white.df + ') = ' + n2(g.white.chi2), p: g.white.p, v: t(g.white.p < ALPHA ? 'lbl.adv.violated' : 'lbl.adv.ok2') }, { t: t('lbl.adv.reset'), s: 'F(3, ' + g.reset.df2 + ') = ' + n2(g.reset.F), p: g.reset.p, v: t(g.reset.p < ALPHA ? 'lbl.adv.violated' : 'lbl.adv.ok2') }];
+      if (g.sw) tests.push({ t: t('lbl.adv.swResid'), s: 'W = ' + n3(g.sw.w), p: g.sw.p, v: t(g.sw.p < ALPHA ? 'lbl.adv.violated' : 'lbl.adv.ok2') });
+      tests.push({ t: t('lbl.adv.dw'), s: n3(g.dw), p: null, v: t(g.dw < 1.5 || g.dw > 2.5 ? 'lbl.adv.violated' : 'lbl.adv.ok2') }, { t: t('lbl.adv.cond'), s: n2(g.cond), p: null, v: t(g.cond > 30 ? 'lbl.adv.violated' : 'lbl.adv.ok2') });
+      res.tables.push({ title: t('tbl.adv.assump'), cols: [col('t', t('col.adv.test'), 'txt'), col('s', t('col.adv.stat'), 'txt'), col('p', 'p', 'p'), col('v', t('col.adv.verdict'), 'txt')], rows: tests, notes: [t('note.adv.diag')] });
+      var top = g.cook.map(function (c, i) { return i; }).sort(function (a, b) { return g.cook[b] - g.cook[a]; }).slice(0, 5);
+      res.tables.push({ title: t('tbl.adv.influence'), cols: [col('r', t('col.adv.row'), 'int'), col('c', t('col.adv.cook')), col('l', t('col.adv.lev')), col('s', t('col.adv.stud'))], rows: top.map(function (i) { return { r: d.rows[i] + 1, c: g.cook[i], l: g.lev[i], s: g.stud[i] }; }),
+        notes: [t('lbl.adv.nCook') + ': ' + g.nCook + '; ' + t('lbl.adv.nLev') + ': ' + g.nLev + '; ' + t('lbl.adv.nOut') + ': ' + g.nOut] });
+      if (o.plots !== false) { res.charts.push({ type: 'scatter', title: t('chart.adv.resid'), xLabel: t('lbl.fitted'), yLabel: t('lbl.residuals'), points: g.fit.fitted.map(function (v, i) { return [v, g.fit.resid[i]]; }), hline: 0 }); res.charts.push({ type: 'hist', title: t('chart.adv.residHist'), values: g.fit.resid, xLabel: t('lbl.adv.resid') }); }
+      var maxV = g.vif.length ? Math.max.apply(null, g.vif.map(function (x) { return x.vif; })) : 1, badV = g.vif.filter(function (x) { return x.vif > 10; }).map(function (x) { return x.name + ' (' + n2(x.vif) + ')'; });
+      ip.text(badV.length ? 'ip.adv.vifBad' : 'ip.adv.vifOk', { v: n2(maxV), list: badV.join(', ') });
+      var het = g.bp.p < ALPHA || g.white.p < ALPHA; ip.text('ip.adv.het', { res: t(het ? 'ip.adv.hetYes' : 'ip.adv.hetNo'), p: pTxt(g.bp.p), p2: pTxt(g.white.p), adv: het ? t('ip.adv.useRobust') : '' });
+      ip.text('ip.adv.reset', { res: t(g.reset.p < ALPHA ? 'ip.adv.resetBad' : 'ip.adv.resetOk'), p: pTxt(g.reset.p) });
+      if (g.sw) ip.text('ip.adv.normRes', { res: t(g.sw.p < ALPHA ? 'ip.adv.notNormal' : 'ip.adv.normal'), p: pTxt(g.sw.p) });
+      ip.text('ip.adv.dw', { d: n2(g.dw), res: t(g.dw < 1.5 || g.dw > 2.5 ? 'ip.adv.dwBad' : 'ip.adv.dwOk') });
+      ip.text('ip.adv.infl', { c: g.nCook, o: g.nOut });
+      ip.apa('Breusch-Pagan χ²(1) = ' + n2(g.bp.chi2) + ', ' + apaP(g.bp.p) + '; RESET F(3, ' + g.reset.df2 + ') = ' + n2(g.reset.F) + ', ' + apaP(g.reset.p));
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ linear mixed model
+  AN.push({
+    id: 'mixed', cat: 'adv', title: 'an.mixed',
+    fields: linFields([fVar('group', 'any', true, 'opt.groupVarMixed'), fVar('slope', 'continuous', false, 'opt.slopeVar'), fSelect('method', [['reml', 'lbl.reml'], ['ml', 'lbl.ml']], 'reml', 'opt.estMethod'), fCheck('forest', false, 'opt.forestPlot')]),
+    run: function (ds, o, t) {
+      var d = linData(ds, o, [{ name: o.group }].concat(o.slope ? [{ name: o.slope, num: true }] : [])), g = strsAt(ds, o.group, d.rows), uniq = {}; g.forEach(function (x) { uniq[x] = (uniq[x] || 0) + 1; });
+      need(Object.keys(uniq).length >= 3 && Object.keys(uniq).some(function (k) { return uniq[k] > 1; }), 'err.mixed.groups');
+      var mx = A2.mixed(d.dm.X, d.y, g, o.slope ? numsAt(ds, o.slope, d.rows) : null, { method: o.method }), res = newRes(t, 'an.mixed'), ip = Interp(t), names = d.dm.names.map(function (n) { return termName(t, n); }), vc = mx.vc;
+      res.tables.push({ title: t('tbl.adv.fixed'), cols: coefCols(t, 'z'), rows: coefRows(names, mx.coefs, 'z'), notes: [t('note.adv.mixed', { m: mx.reml ? 'REML' : 'ML' })] });
+      var rr = [{ k: o.group + ': ' + t('lbl.adv.intercept'), sd: vc.sdU, ci: vc.ciU, v: vc.sdU * vc.sdU }];
+      if (mx.q === 2) rr.push({ k: o.group + ': ' + t('lbl.adv.slope') + ' ' + o.slope, sd: vc.sdS, ci: vc.ciS, v: vc.sdS * vc.sdS }, { k: t('lbl.adv.corr'), sd: vc.rho, ci: vc.ciRho, v: null });
+      rr.push({ k: t('lbl.adv.residSd'), sd: vc.sdE, ci: vc.ciE, v: vc.sdE * vc.sdE });
+      res.tables.push({ title: t('tbl.adv.random'), cols: [col('k', t('col.adv.param'), 'txt'), col('sd', t('col.adv.estimate')), col('ci', t('col.adv.ci'), 'ci'), col('v', t('col.adv.var'))], rows: rr });
+      var sz = mx.sizes;
+      res.tables.push({ title: t('tbl.adv.model'), cols: [col('m', t('col.adv.measure'), 'txt'), col('v', t('col.adv.value'), 'txt')], rows: [{ m: t('lbl.adv.n'), v: String(mx.n) }, { m: t('lbl.adv.groups'), v: String(mx.nGroups) },
+        { m: t('lbl.adv.tPer'), v: Math.min.apply(null, sz) + ' / ' + n2(mx.n / mx.nGroups) + ' / ' + Math.max.apply(null, sz) }, { m: t('lbl.adv.icc'), v: n3(mx.icc) }, { m: t('lbl.adv.ll'), v: n2(mx.logLik) }, { m: t('lbl.adv.aic') + ' / ' + t('lbl.adv.bic'), v: n2(mx.aic) + ' / ' + n2(mx.bic) },
+        { m: t('lbl.adv.lrLin'), v: 'χ²(' + mx.lrDf + ') = ' + n2(mx.lr) + ', ' + pTxt(mx.lrP) }], notes: [t('note.adv.lrBoundary')] });
+      if (o.forest && mx.coefs.length > 1) res.charts.push(forest(t, names, mx.coefs, true));
+      ip.text('ip.adv.icc', { icc: n3(mx.icc), pct: F.pct(mx.icc), y: o.dep, g: o.group, lr: n2(mx.lr), p: pTxt(mx.lrP) });
+      mx.coefs.forEach(function (c, j) { if (j) ip.text('ip.adv.coef', { x: names[j], b: n3(c.b), ci: t('col.adv.ci') + ' ' + ciB(n3(c.lo), n3(c.hi)), p: pTxt(c.p) }); });
+      if (mx.q === 2) ip.text('ip.adv.slope', { s: o.slope, sd: n3(vc.sdS) });
+      mx.coefs.forEach(function (c, j) { if (j) ip.apa(names[j] + ': b = ' + n2(c.b) + ', SE = ' + n2(c.se) + ', z = ' + n2(c.z) + ', ' + apaP(c.p)); });
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ panel data
+  AN.push({
+    id: 'panel', cat: 'adv', title: 'an.panel',
+    fields: [fVar('dep', 'continuous', true, 'opt.depVar'), fVars('covs', 'continuous', true, 'opt.covariates'), fVar('id', 'any', true, 'opt.panelId'), fVar('time', 'any', false, 'opt.panelTime'), withIf(fCheck('timeFE', false, 'opt.timeFE'), { field: 'model', in: ['both', 'fe', 're'] }),
+      fSelect('model', [['both', 'lbl.pm.both'], ['fe', 'lbl.pm.fe'], ['re', 'lbl.pm.re']], 'both', 'opt.panelModels'), fSelect('vce', [['ols', 'lbl.vce.ols'], ['cluster', 'lbl.vce.cluster']], 'ols', 'opt.vce')],
+    run: function (ds, o, t) {
+      var covs = o.covs.filter(function (c) { return c !== o.dep; }); need(covs.length >= 1, 'err.needPredictor');
+      var specs = [{ name: o.dep, num: true }, { name: o.id }].concat(covs.map(function (c) { return { name: c, num: true }; })).concat(o.time ? [{ name: o.time }] : []);
+      var rows = complete(ds, specs), y = numsAt(ds, o.dep, rows), id = strsAt(ds, o.id, rows), X = rows.map(function () { return []; });
+      covs.forEach(function (c) { var v = numsAt(ds, c, rows); v.forEach(function (x, i) { X[i].push(x); }); });
+      var tdum = 0;
+      if (o.timeFE && o.time) { var tv = strsAt(ds, o.time, rows), lv = levelsOf(ds, o.time).filter(function (l) { return tv.indexOf(l) >= 0; }); lv.slice(1).forEach(function (l) { tv.forEach(function (x, i) { X[i].push(x === l ? 1 : 0); }); tdum++; }); }
+      need(rows.length > covs.length + tdum + 3, 'err.tooFew');
+      var pn = A2.panel(X, y, id, { cluster: o.vce === 'cluster' }), res = newRes(t, 'an.panel'), ip = Interp(t), showFE = o.model !== 're', showRE = o.model !== 'fe';
+      var nm = covs.slice(); for (var k = 0; k < tdum; k++) nm.push('t' + k);
+      var clN = o.vce === 'cluster' ? [t('note.adv.cluster', { g: pn.nGroups })] : [], tn = tdum ? [t('note.adv.timeFE')] : [];
+      if (showFE) res.tables.push({ title: t('tbl.adv.fe'), cols: coefCols(t), rows: pn.fe.coefs.filter(function (c) { return c.idx < covs.length; }).map(function (c) { return { term: nm[c.idx], b: c.b, se: c.se, st: c.t, p: c.p, ci: [c.lo, c.hi] }; }).concat([{ term: t('lbl.adv.cons'), b: pn.fe.cons }]), notes: clN.concat(tn) });
+      if (showRE) res.tables.push({ title: t('tbl.adv.re'), cols: coefCols(t, 'z'), rows: pn.re.coefs.slice(0, covs.length + 1).map(function (c, j) { return { term: j === 0 ? t('lbl.adv.cons') : nm[j - 1], b: c.b, se: c.se, st: c.z, p: c.p, ci: [c.lo, c.hi] }; }), notes: [t('note.adv.re')].concat(clN).concat(tn) });
+      var mrows = [{ m: t('lbl.adv.n'), fe: String(pn.n), re: String(pn.n) }, { m: t('lbl.adv.groups'), fe: String(pn.nGroups), re: String(pn.nGroups) }, { m: t('lbl.adv.tPer'), fe: pn.Tmin + ' / ' + n2(pn.Tavg) + ' / ' + pn.Tmax, re: '' },
+        { m: t('lbl.adv.r2w'), fe: n3(pn.fe.r2w), re: n3(pn.re.r2w) }, { m: t('lbl.adv.r2b'), fe: n3(pn.fe.r2b), re: n3(pn.re.r2b) }, { m: t('lbl.adv.r2o'), fe: n3(pn.fe.r2o), re: n3(pn.re.r2o) },
+        { m: t('lbl.adv.sigmaU'), fe: n3(pn.fe.sigmaU), re: n3(pn.re.sigmaU) }, { m: t('lbl.adv.sigmaE'), fe: n3(pn.fe.sigmaE), re: n3(pn.re.sigmaE) }, { m: t('lbl.adv.rho'), fe: n3(pn.fe.rho), re: n3(pn.re.rho) }];
+      res.tables.push({ title: t('tbl.adv.model'), cols: [col('m', t('col.adv.measure'), 'txt')].concat(showFE ? [col('fe', 'FE', 'txt')] : []).concat(showRE ? [col('re', 'RE', 'txt')] : []), rows: mrows });
+      var trows = [{ t: t('lbl.adv.Fu'), s: 'F(' + pn.fe.Fdf1 + ', ' + pn.fe.Fdf2 + ') = ' + n2(pn.fe.Fu), p: pn.fe.Fp }, { t: t('lbl.adv.bplm'), s: 'χ̄²(01) = ' + n2(pn.bpLM.chi2), p: pn.bpLM.p }];
+      if (showFE && showRE) trows.push({ t: t('lbl.adv.hausman'), s: 'χ²(' + pn.hausman.df + ') = ' + n2(pn.hausman.chi2), p: pn.hausman.p });
+      res.tables.push({ title: t('tbl.adv.panelTests'), cols: [col('t', t('col.adv.test'), 'txt'), col('s', t('col.adv.stat'), 'txt'), col('p', 'p', 'p')], rows: trows, notes: pn.hausman.notPD && showFE && showRE ? [t('note.adv.hausmanNotPD')] : [] });
+      ip.text('ip.adv.Fu', { d1: pn.fe.Fdf1, d2: pn.fe.Fdf2, f: n2(pn.fe.Fu), p: pTxt(pn.fe.Fp), res: t(pn.fe.Fp < ALPHA ? 'ip.adv.FuYes' : 'ip.adv.FuNo') });
+      ip.text('ip.adv.bplm', { chi: n2(pn.bpLM.chi2), p: pTxt(pn.bpLM.p) });
+      if (showFE && showRE) ip.text('ip.adv.hausman', { df: pn.hausman.df, chi: n2(pn.hausman.chi2), p: pTxt(pn.hausman.p), res: t(pn.hausman.p < ALPHA ? 'ip.adv.useFE' : 'ip.adv.useRE') });
+      var useFE = showFE && (!showRE || pn.hausman.p < ALPHA);
+      if (useFE) pn.fe.coefs.filter(function (c) { return c.idx < covs.length; }).forEach(function (c) { ip.text('ip.adv.coef', { x: nm[c.idx] + ' (FE)', b: n3(c.b), ci: t('col.adv.ci') + ' ' + ciB(n3(c.lo), n3(c.hi)), p: pTxt(c.p) }); ip.apa(nm[c.idx] + ' (FE): b = ' + n2(c.b) + ', SE = ' + n2(c.se) + ', ' + apaP(c.p)); });
+      else pn.re.coefs.slice(1, covs.length + 1).forEach(function (c, j) { ip.text('ip.adv.coef', { x: nm[j] + ' (RE)', b: n3(c.b), ci: t('col.adv.ci') + ' ' + ciB(n3(c.lo), n3(c.hi)), p: pTxt(c.p) }); ip.apa(nm[j] + ' (RE): b = ' + n2(c.b) + ', SE = ' + n2(c.se) + ', z = ' + n2(c.z) + ', ' + apaP(c.p)); });
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ IV / 2SLS
+  AN.push({
+    id: 'iv', cat: 'adv', title: 'an.iv',
+    fields: [fVar('dep', 'continuous', true, 'opt.depVar'), fVars('endog', 'continuous', true, 'opt.endog'), fVars('instr', 'continuous', true, 'opt.instruments'), fVars('covs', 'continuous', false, 'opt.exogCovs'), fVars('facs', 'factor', false, 'opt.exogFacs'), fCheck('robust', false, 'opt.robustSE'), fCheck('ols', true, 'opt.olsCompare')],
+    run: function (ds, o, t) {
+      var all = [o.dep].concat(o.endog, o.instr, o.covs || []), seen = {}; all.forEach(function (v) { need(!seen[v], 'err.iv.overlap'); seen[v] = 1; });
+      var pr = predictors(ds, o), rows = complete(ds, [{ name: o.dep, num: true }].concat(o.endog.concat(o.instr).map(function (v) { return { name: v, num: true }; }), pr.specs));
+      var dm = design(ds, rows, pr.covs, pr.facs), Xexo = dm.X.map(function (r) { return r.slice(1); }), en = o.endog.map(function (v) { return numsAt(ds, v, rows); }), zz = o.instr.map(function (v) { return numsAt(ds, v, rows); });
+      need(rows.length > dm.names.length + o.endog.length + o.instr.length + 2, 'err.tooFew');
+      var r = A2.iv2sls(numsAt(ds, o.dep, rows), Xexo, rows.map(function (_, i) { return en.map(function (c) { return c[i]; }); }), rows.map(function (_, i) { return zz.map(function (c) { return c[i]; }); }), { robust: !!o.robust });
+      var names = dm.names.map(function (n) { return termName(t, n); }).concat(o.endog), res = newRes(t, 'an.iv'), ip = Interp(t);
+      res.tables.push({ title: t('tbl.adv.iv'), cols: coefCols(t, 'z'), rows: coefRows(names, r.coefs, 'z'), notes: [t('note.adv.iv')].concat(o.robust ? [t('note.adv.vce', { v: t('lbl.vce.hc0') })] : []) });
+      res.tables.push({ title: t('tbl.adv.first'), cols: [col('e', t('col.adv.endog'), 'txt'), col('f', 'F', 'txt'), col('p', 'p', 'p'), col('pr', t('col.adv.partialR2')), col('r2', t('col.adv.r2'))], rows: r.first.map(function (fs, j) { return { e: o.endog[j], f: 'F(' + fs.df1 + ', ' + fs.df2 + ') = ' + n2(fs.F), p: fs.p, pr: fs.partialR2, r2: fs.r2 }; }) });
+      var tr = [{ t: t('lbl.adv.wuh'), s: 'F(' + r.wuHausman.df1 + ', ' + r.wuHausman.df2 + ') = ' + n2(r.wuHausman.F), p: r.wuHausman.p }];
+      if (r.sargan) tr.push({ t: t('lbl.adv.sargan'), s: 'χ²(' + r.sargan.df + ') = ' + n2(r.sargan.chi2), p: r.sargan.p });
+      res.tables.push({ title: t('tbl.adv.ivTests'), cols: [col('t', t('col.adv.test'), 'txt'), col('s', t('col.adv.stat'), 'txt'), col('p', 'p', 'p')], rows: tr });
+      if (o.ols !== false) res.tables.push({ title: t('tbl.adv.olsCmp'), cols: coefCols(t), rows: coefRows(names, r.ols.coefs) });
+      r.first.forEach(function (fs, j) { ip.text('ip.adv.weak', { x: o.endog[j], f: n2(fs.F), res: t(fs.F >= 10 ? 'ip.adv.weakNo' : 'ip.adv.weakYes') }); });
+      ip.text('ip.adv.wuh', { f: n2(r.wuHausman.F), p: pTxt(r.wuHausman.p), res: t(r.wuHausman.p < ALPHA ? 'ip.adv.endoYes' : 'ip.adv.endoNo') });
+      if (r.sargan) ip.text('ip.adv.sargan', { df: r.sargan.df, chi: n2(r.sargan.chi2), p: pTxt(r.sargan.p), res: t(r.sargan.p < ALPHA ? 'ip.adv.sarganBad' : 'ip.adv.sarganOk') });
+      r.coefs.forEach(function (c, j) { if (j) ip.text('ip.adv.coef', { x: names[j], b: n3(c.b), ci: t('col.adv.ci') + ' ' + ciB(n3(c.lo), n3(c.hi)), p: pTxt(c.p) }); });
+      o.endog.forEach(function (v, j) { var c = r.coefs[dm.names.length + j]; ip.apa(v + ' (2SLS): b = ' + n2(c.b) + ', SE = ' + n2(c.se) + ', z = ' + n2(c.z) + ', ' + apaP(c.p) + '; first-stage F = ' + n2(r.first[j].F)); });
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ difference-in-differences
+  AN.push({
+    id: 'did', cat: 'adv', title: 'an.did',
+    fields: [fVar('dep', 'continuous', true, 'opt.depVar'), fVar('group', 'factor', true, 'opt.didGroup'), fLevel('treat', 'group', 'opt.didTreat'), fVar('period', 'factor', true, 'opt.didPeriod'), fLevel('post', 'period', 'opt.didPost'),
+      fVars('covs', 'continuous', false, 'opt.covariates'), fVars('facs', 'factor', false, 'opt.factors'), fSelect('vce', [['hc1', 'lbl.vce.hc1'], ['ols', 'lbl.vce.ols'], ['cluster', 'lbl.vce.cluster']], 'hc1', 'opt.vce'), withIf(fVar('cluster', 'any', true, 'opt.clusterVar'), { field: 'vce', eq: 'cluster' }),
+      fVar('time', 'any', false, 'opt.didTime'), fCheck('plot', true, 'opt.trendPlot')],
+    run: function (ds, o, t) {
+      var pr = predictors(ds, o, [o.group, o.period]), extra = [{ name: o.group }, { name: o.period }].concat(o.vce === 'cluster' ? [{ name: o.cluster }] : []).concat(o.time ? [{ name: o.time }] : []);
+      var rows = complete(ds, [{ name: o.dep, num: true }].concat(pr.specs, extra)), gs = strsAt(ds, o.group, rows), ps = strsAt(ds, o.period, rows);
+      var gl = levelsOf(ds, o.group).filter(function (l) { return gs.indexOf(l) >= 0; }), pl = levelsOf(ds, o.period).filter(function (l) { return ps.indexOf(l) >= 0; });
+      need(gl.length === 2 && pl.length === 2, 'err.did.levels');
+      var tr = gs.map(function (g) { return g === o.treat ? 1 : 0; }), po = ps.map(function (p) { return p === o.post ? 1 : 0; }), y = numsAt(ds, o.dep, rows);
+      var dm = design(ds, rows, pr.covs, pr.facs), X = dm.X.map(function (r, i) { return [1, tr[i], po[i], tr[i] * po[i]].concat(r.slice(1)); });
+      need(rows.length > X[0].length + 2, 'err.tooFew');
+      var f = A2.ols(X, y, { vce: o.vce, cluster: o.vce === 'cluster' ? strsAt(ds, o.cluster, rows) : null }), names = [t('lbl.adv.cons'), o.group + ' = ' + o.treat, o.period + ' = ' + o.post, t('lbl.adv.did')].concat(dm.names.slice(1));
+      var res = newRes(t, 'an.did'), ip = Interp(t), other = gl.filter(function (l) { return l !== o.treat; })[0], pre = pl.filter(function (l) { return l !== o.post; })[0];
+      function cm(g, p) { var v = y.filter(function (_, i) { return tr[i] === g && po[i] === p; }); return { m: v.length ? S.mean(v) : NaN, n: v.length }; }
+      var a = cm(1, 0), b = cm(1, 1), c = cm(0, 0), d = cm(0, 1);
+      res.tables.push({ title: t('tbl.adv.didMeans'), cols: [col('g', t('col.adv.group'), 'txt'), col('pre', pre, 'txt'), col('post', o.post, 'txt'), col('ch', t('lbl.adv.change'))], rows: [
+        { g: o.treat, pre: n2(a.m) + ' (n = ' + a.n + ')', post: n2(b.m) + ' (n = ' + b.n + ')', ch: b.m - a.m }, { g: other, pre: n2(c.m) + ' (n = ' + c.n + ')', post: n2(d.m) + ' (n = ' + d.n + ')', ch: d.m - c.m }, { g: 'DiD', ch: (b.m - a.m) - (d.m - c.m), _bold: true }] });
+      res.tables.push({ title: t('tbl.adv.didReg'), cols: coefCols(t), rows: coefRows(names, f.coefs), notes: [t('note.adv.did'), t('note.adv.vce', { v: t('lbl.vce.' + o.vce) })].concat(f.nClusters ? [t('note.adv.cluster', { g: f.nClusters })] : []) });
+      if (o.plot !== false) {
+        if (o.time) {
+          var tv = strsAt(ds, o.time, rows), tl = levelsOf(ds, o.time).filter(function (l) { return tv.indexOf(l) >= 0; });
+          var ser = [1, 0].map(function (g) { return { name: g ? o.treat : other, values: tl.map(function (l) { var v = y.filter(function (_, i) { return tr[i] === g && tv[i] === l; }); return v.length ? S.mean(v) : NaN; }) }; });
+          res.charts.push({ type: 'line', title: t('chart.adv.trend'), categories: tl, xLabel: o.time, yLabel: o.dep, series: ser });
+        } else res.charts.push({ type: 'line', title: t('chart.adv.trend'), categories: [pre, o.post], xLabel: o.period, yLabel: o.dep, series: [{ name: o.treat, values: [a.m, b.m] }, { name: other, values: [c.m, d.m] }] });
+      }
+      var cd = f.coefs[3];
+      ip.text('ip.adv.did', { t: o.treat, y: o.dep, dt: n2(b.m - a.m), dc: n2(d.m - c.m), did: n3(cd.b), ci: t('col.adv.ci') + ' ' + ciB(n3(cd.lo), n3(cd.hi)), p: pTxt(cd.p), res: t(cd.p < ALPHA ? 'ip.adv.didYes' : 'ip.adv.didNo') });
+      ip.apa('DiD = ' + n2(cd.b) + ', SE = ' + n2(cd.se) + ', t(' + f.dfInf + ') = ' + n2(cd.t) + ', ' + apaP(cd.p));
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ propensity scores
+  AN.push({
+    id: 'psm', cat: 'adv', title: 'an.psm',
+    fields: [fVar('treat', 'factor', true, 'opt.treatVar'), fLevel('treatLevel', 'treat', 'opt.treatLevel'), fVar('outcome', 'continuous', true, 'opt.outcome'), fVars('covs', 'continuous', false, 'opt.covariates'), fVars('facs', 'factor', false, 'opt.factors'),
+      fCheck('replace', true, 'opt.psReplace'), fNum('caliper', '', 'opt.caliper'), fCheck('balance', true, 'opt.balance'), fCheck('plot', true, 'opt.psPlot')],
+    run: function (ds, o, t) {
+      var covs = (o.covs || []).filter(function (c) { return c !== o.outcome; }), facs = (o.facs || []).filter(function (f) { return f !== o.treat; });
+      need(covs.length + facs.length >= 1, 'err.needPredictor');
+      var rows = complete(ds, [{ name: o.treat }, { name: o.outcome, num: true }].concat(covs.map(function (c) { return { name: c, num: true }; }), facs.map(function (f) { return { name: f }; })));
+      var T = strsAt(ds, o.treat, rows).map(function (v) { return v === o.treatLevel ? 1 : 0; }), y = numsAt(ds, o.outcome, rows), dm = design(ds, rows, covs, facs);
+      var r = A2.propensity(T, dm.X, y, { replace: o.replace !== false, caliper: numOr(o.caliper, 0) }), res = newRes(t, 'an.psm'), ip = Interp(t), names = dm.names.map(function (n) { return termName(t, n); });
+      res.tables.push({ title: t('tbl.adv.psModel'), cols: coefCols(t, 'z').concat([col('or', 'OR')]), rows: r.model.coefs.map(function (c, j) { return { term: names[j], b: c.b, se: c.se, st: c.z, p: c.p, ci: [c.b - 1.959963984540054 * c.se, c.b + 1.959963984540054 * c.se], or: Math.exp(c.b) }; }) });
+      var mm = r.match;
+      res.tables.push({ title: t('tbl.adv.psEffects'), cols: [col('m', t('col.adv.method'), 'txt'), col('e', t('col.adv.effect')), col('se', 'SE'), col('z', 'z'), col('p', 'p', 'p'), col('ci', t('col.adv.ci'), 'ci')], rows: [
+        { m: t('lbl.adv.nnAtt'), e: mm.att, se: mm.se, z: mm.z, p: mm.p, ci: [mm.lo, mm.hi] }, { m: t('lbl.adv.ipwAte'), e: r.ipwAte.est, se: r.ipwAte.se, z: r.ipwAte.z, p: r.ipwAte.p, ci: [r.ipwAte.lo, r.ipwAte.hi] }, { m: t('lbl.adv.ipwAtt'), e: r.ipwAtt.est, se: r.ipwAtt.se, z: r.ipwAtt.z, p: r.ipwAtt.p, ci: [r.ipwAtt.lo, r.ipwAtt.hi] }],
+        notes: [t('note.adv.psm', { r: t(o.replace !== false ? 'note.adv.psmRepl' : 'note.adv.psmNoRepl') }), t('lbl.adv.matched') + ': ' + mm.nMatched + ' / ' + r.nT + '; ' + t('lbl.adv.support') + ': ' + n3(r.support.tMin) + '-' + n3(r.support.tMax) + '; ' + n3(r.support.cMin) + '-' + n3(r.support.cMax)] });
+      // balance: matched weights (treated matched = 1, controls = K)
+      var w = T.map(function () { return 0; }); mm.pairs.forEach(function (pp) { w[pp.t] = 1; }); Object.keys(mm.weights).forEach(function (j) { w[+j] = mm.weights[j]; });
+      var bal = dm.names.slice(1).map(function (nm, j) {
+        var x = dm.X.map(function (row) { return row[j + 1]; }), b0 = A2.smd(x, T), b1 = A2.smd(x, T, w), sd = Math.sqrt((b0.vt + b0.vc) / 2);
+        return { v: termName(t, nm), mt: b0.mt, mc: b0.mc, sb: sd > 0 ? (b0.mt - b0.mc) / sd : 0, sa: sd > 0 ? (b1.mt - b1.mc) / sd : 0, vr: b1.vc > 0 ? b1.vt / b1.vc : NaN };
+      });
+      if (o.balance !== false) res.tables.push({ title: t('tbl.adv.balance'), cols: [col('v', t('col.adv.variable'), 'txt'), col('mt', t('col.adv.meanT')), col('mc', t('col.adv.meanC')), col('sb', t('col.adv.smdBefore')), col('sa', t('col.adv.smdAfter')), col('vr', t('col.adv.vr'))], rows: bal });
+      if (o.plot !== false) {
+        res.charts.push({ type: 'box', title: t('chart.adv.ps'), yLabel: 'p', groups: [{ name: o.treatLevel, values: r.ps.filter(function (_, i) { return T[i]; }) }, { name: t('lbl.adv.no') + ' ' + o.treatLevel, values: r.ps.filter(function (_, i) { return !T[i]; }) }] });
+        res.charts.push({ type: 'groupedBar', title: t('chart.adv.smd'), categories: bal.map(function (b) { return b.v; }), yLabel: 'SMD', series: [{ name: t('col.adv.before'), values: bal.map(function (b) { return Math.abs(b.sb); }) }, { name: t('col.adv.after'), values: bal.map(function (b) { return Math.abs(b.sa); }) }] });
+      }
+      var mb = Math.max.apply(null, bal.map(function (b) { return Math.abs(b.sb); })), ma = Math.max.apply(null, bal.map(function (b) { return Math.abs(b.sa); }));
+      ip.text('ip.adv.psm', { att: n3(mm.att), ci: t('col.adv.ci') + ' ' + ciB(n3(mm.lo), n3(mm.hi)), p: pTxt(mm.p), ate: n3(r.ipwAte.est), att2: n3(r.ipwAtt.est), res: '' });
+      ip.text('ip.adv.psmBal', { b: n2(mb), a: n2(ma), res: t(ma < 0.1 ? 'ip.adv.balOk' : 'ip.adv.balBad') });
+      ip.apa('ATT = ' + n2(mm.att) + ', SE = ' + n2(mm.se) + ', z = ' + n2(mm.z) + ', ' + apaP(mm.p) + '; IPW ATE = ' + n2(r.ipwAte.est) + ', SE = ' + n2(r.ipwAte.se));
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ quantile regression
+  AN.push({
+    id: 'quantreg', cat: 'adv', title: 'an.quantreg',
+    fields: linFields([{ key: 'quantiles', type: 'text', def: '0.25; 0.5; 0.75', label: 'opt.quantiles', rows: 1 }, fCheck('ols', true, 'opt.olsCompare'), fCheck('plot', true, 'opt.qPlot')]),
+    run: function (ds, o, t) {
+      var qs = String(o.quantiles || '0.5').split(/[;\s]+/).filter(Boolean).map(function (s) { return toNum(s); });
+      need(qs.length && qs.every(function (q) { return q > 0 && q < 1; }), 'err.q.bad');
+      var d = linData(ds, o), names = d.dm.names.map(function (n) { return termName(t, n); }), res = newRes(t, 'an.quantreg'), ip = Interp(t), fits = qs.map(function (q) { return A2.quantreg(d.dm.X, d.y, q); });
+      fits.forEach(function (f) { res.tables.push({ title: t('tbl.adv.qr') + ' (q = ' + F.num(f.q, 2) + ')', cols: coefCols(t), rows: coefRows(names, f.coefs), notes: [t('lbl.adv.pseudoKM') + ' = ' + n3(f.pseudoR2) + '; N = ' + f.n, t('note.adv.qr')] }); });
+      if (o.ols !== false) { var fo = A2.ols(d.dm.X, d.y); res.tables.push({ title: t('tbl.adv.olsCmp'), cols: coefCols(t), rows: coefRows(names, fo.coefs) }); }
+      if (o.plot !== false && fits.length >= 2 && names.length > 1) res.charts.push({ type: 'line', title: t('chart.adv.qr'), categories: qs.map(function (q) { return F.num(q, 2); }), xLabel: t('col.adv.q'), yLabel: t('col.adv.b'), series: names.slice(1).map(function (n, j) { return { name: n, values: fits.map(function (f) { return f.b[j + 1]; }) }; }) });
+      fits.forEach(function (f) { f.coefs.forEach(function (c, j) { if (j) ip.text('ip.adv.qr', { q: F.num(f.q, 2), x: names[j], res: t(c.p < ALPHA ? (c.b > 0 ? 'ip.adv.sigPos' : 'ip.adv.sigNeg') : 'ip.adv.ns'), b: n3(c.b), p: pTxt(c.p) }); }); });
+      fits.forEach(function (f) { f.coefs.forEach(function (c, j) { if (j) ip.apa('q = ' + F.num(f.q, 2) + ', ' + names[j] + ': b = ' + n2(c.b) + ', SE = ' + n2(c.se) + ', ' + apaP(c.p)); }); });
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ Tobit
+  AN.push({
+    id: 'tobit', cat: 'adv', title: 'an.tobit',
+    fields: linFields([fNum('lower', '0', 'opt.lowerLimit'), fNum('upper', '', 'opt.upperLimit')]),
+    run: function (ds, o, t) {
+      var lo = toNum(o.lower), hi = toNum(o.upper); need(!isNaN(lo) || !isNaN(hi), 'err.tobit.noCens');
+      var d = linData(ds, o), names = d.dm.names.map(function (n) { return termName(t, n); }), r = A2.tobit(d.dm.X, d.y, isNaN(lo) ? -Infinity : lo, isNaN(hi) ? Infinity : hi), res = newRes(t, 'an.tobit'), ip = Interp(t);
+      res.tables.push({ title: t('tbl.adv.tobit'), cols: coefCols(t, 'z'), rows: coefRows(names, r.coefs, 'z').concat([{ term: t('lbl.adv.sigma'), b: r.sigma, se: r.seSigma, ci: r.ciSigma }]), notes: [t('note.adv.tobit')] });
+      res.tables.push({ title: t('tbl.adv.model'), cols: [col('m', t('col.adv.measure'), 'txt'), col('v', t('col.adv.value'), 'txt')], rows: [{ m: t('lbl.adv.n'), v: String(r.n) }, { m: t('lbl.adv.censL'), v: String(r.nLeft) }, { m: t('lbl.adv.censR'), v: String(r.nRight) }, { m: t('lbl.adv.unc'), v: String(r.nUnc) },
+        { m: t('lbl.adv.lr'), v: 'χ²(' + r.df + ') = ' + n2(r.lr) + ', ' + pTxt(r.p) }, { m: t('lbl.adv.pseudo'), v: n3(r.pseudoR2) }, { m: t('lbl.adv.ll'), v: n2(r.logLik) }, { m: t('lbl.adv.aic') + ' / ' + t('lbl.adv.bic'), v: n2(r.aic) + ' / ' + n2(r.bic) }] });
+      ip.text('ip.adv.tobit', { l: r.nLeft, r: r.nRight, n: r.n, df: r.df, chi: n2(r.lr), p: pTxt(r.p), s: n2(r.sigma) });
+      r.coefs.forEach(function (c, j) { if (j) ip.text('ip.adv.coef', { x: names[j], b: n3(c.b), ci: t('col.adv.ci') + ' ' + ciB(n3(c.lo), n3(c.hi)), p: pTxt(c.p) }); });
+      r.coefs.forEach(function (c, j) { if (j) ip.apa(names[j] + ': b = ' + n2(c.b) + ', SE = ' + n2(c.se) + ', z = ' + n2(c.z) + ', ' + apaP(c.p)); });
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ probit
+  AN.push({
+    id: 'probit', cat: 'adv', title: 'an.probit',
+    fields: [fVar('dep', 'factor', true, 'opt.depVar'), fLevel('event', 'dep', 'opt.adv.event'), fVars('covs', 'continuous', false, 'opt.covariates'), fVars('facs', 'factor', false, 'opt.factors'), fCheck('ame', true, 'opt.ame')],
+    run: function (ds, o, t) {
+      var pr = predictors(ds, o); need(pr.covs.length + pr.facs.length >= 1, 'err.needPredictor');
+      var rows = complete(ds, [{ name: o.dep }].concat(pr.specs)), y = strsAt(ds, o.dep, rows).map(function (v) { return v === o.event ? 1 : 0; }), dm = design(ds, rows, pr.covs, pr.facs);
+      need(rows.length > dm.names.length + 2 && y.some(Boolean) && y.some(function (v) { return !v; }), 'err.tooFew');
+      var r = A2.probit(dm.X, y, dm.meta.map(function (m) { return m.kind === 'dummy'; })), names = dm.names.map(function (n) { return termName(t, n); }), res = newRes(t, 'an.probit'), ip = Interp(t);
+      res.tables.push({ title: t('tbl.adv.probit'), cols: coefCols(t, 'z'), rows: coefRows(names, r.coefs, 'z') });
+      if (o.ame !== false) res.tables.push({ title: t('tbl.adv.ame'), cols: [col('term', t('col.adv.term'), 'txt'), col('d', t('col.adv.dydx')), col('se', 'SE'), col('z', 'z'), col('p', 'p', 'p'), col('ci', t('col.adv.ci'), 'ci')], rows: r.me.map(function (m, j) { return { term: names[j + 1], d: m.dydx, se: m.se, z: m.z, p: m.p, ci: [m.lo, m.hi] }; }), notes: [t('note.adv.probit')] });
+      res.tables.push({ title: t('tbl.adv.model'), cols: [col('m', t('col.adv.measure'), 'txt'), col('v', t('col.adv.value'), 'txt')], rows: [{ m: t('lbl.adv.n'), v: String(r.n) }, { m: t('lbl.adv.lr'), v: 'χ²(' + r.df + ') = ' + n2(r.lr) + ', ' + pTxt(r.p) }, { m: t('lbl.adv.pseudo'), v: n3(r.pseudoR2) },
+        { m: t('lbl.adv.acc'), v: F.pct(r.accuracy) }, { m: t('lbl.adv.ll'), v: n2(r.logLik) }, { m: t('lbl.adv.aic') + ' / ' + t('lbl.adv.bic'), v: n2(r.aic) + ' / ' + n2(r.bic) }] });
+      ip.text('ip.adv.probitFit', { df: r.df, chi: n2(r.lr), p: pTxt(r.p), r2: n3(r.pseudoR2), acc: F.pct(r.accuracy) });
+      if (o.ame !== false) r.me.forEach(function (m, j) { ip.text('ip.adv.ame', { x: names[j + 1], y: o.dep, ev: o.event, d: F.num(100 * m.dydx, 1), p: pTxt(m.p) }); ip.apa(names[j + 1] + ': AME = ' + H.lz(n3(m.dydx)) + ', SE = ' + H.lz(n3(m.se)) + ', ' + apaP(m.p)); });
+      else r.coefs.forEach(function (c, j) { if (j) ip.text('ip.adv.coef', { x: names[j], b: n3(c.b), ci: t('col.adv.ci') + ' ' + ciB(n3(c.lo), n3(c.hi)), p: pTxt(c.p) }); });
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ post-hoc tests
+  AN.push({
+    id: 'posthoc', cat: 'compare', title: 'an.posthoc',
+    fields: [fVar('dep', 'continuous', true, 'opt.depVar'), fVar('group', 'factor', true, 'opt.groupVar'), fCheck('tukey', true, 'opt.tukey'), fCheck('gamesHowell', true, 'opt.gamesHowell'), fCheck('dunn', true, 'opt.dunn'),
+      withIf(fSelect('adjust', [['bonferroni', 'Bonferroni'], ['holm', 'Holm'], ['BH', 'lbl.adj.bh'], ['none', 'lbl.adj.none']], 'holm', 'opt.dunnAdjust'), { field: 'dunn', eq: true })],
+    run: function (ds, o, t) {
+      var rows = complete(ds, [{ name: o.dep, num: true }, { name: o.group }]), sp = H.splitBy(ds, o.dep, o.group, rows), lv = [], gr = [];
+      sp.levels.forEach(function (l, i) { if (sp.groups[i].length >= 2) { lv.push(l); gr.push(sp.groups[i]); } });
+      need(lv.length >= 3, 'err.adv.need3groups');
+      var res = newRes(t, 'an.posthoc'), ip = Interp(t), lev = S.levene(gr);
+      res.tables.push({ title: t('tbl.adv.groupDesc'), cols: [col('g', t('col.adv.group'), 'txt'), col('n', 'N', 'int'), col('m', t('col.adv.mean')), col('sd', t('col.adv.sd')), col('md', t('col.median'))], rows: lv.map(function (l, i) { var d = S.describe(gr[i]); return { g: l, n: d.n, m: d.mean, sd: d.sd, md: d.median }; }),
+        notes: [t('lbl.levene') + ': F(' + lev.df1 + ', ' + lev.df2 + ') = ' + n2(lev.f) + ', ' + pTxt(lev.p)] });
+      var pcol = [col('pair', t('col.adv.pair'), 'txt'), col('d', t('col.adv.diff')), col('se', 'SE'), col('s', t('col.adv.stat')), col('df', 'df'), col('p', 'p', 'p'), col('ci', t('col.adv.ci'), 'ci')];
+      function sigList(list, key) { return list.filter(function (x) { return x[key || 'p'] < ALPHA; }).map(function (x) { return x.a + ' vs ' + x.b + ' (' + pTxt(x[key || 'p']) + ')'; }); }
+      ip.text('ip.adv.posthocPick', { p: pTxt(lev.p), res: t(lev.p < ALPHA ? 'ip.adv.pickGh' : 'ip.adv.pickTukey') });
+      if (o.tukey !== false) { var tk = A2.tukeyHSD(gr, lv); res.tables.push({ title: t('tbl.adv.tukey'), cols: pcol, rows: tk.map(function (x) { return { pair: x.a + ' - ' + x.b, d: x.diff, se: x.se, s: x.stat, df: x.df, p: x.p, ci: [x.lo, x.hi] }; }) }); var sl = sigList(tk); ip.text(sl.length ? 'ip.adv.pairs' : 'ip.adv.noPairs', { m: 'Tukey HSD', list: sl.join('; ') }); }
+      if (o.gamesHowell !== false) { var gh = A2.gamesHowell(gr, lv); res.tables.push({ title: t('tbl.adv.gh'), cols: pcol, rows: gh.map(function (x) { return { pair: x.a + ' - ' + x.b, d: x.diff, se: x.se, s: x.stat, df: x.df, p: x.p, ci: [x.lo, x.hi] }; }) }); var sl2 = sigList(gh); ip.text(sl2.length ? 'ip.adv.pairs' : 'ip.adv.noPairs', { m: 'Games-Howell', list: sl2.join('; ') }); }
+      if (o.dunn !== false) { var dn = A2.dunn(gr, lv, o.adjust); res.tables.push({ title: t('tbl.adv.dunn'), cols: [col('pair', t('col.adv.pair'), 'txt'), col('d', t('col.adv.diff')), col('z', 'z'), col('p', 'p', 'p'), col('pa', t('col.adv.pAdj'), 'p')], rows: dn.map(function (x) { return { pair: x.a + ' - ' + x.b, d: x.diff, z: x.stat, p: x.p, pa: x.pAdj }; }) }); var sl3 = sigList(dn, 'pAdj'); ip.text(sl3.length ? 'ip.adv.pairs' : 'ip.adv.noPairs', { m: 'Dunn', list: sl3.join('; ') }); }
+      res.tables[res.tables.length - 1].notes = (res.tables[res.tables.length - 1].notes || []).concat([t('note.adv.posthoc')]);
+      ip.apa('Levene F(' + lev.df1 + ', ' + lev.df2 + ') = ' + n2(lev.f) + ', ' + apaP(lev.p));
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // ------------------------------------------------------------------ normality battery
+  AN.push({
+    id: 'normTests', cat: 'desc', title: 'an.normTests',
+    fields: [fVars('vars', 'continuous'), fCheck('plot', true, 'opt.normPlot')],
+    run: function (ds, o, t) {
+      var res = newRes(t, 'an.normTests'), ip = Interp(t);
+      o.vars.forEach(function (v) {
+        var x = numsAt(ds, v, complete(ds, [{ name: v, num: true }])); need(x.length >= 8 && S.sd(x) > 0, 'err.tooFew');
+        var r = A2.normality(x), rows = [];
+        function add(lbl, stat, p) { if (stat === undefined || !isFinite(stat)) return; rows.push({ t: t(lbl), s: stat, p: p, v: t(p < ALPHA ? 'lbl.adv.notNormal' : 'lbl.adv.normal') }); }
+        add('lbl.adv.sw', r.sw, r.swP); add('lbl.adv.sf', r.sf, r.sfP); add('lbl.adv.skewT', r.skewZ, r.skewP); add('lbl.adv.kurtT', r.kurtZ, r.kurtP); add('lbl.adv.k2', r.k2, r.k2P); add('lbl.adv.jb', r.jb, r.jbP); add('lbl.adv.ad', r.ad, r.adP); add('lbl.adv.lillie', r.lillie, r.lillieP);
+        res.tables.push({ title: t('tbl.adv.norm') + ': ' + v + ' (N = ' + r.n + ')', cols: [col('t', t('col.adv.test'), 'txt'), col('s', t('col.adv.stat')), col('p', 'p', 'p'), col('v', t('col.adv.verdict'), 'txt')], rows: rows, notes: [t('note.adv.norm')] });
+        if (o.plot !== false) res.charts.push({ type: 'hist', title: t('chart.adv.norm') + ': ' + v, values: x, xLabel: v });
+        var k = rows.filter(function (q) { return q.p < ALPHA; }).length, swRej = r.swP !== undefined ? r.swP < ALPHA : k > rows.length / 2;
+        ip.text('ip.adv.normVar', { v: v, k: k, n: rows.length, p: r.swP !== undefined ? pTxt(r.swP) : '.', s: n2(r.skew), ku: n2(r.kurt - 3), res: t(swRej ? 'lbl.adv.notNormal' : 'lbl.adv.normal') });
+        if (r.sw !== undefined) ip.apa(v + ': Shapiro-Wilk W = ' + H.lz(n3(r.sw)) + ', ' + apaP(r.swP) + '; Jarque-Bera = ' + n2(r.jb) + ', ' + apaP(r.jbP));
+      });
+      res.interp = ip.done(); return res;
+    }
+  });
+
+  // categories (ribbon order)
+  var C = P.categories, at = function (id) { for (var i = 0; i < C.length; i++) if (C[i].id === id) return i; return -1; };
+  C.splice(at('multi') + 1, 0, { id: 'sem', label: 'cat.sem' });
+  C.splice(at('glm') + 1, 0, { id: 'adv', label: 'cat.adv' });
+  P.semDiagramSpec = semDiagram;
+})(PJS);
+if (typeof module !== 'undefined' && module.exports) module.exports = PJS;
+</script>

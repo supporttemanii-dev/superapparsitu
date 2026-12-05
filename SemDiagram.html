@@ -1,0 +1,109 @@
+<script>
+/*
+ * ARsitu Stats: SEM path diagrams.
+ *   PJS.semLayout(spec)        positions { id: { x, y } } from a Stata-like automatic layout (exogenous constructs on the
+ *                              left, outcomes on the right, indicators outside their construct), overridden by spec.layout
+ *   PJS.semToDiagram(spec, st) ArsDiagram model (latent = ellipse, observed = rectangle, composite = double ellipse,
+ *                              error terms as attached circles, covariances as curved double-headed arrows)
+ *   chart type 'sem'           static SVG for results, Word and PDF (rendered through ArsDiagram.svg)
+ */
+var PJS = (typeof PJS !== 'undefined') ? PJS : {};
+(function (P) {
+  'use strict';
+  var D = (typeof globalThis !== 'undefined' ? globalThis : window).ArsDiagram;
+
+  function info(spec) {
+    var byId = {}, kids = {}, parent = {}, structural = {}, pathIn = {}, pathOut = {};
+    spec.nodes.forEach(function (n) { byId[n.id] = n; });
+    spec.edges.forEach(function (e) {
+      if (e.kind === 'load') { var lat = byId[e.from] && byId[e.from].kind !== 'obs' ? e.from : e.to, ind = lat === e.from ? e.to : e.from; (kids[lat] = kids[lat] || []).push(ind); parent[ind] = lat; }
+      if (e.kind === 'path') { structural[e.from] = structural[e.to] = 1; (pathIn[e.to] = pathIn[e.to] || []).push(e.from); (pathOut[e.from] = pathOut[e.from] || []).push(e.to); }
+    });
+    spec.nodes.forEach(function (n) { if (n.kind !== 'obs') structural[n.id] = 1; });
+    return { byId: byId, kids: kids, parent: parent, structural: structural, pathIn: pathIn, pathOut: pathOut };
+  }
+  function autoLayout(spec) {
+    var I = info(spec), pos = {}, sNodes = spec.nodes.filter(function (n) { return I.structural[n.id] && !(I.parent[n.id] && !I.pathIn[n.id] && !I.pathOut[n.id]); });
+    var hasPaths = spec.edges.some(function (e) { return e.kind === 'path'; });
+    function placeKids(id, side) {
+      var k = I.kids[id] || [], p = pos[id]; if (!p) return;
+      k.forEach(function (c, i) {
+        if (pos[c]) return;
+        var off = i - (k.length - 1) / 2;
+        if (side === 'left') pos[c] = { x: p.x - 190, y: p.y + off * 52 };
+        else if (side === 'right') pos[c] = { x: p.x + 190, y: p.y + off * 52 };
+        else if (side === 'top') pos[c] = { x: p.x + off * 96, y: p.y - 130 };
+        else pos[c] = { x: p.x + off * 96, y: p.y + 130 };
+      });
+    }
+    if (!hasPaths) { // CFA: constructs in a row, indicators underneath
+      var x = 0;
+      sNodes.forEach(function (n) { var k = (I.kids[n.id] || []).length, w = Math.max(220, k * 96 + 40); pos[n.id] = { x: x + w / 2, y: 0 }; placeKids(n.id, 'bottom'); x += w; });
+    } else {
+      var level = {}; sNodes.forEach(function (n) { level[n.id] = 0; });
+      for (var it = 0; it < sNodes.length + 1; it++) { var ch = false; spec.edges.forEach(function (e) { if (e.kind !== 'path' || level[e.from] === undefined || level[e.to] === undefined) return; if (level[e.to] < level[e.from] + 1 && level[e.from] + 1 <= sNodes.length) { level[e.to] = level[e.from] + 1; ch = true; } }); if (!ch) break; }
+      var maxL = 0; Object.keys(level).forEach(function (k) { maxL = Math.max(maxL, level[k]); });
+      var cols = []; for (var l = 0; l <= maxL; l++) cols.push([]);
+      sNodes.forEach(function (n) { cols[level[n.id]].push(n.id); });
+      var colX = [], xx = 0, wOf = function (li) { var mk = 0; cols[li].forEach(function (id) { mk = Math.max(mk, (I.kids[id] || []).length); }); return li === 0 || li === maxL ? 300 : Math.max(300, mk * 100 + 80); };
+      cols.forEach(function (c, li) { if (li === 0) colX.push(190); else colX.push(colX[li - 1] + (wOf(li - 1) + wOf(li)) / 2 + (li === 1 || li === maxL ? 60 : 0)); });
+      var midCount = 0;
+      var yOf = {};
+      cols.forEach(function (c, li) {
+        if (li) c.sort(function (a, b) { function bc(id) { var ps = I.pathIn[id] || [], s = 0, cnt = 0; ps.forEach(function (p) { if (yOf[p] !== undefined) { s += yOf[p]; cnt++; } }); return cnt ? s / cnt : 0; } return bc(a) - bc(b); });
+        var side = li === 0 ? 'left' : li === maxL ? 'right' : null, blocks = c.map(function (id, k) { var nk = (I.kids[id] || []).length; return side ? Math.max(90, nk * 52 + 20) : (nk ? 300 : 90); });
+        var tot = blocks.reduce(function (a, b) { return a + b; }, 0) + (c.length - 1) * 30, y = -tot / 2;
+        c.forEach(function (id, k) { var yc = y + blocks[k] / 2; pos[id] = { x: colX[li], y: yc }; yOf[id] = yc; y += blocks[k] + 30; });
+        c.forEach(function (id) { var sd = side; if (!sd) { sd = (I.kids[id] || []).length ? (midCount % 2 ? 'bottom' : 'top') : 'top'; if ((I.kids[id] || []).length) midCount++; } placeKids(id, sd); });
+      });
+    }
+    // anything left (observed variables only in covariances, unattached indicators)
+    var left = spec.nodes.filter(function (n) { return !pos[n.id]; }), minX = Infinity, maxY = -Infinity;
+    Object.keys(pos).forEach(function (k) { minX = Math.min(minX, pos[k].x); maxY = Math.max(maxY, pos[k].y); });
+    if (!isFinite(minX)) { minX = 0; maxY = 0; }
+    left.forEach(function (n, i) { pos[n.id] = { x: minX + i * 130, y: maxY + 140 }; });
+    return pos;
+  }
+  P.semLayout = function (spec) {
+    var pos = autoLayout(spec), lay = spec.layout || {};
+    Object.keys(lay).forEach(function (k) { if (pos[k] && lay[k] && isFinite(lay[k].x) && isFinite(lay[k].y)) pos[k] = { x: +lay[k].x, y: +lay[k].y }; });
+    return pos;
+  };
+  P.semToDiagram = function (spec, st) {
+    st = st || {}; var pos = P.semLayout(spec), I = info(spec), showLab = st.estimates !== false, showErr = st.errors !== false && spec.model !== 'pls', showR2 = st.r2 !== false;
+    var col = (st.colors && st.colors[0]) || '#0E8C86';
+    var endo = {}; spec.edges.forEach(function (e) { if (e.kind === 'path') endo[e.to] = 1; if (e.kind === 'load' && I.byId[e.to] && I.byId[e.to].kind === 'obs') endo[e.to] = 1; });
+    var nodes = spec.nodes.map(function (n) {
+      var p = pos[n.id] || { x: 0, y: 0 }, d = { id: n.id, label: n.label, x: p.x, y: p.y, color: n.kind === 'obs' ? '#36454f' : col, fill: n.kind === 'obs' ? '#fff' : '#eef7f6', shape: n.kind === 'obs' ? 'rect' : 'ellipse', bold: n.kind !== 'obs', double: n.kind === 'composite' };
+      if (showR2 && n.r2 !== undefined && isFinite(n.r2) && endo[n.id] && I.structural[n.id]) d.sub = 'R² = ' + (P.fmt ? P.fmt.num(n.r2, 2) : n.r2.toFixed(2));
+      if (showErr && endo[n.id]) {
+        var par = I.parent[n.id] && !I.pathIn[n.id] ? pos[I.parent[n.id]] : null, side = 'top';
+        if (par) { var dx = p.x - par.x, dy = p.y - par.y; side = Math.abs(dy) >= 60 ? (dy < 0 ? 'top' : 'bottom') : (dx < 0 ? 'left' : 'right'); }
+        else {
+          var ks = (I.kids[n.id] || []).filter(function (c) { return pos[c]; });
+          if (ks.length) { var sx = 0, sy = 0; ks.forEach(function (c) { sx += pos[c].x - p.x; sy += pos[c].y - p.y; }); side = Math.abs(sy) >= Math.abs(sx) ? (sy < 0 ? 'bottom' : 'top') : 'top'; }
+          else { var preds = I.pathIn[n.id] || [], above = 0; preds.forEach(function (q) { if (pos[q] && pos[q].y > p.y) above++; }); side = preds.length && above > preds.length / 2 ? 'bottom' : 'top'; }
+        }
+        d.badge = { side: side };
+      }
+      return d;
+    });
+    var cx = 0, cy = 0; nodes.forEach(function (n) { cx += n.x; cy += n.y; }); cx /= Math.max(1, nodes.length); cy /= Math.max(1, nodes.length);
+    function covCurve(e) {
+      var a = pos[e.from], b = pos[e.to]; if (!a || !b) return 0.3;
+      var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy) || 1, c = Math.max(0.12, Math.min(0.35, 120 / len));
+      var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, px = -dy / len, py = dx / len;   // control point = mid + c * len * (px, py)
+      return ((px * (mx - cx) + py * (my - cy)) >= 0 ? 1 : -1) * c;
+    }
+    var edges = spec.edges.map(function (e) { return { from: e.from, to: e.to, dir: e.kind === 'cov' ? '<->' : '->', curve: e.kind === 'cov' ? covCurve(e) : 0, label: showLab ? e.label : '', color: e.kind === 'cov' ? '#7a8a8e' : '#3d4f53', width: e.kind === 'path' ? 1.9 : 1.4 }; });
+    return { nodes: nodes, edges: edges };
+  };
+  if (P.charts && P.charts.addType && D) {
+    P.charts.addType('sem', function (c, st) {
+      var m = P.semToDiagram(c, st), fs = Math.max(0.7, Math.min(1.6, Number(st.fontScale) || 1));
+      return D.svg(m, { title: st.title, fontScale: fs, cls: 'pjs-chart', minWidth: 420 });
+    }, ['estimates', 'errors', 'r2'], { estimates: true, errors: true, r2: true });
+  }
+})(PJS);
+if (typeof module !== 'undefined' && module.exports) module.exports = PJS;
+</script>

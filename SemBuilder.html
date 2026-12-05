@@ -1,0 +1,222 @@
+<script>
+/*
+ * ARsitu Stats: SEM Builder (like Stata's SEM Builder): draw latent (ellipse) and observed (rectangle) variables,
+ * drag them anywhere, connect them with the mouse or a finger (loadings, structural paths, covariances), label paths
+ * for indirect effects, then estimate. The drawing and the lavaan-style syntax stay in sync; the node positions are
+ * saved with the analysis and reused by the path diagram in the results.
+ *   PJS.semUI.field(ctx)        options-panel block (preview, Builder button, syntax box)
+ *   PJS.semUI.open(ctx)         full-screen Builder
+ * ctx: { inst, o, def, ds, t, h, rerun(), toast(msg, kind) }
+ */
+var PJS = (typeof PJS !== 'undefined') ? PJS : {};
+(function (P) {
+  'use strict';
+  var G = typeof globalThis !== 'undefined' ? globalThis : window, D = G.ArsDiagram;
+  var T = {
+    'sb.open': ['Buka SEM Builder', 'Open SEM Builder'], 'sb.title': ['SEM Builder', 'SEM Builder'], 'sb.apply': ['Terapkan dan estimasi', 'Apply and estimate'], 'sb.cancel': ['Batal', 'Cancel'],
+    'sb.vars': ['Variabel data', 'Data variables'], 'sb.search': ['Cari variabel', 'Search variables'], 'sb.addLatent': ['Konstruk laten', 'Latent construct'], 'sb.addObs': ['Tambah variabel', 'Add variable'],
+    'sb.cov': ['Kovarians', 'Covariance'], 'sb.path': ['Panah', 'Arrow'], 'sb.syntax': ['Sintaks model', 'Model syntax'], 'sb.defs': ['Parameter turunan (opsional), misalnya ind := a*b', 'Defined parameters (optional), e.g. ind := a*b'],
+    'sb.latentName': ['Nama konstruk laten', 'Latent construct name'], 'sb.ok': ['OK', 'OK'], 'sb.rename': ['Ganti nama', 'Rename'], 'sb.delete': ['Hapus', 'Delete'], 'sb.formative': ['Jadikan formatif (<~)', 'Make formative (<~)'],
+    'sb.reflective': ['Jadikan reflektif (=~)', 'Make reflective (=~)'], 'sb.toCov': ['Ubah menjadi kovarians', 'Change to covariance'], 'sb.toPath': ['Ubah menjadi panah jalur', 'Change to a path'], 'sb.reverse': ['Balik arah panah', 'Reverse direction'],
+    'sb.label': ['Beri label parameter (misalnya a)', 'Label the parameter (e.g. a)'], 'sb.labelPrompt': ['Label parameter (huruf, tanpa spasi); kosongkan untuk menghapus', 'Parameter label (letters, no spaces); leave empty to remove'],
+    'sb.hint': ['Ketuk variabel di kiri untuk menambahkannya. Pilih mode Panah lalu tarik dari satu simpul ke simpul lain: laten ke teramati = muatan, ke laten atau antarvariabel teramati = jalur. Mode Kovarians membuat panah dua arah. Ketuk dua kali untuk mengubah.', 'Tap a variable on the left to add it. Choose Arrow mode and drag from one node to another: latent to observed = loading, to a latent or between observed variables = path. Covariance mode draws two-headed arrows. Double-tap to edit.'],
+    'sb.empty': ['Kanvas kosong. Tambahkan konstruk laten atau variabel dari panel kiri.', 'The canvas is empty. Add a latent construct or variables from the left panel.'],
+    'sb.preview': ['Pratinjau model', 'Model preview'], 'sb.example': ['Isi contoh model', 'Insert an example model'], 'sb.syntaxHelp': ['=~ indikator reflektif, <~ indikator formatif (PLS), ~ jalur regresi, ~~ kovarians, a*X label, := parameter turunan. Satu persamaan per baris.', '=~ reflective indicators, <~ formative indicators (PLS), ~ regression path, ~~ covariance, a*X label, := defined parameter. One equation per line.'],
+    'sb.panel': ['Variabel', 'Variables'], 'sb.dup': ['Nama sudah dipakai.', 'That name is already used.'], 'sb.badName': ['Gunakan huruf, angka, atau garis bawah, diawali huruf.', 'Use letters, digits or underscores, starting with a letter.'],
+    'sb.noData': ['Buka dataset dulu agar variabel tersedia.', 'Open a dataset first so variables are available.'], 'sb.adjust': ['Atur diagram', 'Arrange diagram'], 'sb.adjustTip': ['Seret elemen diagram dengan kursor; tata letak tersimpan bersama analisis.', 'Drag diagram elements with the mouse; the layout is saved with the analysis.'],
+    'sb.syntaxErr': ['Sintaks belum valid: {e}', 'The syntax is not valid yet: {e}'], 'sb.resetLayout': ['Tata letak otomatis', 'Automatic layout'], 'sb.edgeExists': ['Hubungan ini sudah ada.', 'This link already exists.'],
+    'sb.noIndicatorTo': ['Panah ke konstruk laten dari variabel teramati dibaca sebagai jalur regresi (MIMIC). Untuk indikator formatif gunakan PLS-SEM.', 'An arrow from an observed variable into a latent construct is read as a regression path (MIMIC). For formative indicators use PLS-SEM.']
+  };
+  var dct = P.i18n.dict; Object.keys(T).forEach(function (k) { dct.id[k] = T[k][0]; dct.en[k] = T[k][1]; });
+  var NAME_RE = /^[A-Za-z_À-￿][A-Za-z0-9_.À-￿]*$/;
+  function bt(n) { return NAME_RE.test(n) ? n : '`' + n + '`'; }
+
+  // ------------------------------------------------------------------ syntax <-> diagram model
+  function fromSyntax(text) {
+    var m = P.sem.parse(text), nodes = [], edges = [], seen = {}, extra = [];
+    function node(id, kind) { if (seen[id]) return; seen[id] = 1; nodes.push({ id: id, label: id, data: { kind: kind } }); }
+    m.latents.forEach(function (L) { node(L.name, L.mode === 'B' ? 'composite' : 'latent'); L.inds.forEach(function (x) { node(x.name, m.latentNames.indexOf(x.name) >= 0 ? 'latent' : 'obs'); edges.push({ from: L.mode === 'B' ? x.name : L.name, to: L.mode === 'B' ? L.name : x.name, data: { kind: 'load', label: x.label || '' } }); }); });
+    m.regs.forEach(function (r) { node(r.rhs, m.latentNames.indexOf(r.rhs) >= 0 ? 'latent' : 'obs'); node(r.lhs, m.latentNames.indexOf(r.lhs) >= 0 ? 'latent' : 'obs'); edges.push({ from: r.rhs, to: r.lhs, data: { kind: 'path', label: r.label || '' } }); });
+    m.covs.forEach(function (c) { if (c.a === c.b) { extra.push(bt(c.a) + ' ~~ ' + (c.fixed !== undefined ? c.fixed + '*' : '') + bt(c.b)); return; } node(c.a, m.latentNames.indexOf(c.a) >= 0 ? 'latent' : 'obs'); node(c.b, m.latentNames.indexOf(c.b) >= 0 ? 'latent' : 'obs'); edges.push({ from: c.a, to: c.b, data: { kind: 'cov', label: c.label || '' } }); });
+    m.defs.forEach(function (d) { extra.push(d.name + ' := ' + d.expr); });
+    return { nodes: nodes, edges: edges, extra: extra };
+  }
+  function toSyntax(model, extra) {
+    var kind = {}, lines = []; model.nodes.forEach(function (n) { kind[n.id] = n.data.kind; });
+    var latOrder = model.nodes.filter(function (n) { return n.data.kind !== 'obs'; }).map(function (n) { return n.id; });
+    latOrder.forEach(function (L) {
+      var refl = model.edges.filter(function (e) { return e.data.kind === 'load' && e.from === L; }), form = model.edges.filter(function (e) { return e.data.kind === 'load' && e.to === L; });
+      if (kind[L] === 'composite' && form.length) lines.push(bt(L) + ' <~ ' + form.map(function (e) { return bt(e.from); }).join(' + '));
+      else if (refl.length) lines.push(bt(L) + ' =~ ' + refl.map(function (e) { return (e.data.label ? e.data.label + '*' : '') + bt(e.to); }).join(' + '));
+    });
+    var byLhs = {}, order = [];
+    model.edges.filter(function (e) { return e.data.kind === 'path'; }).forEach(function (e) { if (!byLhs[e.to]) { byLhs[e.to] = []; order.push(e.to); } byLhs[e.to].push((e.data.label ? e.data.label + '*' : '') + bt(e.from)); });
+    order.forEach(function (y) { lines.push(bt(y) + ' ~ ' + byLhs[y].join(' + ')); });
+    model.edges.filter(function (e) { return e.data.kind === 'cov'; }).forEach(function (e) { lines.push(bt(e.from) + ' ~~ ' + (e.data.label ? e.data.label + '*' : '') + bt(e.to)); });
+    return lines.concat(extra || []).join('\n');
+  }
+  function styled(model, plsMode) {
+    return { nodes: model.nodes.map(function (n) { var k = n.data.kind; return { id: n.id, label: n.label, x: n.x, y: n.y, data: n.data, shape: k === 'obs' ? 'rect' : 'ellipse', double: k === 'composite', bold: k !== 'obs', color: k === 'obs' ? '#36454f' : '#0E8C86', fill: k === 'obs' ? '#fff' : '#eef7f6' }; }),
+      edges: model.edges.map(function (e) { var k = e.data.kind; return { from: e.from, to: e.to, data: e.data, dir: k === 'cov' ? '<->' : '->', curve: k === 'cov' ? 0.3 : 0, label: e.data.label || '', color: k === 'cov' ? '#7a8a8e' : '#3d4f53', width: k === 'path' ? 1.9 : 1.4 }; }) };
+  }
+  function positioned(model, layoutJson, kindName) {
+    var spec = { nodes: model.nodes.map(function (n) { return { id: n.id, label: n.label, kind: n.data.kind }; }), edges: model.edges.map(function (e) { return { from: e.from, to: e.to, kind: e.data.kind }; }), layout: layoutJson || null, model: kindName };
+    var pos = P.semLayout(spec); model.nodes.forEach(function (n) { var p = pos[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
+    return model;
+  }
+  function layoutOf(o) { try { return o.layout ? JSON.parse(o.layout) : null; } catch (e) { return null; } }
+  function exampleModel(ds, kind) {
+    var nums = ds && ds.vars ? ds.vars.filter(function (v) { return v.type === 'continuous'; }).map(function (v) { return v.name; }) : [];
+    var has = function (a) { return a.every(function (x) { return ds.vars.some(function (v) { return v.name === x; }); }); };
+    if (ds && has(['PG1', 'SK1', 'NS1', 'NI1', 'PR1'])) {
+      var meas = 'PG =~ PG1 + PG2 + PG3\nSK =~ SK1 + SK2 + SK3 + SK4\n' + (kind === 'plssem' ? 'NS <~ NS1 + NS2 + NS3' : 'NS =~ NS1 + NS2 + NS3') + '\nNI =~ NI1 + NI2 + NI3\nPR =~ PR1 + PR2 + PR3';
+      if (kind === 'cfa') return meas; if (kind === 'pathAnalysis') return 'kunjungan_anc ~ a*jarak_km + pendapatan_jt\nberat_lahir ~ b*kunjungan_anc + pendapatan_jt\nind := a*b';
+      return meas + '\nSK ~ PG\nNI ~ PG + SK + NS\nPR ~ NI + SK';
+    }
+    var v = nums.slice(0, 6).map(bt); if (v.length < 3) return 'F1 =~ x1 + x2 + x3';
+    if (kind === 'pathAnalysis') return v[1] + ' ~ ' + v[0] + '\n' + v[2] + ' ~ ' + v[0] + ' + ' + v[1];
+    if (v.length < 6) return 'F1 =~ ' + v.slice(0, 3).join(' + ');
+    var m2 = 'F1 =~ ' + v.slice(0, 3).join(' + ') + '\nF2 =~ ' + v.slice(3, 6).join(' + ');
+    return kind === 'cfa' ? m2 : m2 + '\nF2 ~ F1';
+  }
+
+  // ------------------------------------------------------------------ options-panel block
+  function field(ctx) {
+    var h = ctx.h, t = ctx.t, o = ctx.o, box = h('div', { class: 'sem-field' }), prev = h('div', { class: 'sem-preview' }), err = h('div', { class: 'sem-err', hidden: true });
+    function drawPreview() {
+      prev.innerHTML = ''; err.hidden = true;
+      var txt = String(o.model || '').trim();
+      if (!txt) { prev.appendChild(h('div', { class: 'muted small', text: t('sb.empty') })); return; }
+      try { var m = positioned(fromSyntax(txt), layoutOf(o), ctx.def.id); prev.innerHTML = D.svg(styled(m), { pad: 12 }); }
+      catch (e) { err.hidden = false; err.textContent = t('sb.syntaxErr', { e: e && e.key ? t(e.key, e.vars) : (e && e.message) }); }
+    }
+    var ta = h('textarea', { class: 'inp mono', rows: '7', spellcheck: 'false', 'aria-label': t('sb.syntax') }); ta.value = o.model || '';
+    ta.addEventListener('input', function () { o.model = ta.value; clearTimeout(ta._t); ta._t = setTimeout(function () { drawPreview(); ctx.rerun(); }, 700); });
+    var openBtn = h('button', { type: 'button', class: 'btn primary sem-open', onclick: function () { open(ctx, function () { ta.value = o.model || ''; drawPreview(); }); } }, h('span', { text: t('sb.open') }));
+    box.appendChild(h('div', { class: 'sem-field-head' }, openBtn, h('button', { type: 'button', class: 'link-small', text: t('sb.example'), onclick: function (e) { e.preventDefault(); o.model = exampleModel(ctx.ds, ctx.def.id); o.layout = ''; ta.value = o.model; drawPreview(); ctx.rerun(); } })));
+    box.appendChild(prev); box.appendChild(err);
+    box.appendChild(h('label', { class: 'field' }, h('span', { class: 'f-label', text: t('sb.syntax') }), h('small', { class: 'muted', text: t('sb.syntaxHelp') }), ta));
+    prev.addEventListener('click', function () { openBtn.click(); });
+    drawPreview();
+    return box;
+  }
+
+  // ------------------------------------------------------------------ full-screen Builder
+  function open(ctx, after) {
+    var h = ctx.h, t = ctx.t, o = ctx.o, kindName = ctx.def.id, isPls = kindName === 'plssem', base, extra = [];
+    try { var fs = fromSyntax(String(o.model || '')); base = positioned({ nodes: fs.nodes, edges: fs.edges }, layoutOf(o), kindName); extra = fs.extra; }
+    catch (e) { base = { nodes: [], edges: [] }; if (ctx.toast) ctx.toast(t('sb.syntaxErr', { e: e && e.key ? t(e.key, e.vars) : (e && e.message) }), 'error'); }
+    var linkKind = 'path', root = h('div', { class: 'sem-builder', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('sb.title') });
+    var vars = (ctx.ds && ctx.ds.vars ? ctx.ds.vars : []).map(function (v) { return v; });
+    var search = h('input', { type: 'search', class: 'inp', placeholder: t('sb.search'), 'aria-label': t('sb.search') }), list = h('div', { class: 'sb-list' });
+    var side = h('aside', { class: 'sb-side' }, h('div', { class: 'sb-side-head' }, h('strong', { text: t('sb.vars') }), h('button', { type: 'button', class: 'icon-btn sb-side-x', 'aria-label': t('sb.cancel'), onclick: function () { root.classList.remove('side-open'); } }, '×')), search, list);
+    var syntaxBox = h('textarea', { class: 'inp mono sb-syntax', rows: '4', spellcheck: 'false', readonly: true, 'aria-label': t('sb.syntax') });
+    var defsBox = h('textarea', { class: 'inp mono sb-defs', rows: '2', spellcheck: 'false', placeholder: 'ind := a*b', 'aria-label': t('sb.defs') });
+    defsBox.value = extra.join('\n');
+    var stageHost = h('div', { class: 'sb-canvas' }), status = h('div', { class: 'sb-status' });
+    var foot = h('div', { class: 'sb-foot' }, h('details', { class: 'sb-details' }, h('summary', { text: t('sb.syntax') }), syntaxBox, h('label', { class: 'small muted', text: t('sb.defs') }), defsBox));
+    var head = h('div', { class: 'sb-head' },
+      h('button', { type: 'button', class: 'btn sb-vars-btn', onclick: function () { root.classList.toggle('side-open'); } }, h('span', { text: t('sb.panel') })),
+      h('strong', { class: 'sb-title', text: t('sb.title') + ' · ' + t(ctx.def.title) }), h('span', { class: 'spacer' }),
+      h('button', { type: 'button', class: 'btn', onclick: close }, h('span', { text: t('sb.cancel') })),
+      h('button', { type: 'button', class: 'btn primary', onclick: apply }, h('span', { text: t('sb.apply') })));
+    root.appendChild(head); root.appendChild(h('div', { class: 'sb-body' }, side, h('div', { class: 'sb-main' }, stageHost, status, foot)));
+    document.body.appendChild(root); document.documentElement.classList.add('sb-open');
+    function plain(m) { return { nodes: m.nodes.map(function (n) { return { id: n.id, label: n.label, x: n.x, y: n.y, data: n.data }; }), edges: m.edges.map(function (e) { return { from: e.from, to: e.to, data: e.data }; }) }; }
+    function refresh(m) { syntaxBox.value = toSyntax(plain(m), defsLines()); status.textContent = m.nodes.length ? '' : t('sb.empty'); }
+    function defsLines() { return defsBox.value.split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
+    defsBox.addEventListener('input', function () { refresh(dg.getModel()); });
+    function restyle(m) { var s = styled(plain(m)); dg.setModel(s, true); }
+    var dg = D.create(stageHost, {
+      model: styled(base), editable: true, connectButton: false, lang: P.i18n.lang, hint: t('sb.hint'), fileName: 'sem', gap: 150, maxFitZoom: 1.2,
+      tools: [
+        { key: 'lat', label: t('sb.addLatent'), icon: '<ellipse cx="12" cy="12" rx="9" ry="6"/><path d="M12 9v6M9 12h6"/>', onclick: function () { askName(t('sb.latentName'), nextLatentName(), function (nm) { var c = dg.worldCentre(), sp = D.freeSpot(dg.getModel(), c.x, c.y - 120, 140, 80); dg.addNode(styled({ nodes: [{ id: nm, label: nm, x: sp.x, y: sp.y, data: { kind: 'latent' } }], edges: [] }).nodes[0]); }); } },
+        { key: 'arrow', label: t('sb.path'), icon: '<path d="M4 12h14M13 7l5 5-5 5"/>', cls: 'sb-mode-path', onclick: function (api, b) { linkKind = 'path'; api.setMode('connect'); markMode(b); } },
+        { key: 'covm', label: t('sb.cov'), icon: '<path d="M5 15c3-7 11-7 14 0M5 15l1-4M5 15l4-1M19 15l-1-4M19 15l-4-1"/>', cls: 'sb-mode-cov', onclick: function (api, b) { linkKind = 'cov'; api.setMode('connect'); markMode(b); } }
+      ],
+      autoLayout: function (m) { m.nodes.forEach(function (n) { n.x = undefined; }); var p = positioned(plain(m), null, kindName); m.nodes.forEach(function (n, i) { n.x = p.nodes[i].x; n.y = p.nodes[i].y; }); },
+      onConnect: function (a, b, api) {
+        if (a === b) return null;
+        var m = api.getModel(), ka = kindOf(m, a), kb = kindOf(m, b);
+        if (m.edges.some(function (e) { return (e.from === a && e.to === b) || (e.data.kind === 'cov' && e.from === b && e.to === a); })) { if (ctx.toast) ctx.toast(t('sb.edgeExists'), ''); return null; }
+        var kind = linkKind === 'cov' ? 'cov' : (ka !== 'obs' && kb === 'obs') ? 'load' : 'path';
+        if (kind === 'path' && ka === 'obs' && kb !== 'obs' && ctx.toast && !isPls) ctx.toast(t('sb.noIndicatorTo'), '');
+        if (kind === 'path' && ka === 'obs' && kb === 'composite') kind = 'load';
+        setTimeout(function () { restyle(api.getModel()); refresh(api.getModel()); }, 0);
+        return { from: a, to: b, data: { kind: kind, label: '' }, dir: kind === 'cov' ? '<->' : '->', curve: kind === 'cov' ? 0.3 : 0 };
+      },
+      onChange: function (m) { refresh(m); },
+      onDblNode: function (n, api) { nodeMenu(n, api); },
+      onDblEdge: function (e, i, api) { edgeMenu(e, i, api); }
+    });
+    function markMode(b) { root.querySelectorAll('.sb-mode-path, .sb-mode-cov').forEach(function (x) { x.classList.toggle('on', x === b); }); }
+    dg.el.querySelectorAll('.adg-btn[data-key="select"], .adg-btn[data-key="box"]').forEach(function (b) { b.addEventListener('click', function () { markMode(null); }); });
+    function kindOf(m, id) { for (var i = 0; i < m.nodes.length; i++) if (m.nodes[i].id === id) return m.nodes[i].data.kind; return 'obs'; }
+    function nextLatentName() { var i = 1, m = dg ? dg.getModel() : base; while (m.nodes.some(function (n) { return n.id === 'F' + i; })) i++; return 'F' + i; }
+    function askName(label, def, cb) {
+      var inp = h('input', { type: 'text', class: 'inp', value: def }), msg = h('div', { class: 'small', style: 'color:#c0392b;min-height:16px' });
+      var pop = h('div', { class: 'sb-prompt' }, h('label', { class: 'f-label', text: label }), inp, msg, h('div', { class: 'sb-prompt-btns' }, h('button', { type: 'button', class: 'btn', onclick: function () { pop.remove(); } }, h('span', { text: t('sb.cancel') })), h('button', { type: 'button', class: 'btn primary', onclick: ok }, h('span', { text: t('sb.ok') }))));
+      function ok() { var v = inp.value.trim(); if (!NAME_RE.test(v)) { msg.textContent = t('sb.badName'); return; } if (dg.getModel().nodes.some(function (n) { return n.id === v; }) && v !== def) { msg.textContent = t('sb.dup'); return; } pop.remove(); cb(v); }
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') ok(); if (e.key === 'Escape') pop.remove(); });
+      root.appendChild(pop); setTimeout(function () { inp.focus(); inp.select(); }, 30);
+    }
+    function nodeMenu(n, api) {
+      var items = [];
+      if (n.data.kind !== 'obs') {
+        items.push({ label: t('sb.rename'), fn: function () { askName(t('sb.latentName'), n.id, function (v) { if (v === n.id) return; api.update(function (m) { m.nodes.forEach(function (x) { if (x.id === n.id) { x.id = v; x.label = v; } }); m.edges.forEach(function (e) { if (e.from === n.id) e.from = v; if (e.to === n.id) e.to = v; }); }, 'rename'); refresh(api.getModel()); }); } });
+        if (isPls) items.push({ label: n.data.kind === 'composite' ? t('sb.reflective') : t('sb.formative'), fn: function () { api.update(function (m) { var nn = m.nodes.filter(function (x) { return x.id === n.id; })[0]; nn.data.kind = nn.data.kind === 'composite' ? 'latent' : 'composite'; m.edges.forEach(function (e) { if (e.data.kind === 'load' && (e.from === n.id || e.to === n.id)) { var a = e.from; e.from = e.to; e.to = a; } }); }, 'kind'); restyle(api.getModel()); refresh(api.getModel()); } });
+      }
+      items.push({ label: t('sb.delete'), fn: function () { api.select([n.id]); api.removeSelected(); } });
+      api.menu(anchorAt(n, api), items);
+    }
+    function edgeMenu(e, i, api) {
+      var items = [];
+      if (e.data.kind !== 'load') items.push({ label: e.data.kind === 'cov' ? t('sb.toPath') : t('sb.toCov'), fn: function () { api.update(function (m) { var ed = m.edges[i]; ed.data.kind = ed.data.kind === 'cov' ? 'path' : 'cov'; }, 'kind'); restyle(api.getModel()); refresh(api.getModel()); } });
+      if (e.data.kind === 'path') items.push({ label: t('sb.reverse'), fn: function () { api.update(function (m) { var ed = m.edges[i], a = ed.from; ed.from = ed.to; ed.to = a; }, 'reverse'); refresh(api.getModel()); } });
+      items.push({ label: t('sb.label'), fn: function () { askLabel(e, i, api); } });
+      items.push({ label: t('sb.delete'), fn: function () { api.update(function (m) { m.edges.splice(i, 1); }, 'delete'); refresh(api.getModel()); } });
+      api.menu(dg.stage, items);
+    }
+    function askLabel(e, i, api) {
+      var inp = h('input', { type: 'text', class: 'inp', value: e.data.label || '' }), msg = h('div', { class: 'small', style: 'color:#c0392b;min-height:16px' });
+      var pop = h('div', { class: 'sb-prompt' }, h('label', { class: 'f-label', text: t('sb.labelPrompt') }), inp, msg, h('div', { class: 'sb-prompt-btns' }, h('button', { type: 'button', class: 'btn', onclick: function () { pop.remove(); } }, h('span', { text: t('sb.cancel') })), h('button', { type: 'button', class: 'btn primary', onclick: ok }, h('span', { text: t('sb.ok') }))));
+      function ok() { var v = inp.value.trim(); if (v && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) { msg.textContent = t('sb.badName'); return; } pop.remove(); api.update(function (m) { m.edges[i].data.label = v; m.edges[i].label = v; }, 'label'); refresh(api.getModel()); }
+      inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') ok(); if (ev.key === 'Escape') pop.remove(); });
+      root.appendChild(pop); setTimeout(function () { inp.focus(); }, 30);
+    }
+    function anchorAt(n, api) { return api.stage; }
+    function renderList() {
+      list.innerHTML = '';
+      var q = search.value.trim().toLowerCase(), used = {}; dg.getModel().nodes.forEach(function (n) { used[n.id] = 1; });
+      if (!vars.length) list.appendChild(h('div', { class: 'muted small', text: t('sb.noData') }));
+      vars.filter(function (v) { return !q || v.name.toLowerCase().indexOf(q) >= 0; }).forEach(function (v) {
+        var b = h('button', { type: 'button', class: 'sb-var' + (used[v.name] ? ' used' : '') + (v.type === 'continuous' ? '' : ' cat'), title: v.name, onclick: function () {
+          if (used[v.name]) { dg.select([v.name]); return; }
+          var c = dg.worldCentre(), sp = D.freeSpot(dg.getModel(), c.x, c.y, 120, 60);
+          dg.addNode(styled({ nodes: [{ id: v.name, label: v.name, x: sp.x, y: sp.y, data: { kind: 'obs' } }], edges: [] }).nodes[0]);
+          renderList(); if (window.innerWidth < 760) root.classList.remove('side-open');
+        } }, h('span', { class: 'sb-var-ic', text: v.type === 'continuous' ? '#' : 'A' }), h('span', { text: v.name }));
+        list.appendChild(b);
+      });
+    }
+    search.addEventListener('input', renderList);
+    refresh(dg.getModel()); renderList();
+    var obs = setInterval(function () { if (!document.body.contains(root)) { clearInterval(obs); return; } }, 2000);
+    stageHost.addEventListener('pointerup', function () { setTimeout(renderList, 0); });
+    function keyEsc(e) { if (e.key === 'Escape' && !root.querySelector('.sb-prompt') && !document.querySelector('.adg-menu') && !dg.el.classList.contains('adg-full')) close(); }
+    document.addEventListener('keydown', keyEsc);
+    function close() { document.removeEventListener('keydown', keyEsc); dg.destroy(); root.remove(); document.documentElement.classList.remove('sb-open'); clearInterval(obs); }
+    function apply() {
+      var m = plain(dg.getModel()), txt = toSyntax(m, defsLines()), lay = {};
+      m.nodes.forEach(function (n) { lay[n.id] = { x: Math.round(n.x), y: Math.round(n.y) }; });
+      o.model = txt; o.layout = JSON.stringify(lay); close(); ctx.rerun(); if (after) after();
+    }
+  }
+
+  // arrange the diagram of a result (layout only; same Builder, keeps the model)
+  function arrange(ctx) { open(ctx); }
+
+  P.semUI = { field: field, open: open, arrange: arrange, fromSyntax: fromSyntax, toSyntax: toSyntax, exampleModel: exampleModel };
+})(PJS);
+if (typeof module !== 'undefined' && module.exports) module.exports = PJS;
+</script>

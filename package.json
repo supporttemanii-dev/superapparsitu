@@ -1,14 +1,15 @@
 {
-  "name": "arsitu",
-  "version": "1.1.0",
-  "description": "ARsitu: integrated research app with ARsitu Collect (forms, field data, dashboards, Kanban), ARsitu Stats (quantitative) and ARsitu Q (qualitative).",
+  "name": "arsitu-stats",
+  "version": "4.4.0",
+  "description": "ARsitu Stats: statistical analysis, health modelling, health economics and maps (Bahasa Indonesia & English).",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.txt",
+  "license": "SEE LICENSE IN ../../LICENSE.txt",
   "scripts": {
-    "dev": "node dev/server.js",
-    "build": "node modules/stats/web/build-web.js && node modules/q/web/build-web.js",
-    "test": "node --test \"test/*.test.js\" && cd modules/stats && node --test \"test/*.test.js\" && cd ../q && node --test \"test/*.test.js\"",
-    "test:server": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "build": "node web/build-web.js",
+    "validate": "PJS_VALIDATION=1 node --test --test-concurrency=1 test/stats.test.js test/stats-adv.test.js test/geo.test.js && node test/make_validation.js"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }
