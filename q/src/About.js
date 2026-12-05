@@ -11,8 +11,8 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     version: '1.1.0',
     released: '2026-12-02',
     year: 2026,
-    author: { family: 'Harjana', given: 'N. P. A.', initials: 'NPA', full: 'N. P. A. Harjana and R. Primayuni', fullName: 'Anom Harjana & Rita Primayuni',
-      role: { id: 'Pendiri dan pengembang ARsitu', en: 'Founders and developers of ARsitu' }, co: { family: 'Primayuni', given: 'R.', initials: 'R' } },
+    author: { family: 'Harjana', given: 'N. P. A.', initials: 'NPA', full: 'N. P. A. Harjana and N. L. P. R. Primayuni', fullName: 'Anom Harjana & Rita Primayuni',
+      role: { id: 'Pendiri dan pengembang ARsitu', en: 'Founders and developers of ARsitu' }, co: { family: 'Primayuni', given: 'N. L. P. R.', initials: 'NLPR' } },
     operator: { name: 'ARsitu', role: { id: 'Pengembangan, hosting, dan pengelolaan aplikasi', en: 'Development, hosting and application management' } },
     zenodo: cfg.zenodo || '',
     affiliation: { id: 'ARsitu', en: 'ARsitu' },
@@ -29,7 +29,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
   var SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // citation strings; `today` lets tests fix the access date
   function citations(today) {
-    var L = lang(), d = today || new Date(), v = about.version, a = about.author, aff = about.affiliation[L], url = link();
+    var L = lang(), d = today || new Date(), v = about.version, a = about.author, aff = about.doi ? 'Zenodo' : about.affiliation[L], url = link();
     var accessed = d.getDate() + ' ' + MONTHS[L][d.getMonth()] + ' ' + d.getFullYear();
     var swType = L === 'en' ? 'Computer software' : 'Perangkat lunak komputer', ver = L === 'en' ? 'Version' : 'Versi';
     var key = a.family.toLowerCase() + about.year + 'arsituq';
@@ -42,7 +42,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       ieee: a.full + ', "' + about.name + '," ' + (L === 'en' ? 'version ' : 'versi ') + v + ', ' + aff + ', ' + about.year + '. [Online]. ' + (L === 'en' ? 'Available: ' : 'Tersedia: ') + url,
       bibtex: '@software{' + key + ',\n  author    = {' + a.family + ', ' + a.given + ' and ' + a.co.family + ', ' + a.co.given + '},\n  title     = {' + about.name + '},\n  version   = {' + v + '},\n  year      = {' + about.year + '},\n  publisher = {' + about.affiliation.en + '},\n  url       = {' + about.url + '}' +
         (about.doi ? ',\n  doi       = {' + about.doi + '}' : '') + '\n}',
-      ris: ['TY  - COMP', 'AU  - ' + a.family + ', ' + a.given, 'AU  - ' + a.co.family + ', ' + a.co.given, 'TI  - ' + about.name, 'PY  - ' + about.year, 'ET  - ' + v, 'PB  - ' + about.affiliation.en, 'CY  - ' + about.city, 'UR  - ' + about.url]
+      ris: ['TY  - COMP', 'AU  - ' + a.family + ', ' + a.given, 'AU  - ' + a.co.family + ', ' + a.co.given, 'TI  - ' + about.name, 'PY  - ' + about.year, 'ET  - ' + v, 'PB  - ' + (about.doi ? 'Zenodo' : about.affiliation.en), 'CY  - ' + about.city, 'UR  - ' + about.url]
         .concat(about.doi ? ['DO  - ' + about.doi] : []).concat(['ER  - ']).join('\r\n'),
       methods: L === 'en'
         ? 'Qualitative data were managed, coded and analysed with ' + about.name + ' version ' + v + ' (' + a.family + ' & ' + a.co.family + ', ' + about.year + '), a web application for qualitative and mixed-methods analysis.'
