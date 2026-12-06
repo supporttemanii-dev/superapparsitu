@@ -24,6 +24,7 @@
     <nav id="nav" aria-label="Utama">
       <a href="#modul" data-i="nav.mod">Modul</a>
       <a href="#cara" data-i="nav.how">Cara kerja</a>
+      <a href="#tutorial" data-i="nav.tut" data-tut>Tutorial</a>
       <a href="#harga" data-i="nav.price">Harga</a>
       <a href="#privasi" data-i="nav.priv">Privasi</a>
       <a href="#faq" data-i="nav.faq">FAQ</a>
@@ -119,6 +120,16 @@
         <div class="step"><h4 data-i="how.3t">Kumpulkan & pantau</h4><p data-i="how.3d">Undang enumerator, bagikan formulir, pantau progres di dasbor dan papan tugas.</p></div>
         <div class="step"><h4 data-i="how.4t">Analisis</h4><p data-i="how.4d">Buka data di ARsitu Stats atau ARsitu Q, lalu unduh laporan.</p></div>
       </div>
+      <div class="tutorial" id="tutorial" hidden>
+        <div class="tut-text">
+          <span class="kicker" data-i="tut.kicker">Video tutorial</span>
+          <h3 data-i="tut.title">Tutorial lengkap ARsitu</h3>
+          <p data-i="tut.sub">Riset dari lapangan sampai laporan dalam satu aplikasi: membuat formulir dan mengumpulkan data di Collect, menganalisis di Stats dan Q, lalu mengunduh laporan.</p>
+          <p class="tut-note" id="tutNote" hidden data-i="tut.note">Video ini berbahasa Indonesia. Aktifkan teks terjemahan otomatis di YouTube (ikon CC lalu Setelan, Subtitle, Terjemahkan otomatis).</p>
+          <a class="tut-yt" id="tutYt" href="#" target="_blank" rel="noopener" data-i="tut.yt">Tonton di YouTube</a>
+        </div>
+        <div class="tut-player" id="tutPlayer"></div>
+      </div>
     </div>
   </section>
 
@@ -188,7 +199,7 @@
   <div class="wrap">
     <div class="cols">
       <div><img src="assets/img/logo-utama-putih.png" alt="ARsitu"><p style="margin-top:14px;max-width:320px" data-i="foot.about">Aplikasi riset terpadu untuk penelitian kesehatan dan sosial: formulir lapangan, dasbor, serta analisis kuantitatif dan kualitatif.</p></div>
-      <div><h4 data-i="foot.mod">Modul</h4><a href="collect/">ARsitu Collect</a><a href="stats/">ARsitu Stats</a><a href="q/">ARsitu Q</a></div>
+      <div><h4 data-i="foot.mod">Modul</h4><a href="collect/">ARsitu Collect</a><a href="stats/">ARsitu Stats</a><a href="q/">ARsitu Q</a><a href="#tutorial" data-i="foot.tut" data-tut>Video tutorial</a></div>
       <div><h4 data-i="foot.acc">Akun</h4><a href="#/akun" data-i="foot.member">Area Member</a><a href="#harga" data-i="nav.price">Harga</a><a href="#faq">FAQ</a></div>
       <div><h4 data-i="foot.legal">Legal</h4><a href="privasi.html" data-i="foot.priv">Kebijakan privasi</a><a href="syarat.html" data-i="foot.terms">Syarat penggunaan</a><a href="LICENSE.txt" data-i="foot.lic">Lisensi</a></div>
     </div>

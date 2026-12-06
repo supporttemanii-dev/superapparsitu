@@ -9,7 +9,9 @@
 
   // ------------------------------------------------------------------ static texts (Indonesian in the HTML, English here)
   var EN = {
-    'skip': 'Skip to content', 'nav.mod': 'Modules', 'nav.how': 'How it works', 'nav.price': 'Pricing', 'nav.priv': 'Privacy', 'nav.faq': 'FAQ',
+    'skip': 'Skip to content', 'nav.mod': 'Modules', 'nav.how': 'How it works', 'nav.price': 'Pricing', 'nav.priv': 'Privacy', 'nav.faq': 'FAQ', 'nav.tut': 'Tutorial', 'foot.tut': 'Video tutorial',
+    'tut.kicker': 'Video tutorial', 'tut.title': 'The complete ARsitu tutorial', 'tut.sub': 'From the field to the final report in one app: building forms and collecting data in Collect, analysing in Stats and Q, then downloading the report.',
+    'tut.note': 'This video is in Indonesian. Turn on YouTube auto-translated captions (CC icon, then Settings, Subtitles, Auto-translate, English).', 'tut.yt': 'Watch on YouTube',
     'hero.eyebrow': 'In situ · research from the field', 'hero.title': 'From the field to findings, <em>in one place</em>.',
     'hero.lead': 'ARsitu brings together a form builder for field data collection, monitoring dashboards and project management, and quantitative and qualitative data analysis. One account, and your data stays yours.',
     'hero.cta1': 'Start free', 'hero.cta2': 'See plans', 'trust.1': 'Data stays in your Drive', 'trust.2': 'Installable on every device', 'trust.3': 'Offline data entry',
@@ -27,7 +29,7 @@
     'how.4t': 'Analyse', 'how.4d': 'Open the data in ARsitu Stats or ARsitu Q, then download your report.',
     'priv.title': 'ARsitu never accesses your research data', 'priv.lead': 'Your data stays in your own Google Drive or browser. The ARsitu server keeps only account and activity data.',
     'priv.1': 'Collect: forms, responses, photos and tasks live in the project owner\'s Drive spreadsheet and folder.', 'priv.2': 'Stats & Q: datasets and projects live in your Google Drive (drive.file permission) or in your browser.',
-    'priv.3': 'ARsitu server: email, name, subscriptions, transactions, project membership and activity history.', 'priv.more': 'Read the privacy policy →',
+    'priv.3': 'ARsitu server: email, name, subscriptions, transactions, project membership and activity history.', 'priv.more': 'Read the privacy policy',
     'price.kicker': 'Pricing', 'price.title': 'Subscribe per module, as a bundle, or all-in', 'price.sub': 'Start free. Upgrade any time; new time is added to what is left of your subscription.',
     'price.single': 'Per module', 'price.duo': '2-module bundle', 'price.all': 'All-in', 'price.m1': '1 month', 'price.m3': '3 months', 'price.m6': '6 months', 'price.m12': '12 months',
     'free.title': 'Collect Free plan', 'free.c': '1 project, 1 form, up to 50 enumerators.', 'free.s.t': 'Stats Free plan', 'free.s': 'Every test & map for datasets up to 30 rows and all sample data.',
@@ -48,8 +50,9 @@
     var en = A.lang() === 'en';
     $$('[data-i]').forEach(function (n) { var k = n.dataset.i, v = en ? (EN[k] || ID[k]) : ID[k]; if (v === undefined) return; if (n.hasAttribute('data-html')) n.innerHTML = v; else n.textContent = v; });
     $$('.lang button').forEach(function (b) { b.classList.toggle('on', b.dataset.lang === A.lang()); b.setAttribute('aria-pressed', b.dataset.lang === A.lang()); });
-    document.title = en ? 'ARsitu — Integrated research app: Collect, Stats, Q' : 'ARsitu — Aplikasi riset terpadu: Collect, Stats, Q';
+    document.title = en ? 'ARsitu: Integrated research app (Collect, Stats, Q)' : 'ARsitu: Aplikasi riset terpadu (Collect, Stats, Q)';
     renderAcct(); renderPlans(); if (!$('#member').hidden) renderMember();
+    if (typeof renderTutorial === 'function') renderTutorial();
   }
   $$('.lang button').forEach(function (b) { b.addEventListener('click', function () { A.setLang(b.dataset.lang); applyLang(); }); });
 
@@ -59,6 +62,33 @@
   $$('#nav a').forEach(function (a) { a.addEventListener('click', function () { $('#nav').classList.remove('open'); if (location.hash.indexOf('#/') === 0) { history.replaceState(null, '', a.getAttribute('href')); route(); } }); });
   $('#switchHost').appendChild(A.moduleMenu('home'));
   $('#year').textContent = new Date().getFullYear();
+  // Video tutorial YouTube (config.tutorial). Klik untuk putar: YouTube baru dimuat setelah tombol putar ditekan (youtube-nocookie).
+  var tutId = '';
+  function renderTutorial() {
+    var T = (window.ARSITU_CONFIG || {}).tutorial || {}, box = $('#tutorial'), pl = $('#tutPlayer');
+    var clean = function (v) { v = String(v || '').trim(); var m = v.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(v) ? v : ''); };
+    var idID = clean(T.id), idEN = clean(T.en), en = A.lang() === 'en', id = en && idEN ? idEN : idID;
+    $$('[data-tut]').forEach(function (a) { a.hidden = !idID; });
+    if (!box || !pl) return; box.hidden = !idID; if (!idID) return;
+    $('#tutNote').hidden = !(en && !idEN);
+    $('#tutYt').href = 'https://www.youtube.com/watch?v=' + id;
+    if (id === tutId && pl.firstChild) return;
+    tutId = id;
+    pl.innerHTML = '<button type="button" class="tut-poster" aria-label="' + L('Putar video tutorial', 'Play the tutorial video') + '">' +
+      '<img src="assets/img/logo-utama-putih.png" alt="" class="tut-logo"><span class="tut-ptitle">' + L('Tutorial lengkap ARsitu', 'Complete ARsitu tutorial') + '</span>' +
+      '<span class="tut-psub">' + L('Riset dari lapangan sampai laporan dalam satu aplikasi', 'From the field to the report in one app') + '</span>' +
+      '<span class="tut-play" aria-hidden="true"></span><span class="tut-yt-mark">YouTube</span></button>';
+    pl.firstChild.addEventListener('click', function () {
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1' + (en ? '&hl=en&cc_lang_pref=en' : '&hl=id');
+      f.title = L('Tutorial lengkap ARsitu', 'Complete ARsitu tutorial');
+      f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+      pl.innerHTML = ''; pl.appendChild(f); f.focus();
+    });
+  }
+  renderTutorial();
+  if (location.hash === '#tutorial') setTimeout(function () { var t = $('#tutorial'); if (t && !t.hidden) t.scrollIntoView(); }, 50);
   (function () { // DOI Zenodo dari config.js (doi); baris sitasi tampil hanya bila DOI diisi
     var C = window.ARSITU_CONFIG || {}, doi = C.doi || '', el = $('#footCite'), a = $('#footDoi');
     if (!doi || !el || !a) return;
@@ -191,7 +221,7 @@
     $('#chk').onclick = function () { var b = this; b.disabled = true; A.refresh().then(function () { b.disabled = false; toast(L('Status diperbarui.', 'Status updated.'), 'ok'); renderMember(); }, function (e) { b.disabled = false; toast(A.errText(e), 'err'); }); };
   }
   function histTab(body, which) {
-    body.innerHTML = '<div class="card"><p class="muted">' + L('Memuat…', 'Loading…') + '</p></div>';
+    body.innerHTML = '<div class="card"><p class="muted">' + L('Memuat', 'Loading') + '</p></div>';
     (hist ? Promise.resolve(hist) : A.history().then(function (j) { hist = j; setTimeout(function () { hist = null; }, 30000); return j; })).then(function (j) {
       if (which === 'pay') {
         var rows = j.payments || [];

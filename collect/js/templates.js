@@ -1,4 +1,4 @@
-/* ARsitu Collect — starter templates for health & social research forms (bilingual). */
+/* ARsitu Collect: starter templates for health & social research forms (bilingual). */
 const Templates = (() => {
   const o = (arr) => arr.map((l, i) => ({ v: String(i + 1), l }));
   const T = () => {

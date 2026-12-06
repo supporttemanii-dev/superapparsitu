@@ -1,8 +1,8 @@
-/* ARsitu Collect — renders a form for filling in (enumerator, public link, preview). Adapted from Survey Master. */
+/* ARsitu Collect: renders a form for filling in (enumerator, public link, preview). Adapted from Survey Master. */
 const Renderer = (() => {
 
   function pages(form) { return Engine.halaman(form); }
-  /* pertanyaan yang isinya bergantung pada jawaban lain → digambar ulang saat jawaban berubah */
+  /* pertanyaan yang isinya bergantung pada jawaban lain -> digambar ulang saat jawaban berubah */
   function dinamis(q) {
     if (q.tipe === 'hitung') return true;
     if (/\{[A-Za-z0-9_]+\}/.test((q.label || '') + (q.hint || '') + (q.opsi || []).map(o => o.l).join(''))) return true;
@@ -18,13 +18,13 @@ const Renderer = (() => {
     if (q.tipe === 'catatan') return `<div class="q note" data-qid="${q.id}">${esc(P(q.label))}${q.hint ? `<div class="q-hint">${esc(P(q.hint))}</div>` : ''}</div>`;
     if (q.tipe === 'hitung') {
       const show = q.tampil_nilai !== false && q.tampil_nilai !== 'false';
-      const val = v === undefined || v === null || v === '' ? '—' : (typeof v === 'number' ? fmt.n(v, q.desimal === undefined || q.desimal === '' ? 2 : +q.desimal) : (/^\d{4}-\d{2}-\d{2}$/.test(v) ? fmt.date(v) : v));
+      const val = v === undefined || v === null || v === '' ? '-' : (typeof v === 'number' ? fmt.n(v, q.desimal === undefined || q.desimal === '' ? 2 : +q.desimal) : (/^\d{4}-\d{2}-\d{2}$/.test(v) ? fmt.date(v) : v));
       return `<div class="q calc ${show ? '' : 'hidden-calc'}" data-qid="${q.id}"><div class="q-lbl">${I('fx')} ${esc(P(q.label))}</div><div class="calc-v">${esc(val)}</div>${q.hint ? `<div class="q-hint">${esc(P(q.hint))}</div>` : ''}</div>`;
     }
     let body = '';
     const opsi = (c.form ? Engine.opsiTampil(q, data, c.ctx) : (q.opsi || [])).map(o => Object.assign({}, o, { l: P(o.l) }));
     switch (q.tipe) {
-      case 'paragraf': body = `<textarea class="inp" data-in="${q.id}" placeholder="${esc(q.placeholder || L('Tulis jawaban…', 'Type your answer…'))}">${esc(v || '')}</textarea>`; break;
+      case 'paragraf': body = `<textarea class="inp" data-in="${q.id}" placeholder="${esc(q.placeholder || L('Tulis jawaban', 'Type your answer'))}">${esc(v || '')}</textarea>`; break;
       case 'teks': case 'email': case 'telepon': case 'angka': case 'desimal': case 'tanggal': case 'waktu': case 'tanggalwaktu': {
         const t = { teks: 'text', email: 'email', telepon: 'tel', angka: 'number', desimal: 'number', tanggal: 'date', waktu: 'time', tanggalwaktu: 'datetime-local' }[q.tipe];
         const extra = q.tipe === 'desimal' ? 'step="any" inputmode="decimal"' : q.tipe === 'angka' ? 'step="1" inputmode="numeric"' : '';
@@ -33,9 +33,9 @@ const Renderer = (() => {
         break;
       }
       case 'pilihan': case 'ya_tidak': {
-        const list = q.tipe === 'ya_tidak' ? opsi : opsi.concat(q.lainnya ? [{ v: 'lainnya', l: L('Lainnya…', 'Other…') }] : []);
+        const list = q.tipe === 'ya_tidak' ? opsi : opsi.concat(q.lainnya ? [{ v: 'lainnya', l: L('Lainnya', 'Other') }] : []);
         body = list.map(o => `<label class="opt ${String(v) === String(o.v) ? 'on' : ''}" data-one="${q.id}" data-v="${esc(o.v)}"><span class="dot"></span><span>${esc(o.l)}</span></label>`).join('');
-        if (q.lainnya) body += `<input class="inp mt ${v === 'lainnya' ? '' : 'hidden'}" data-in="${q.id}_lain" data-lain="${q.id}" value="${esc(data[q.id + '_lain'] || '')}" placeholder="${esc(L('Sebutkan…', 'Please specify…'))}">`;
+        if (q.lainnya) body += `<input class="inp mt ${v === 'lainnya' ? '' : 'hidden'}" data-in="${q.id}_lain" data-lain="${q.id}" value="${esc(data[q.id + '_lain'] || '')}" placeholder="${esc(L('Sebutkan', 'Please specify'))}">`;
         break;
       }
       case 'kotakcentang': {
@@ -43,7 +43,7 @@ const Renderer = (() => {
         body = opsi.map(o => `<label class="opt multi ${arr.includes(String(o.v)) ? 'on' : ''}" data-multi="${q.id}" data-v="${esc(o.v)}"><span class="dot"></span><span>${esc(o.l)}</span></label>`).join('');
         break;
       }
-      case 'dropdown': body = `<select class="inp" data-in="${q.id}"><option value="">${esc(L('— Pilih —', '— Choose —'))}</option>${opsi.map(o => `<option value="${esc(o.v)}" ${String(v) === String(o.v) ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select>`; break;
+      case 'dropdown': body = `<select class="inp" data-in="${q.id}"><option value="">${esc(L('Pilih', 'Choose'))}</option>${opsi.map(o => `<option value="${esc(o.v)}" ${String(v) === String(o.v) ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select>`; break;
       case 'rating': {
         const mx = parseInt(q.max, 10) || 5;
         body = `<div class="stars">${Array.from({ length: mx }, (_, i) => `<button type="button" class="${(parseInt(v, 10) || 0) > i ? 'on' : ''}" data-one="${q.id}" data-v="${i + 1}" aria-label="${i + 1} ${esc(L('bintang', 'stars'))}">★</button>`).join('')}</div>`;
@@ -104,7 +104,7 @@ const Renderer = (() => {
       el.innerHTML = head(form.deskripsi ? '' : L('Mulai mengisi', 'Start filling in')) + `<div class="wrap narrow mt">
         <div class="q">${form.deskripsi ? `<p style="margin:0 0 6px;white-space:pre-line">${esc(form.deskripsi)}</p>` : ''}
           ${opts.mode === 'enumerator' ? `<span class="chip info">${esc(L('Mode enumerator', 'Enumerator mode'))}${opts.enumerator ? ' · ' + esc(opts.enumerator) : ''}</span>` : ''}
-          ${opts.preview ? `<span class="chip warn">${esc(L('Pratinjau — tidak disimpan', 'Preview — not saved'))}</span>` : ''}
+          ${opts.preview ? `<span class="chip warn">${esc(L('Pratinjau (tidak disimpan)', 'Preview (not saved)'))}</span>` : ''}
           <div class="help mt">${esc(L(pg.length + ' bagian · ', pg.length + ' section(s) · '))}${esc(form.pertanyaan.filter(q => !Engine.NON_INPUT[q.tipe] && q.tipe !== 'hitung').length + L(' pertanyaan', ' questions'))}</div>
         </div>
         ${form.persetujuan ? `<div class="q"><div class="q-lbl">${esc(L('Persetujuan', 'Consent'))}</div><label class="opt multi ${st.setuju ? 'on' : ''}" id="r-ok" style="margin:0"><span class="dot"></span><span style="font-size:13.5px;white-space:pre-line">${esc(form.persetujuan)}</span></label></div>` : ''}
@@ -156,7 +156,7 @@ const Renderer = (() => {
     }
 
     async function kirim(akhir) {
-      const btn = $('#r-next', el); if (btn) { btn.disabled = true; btn.textContent = L('Mengirim…', 'Sending…'); }
+      const btn = $('#r-next', el); if (btn) { btn.disabled = true; btn.textContent = L('Mengirim', 'Sending'); }
       const clean = Engine.bersihkan(form, st.data, ctx);
       delete clean._akhir;
       try {
@@ -203,7 +203,7 @@ const Renderer = (() => {
     function renderThanks(akhir, res) {
       const queued = res && res.queued;
       el.innerHTML = head(L('Selesai', 'Done'), true) + `<div class="wrap narrow"><div class="thanks"><div class="big"><img src="${ARSITU.base}assets/img/logo-lambang.png" alt="" style="width:64px"></div><h2>${esc(L('Terima kasih!', 'Thank you!'))}</h2><p class="muted">${akhir ? esc(Engine.pipe(akhir.pesan, form, st.data, ctx, lk)) : esc(form.penutup || L('Jawaban Anda sudah kami terima.', 'Your answers have been received.'))}</p>
-        ${queued ? `<p class="chip warn">${esc(L('Disimpan di perangkat — akan dikirim otomatis saat online', 'Saved on this device — it will be sent automatically when online'))}</p>` : ''}
+        ${queued ? `<p class="chip warn">${esc(L('Disimpan di perangkat dan akan dikirim otomatis saat online', 'Saved on this device and sent automatically when online'))}</p>` : ''}
         ${opts.preview ? `<p class="chip warn">${esc(L('Pratinjau: jawaban tidak disimpan', 'Preview: answers were not saved'))}</p>` : ''}
         <div class="row mt2" style="justify-content:center;flex-wrap:wrap">${opts.mode === 'enumerator' || opts.preview || form.boleh_ulang ? `<button class="btn lg" id="r-again">${I('plus')} ${esc(opts.mode === 'enumerator' ? L('Isi responden berikutnya', 'Next respondent') : L('Isi lagi', 'Fill in again'))}</button>` : ''}${opts.onDone ? `<button class="btn line lg" id="r-done">${esc(L('Selesai', 'Done'))}</button>` : ''}</div></div></div>`;
       const again = () => { st.step = -1; st.hist = []; st.data = {}; st.setuju = false; renderIntro(); };
@@ -255,7 +255,7 @@ const Renderer = (() => {
       $$('[data-gps]', el).forEach(b => b.onclick = () => {
         const qid = b.dataset.gps; const out = $(`[data-gpsv="${qid}"]`, el);
         if (!navigator.geolocation) { out.textContent = L('Perangkat tidak mendukung GPS', 'This device has no GPS'); return; }
-        out.textContent = L('Mengambil lokasi…', 'Getting location…');
+        out.textContent = L('Mengambil lokasi', 'Getting location');
         navigator.geolocation.getCurrentPosition(pos => {
           const v = pos.coords.latitude.toFixed(6) + ',' + pos.coords.longitude.toFixed(6) + ' (±' + Math.round(pos.coords.accuracy) + ' m)';
           st.data[qid] = v; out.textContent = v; changed(qid);

@@ -1,4 +1,4 @@
-/* ARsitu Collect — icons, DOM helpers, toast, bottom sheet (adapted from Survey Master) */
+/* ARsitu Collect: icons, DOM helpers, toast, bottom sheet (adapted from Survey Master) */
 const I = (() => {
   const p = {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -89,7 +89,7 @@ const UI = {
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 3600);
   },
-  loader(msg) { return `<div class="loader"><div class="spin"></div><div>${esc(msg || L('Memuat…', 'Loading…'))}</div></div>`; },
+  loader(msg) { return `<div class="loader"><div class="spin"></div><div>${esc(msg || L('Memuat', 'Loading'))}</div></div>`; },
   empty(msg, ico) { return `<div class="empty">${I(ico || 'clip')}<p>${esc(msg)}</p></div>`; },
   sheet(html, opts = {}) {
     const o = document.createElement('div');
@@ -126,7 +126,7 @@ const UI = {
     let b = $('#netbar');
     if (!navigator.onLine) {
       if (!b) { b = document.createElement('div'); b.id = 'netbar'; b.className = 'netbar'; document.body.prepend(b); }
-      b.textContent = L('Offline — jawaban disimpan di perangkat dan dikirim otomatis saat online', 'Offline — answers are kept on this device and sent automatically when online');
+      b.textContent = L('Offline: jawaban disimpan di perangkat dan dikirim otomatis saat online', 'Offline: answers are kept on this device and sent automatically when online');
     } else if (b) b.remove();
   },
   opts(list, val, valKey = 'id', lblKey = 'nama', empty) {

@@ -1,5 +1,5 @@
 /*
- * ARsitu — single sign-on client shared by the portal, ARsitu Collect, ARsitu Stats and ARsitu Q.
+ * ARsitu: single sign-on client shared by the portal, ARsitu Collect, ARsitu Stats and ARsitu Q.
  *
  * One session for every module: the signed session from the ARsitu server is kept in localStorage
  * ("arsitu.session"), so signing in once (Google, or email + password) opens all modules on this site.
@@ -306,7 +306,7 @@
       box = el('div', { class: 'ars-dialog' }, el('button', { type: 'button', class: 'ars-x', 'aria-label': L('Tutup', 'Close'), text: '×', onclick: function () { close(false); } }), el('div', { html: logoHtml() }));
       body = el('div'); box.appendChild(body); ov.appendChild(box); document.body.appendChild(ov);
       function msg(kind, text) { var m = body.querySelector('[data-msg]'); if (m) { m.className = kind === 'ok' ? 'ars-ok' : 'ars-err'; m.textContent = text; m.hidden = !text; } }
-      function busy(b, on) { if (b) { b.disabled = on; if (on) { b.dataset.t = b.textContent; b.textContent = L('Memproses…', 'Working…'); } else if (b.dataset.t) b.textContent = b.dataset.t; } }
+      function busy(b, on) { if (b) { b.disabled = on; if (on) { b.dataset.t = b.textContent; b.textContent = L('Memproses', 'Working'); } else if (b.dataset.t) b.textContent = b.dataset.t; } }
       function finish() { close(true); }
       function field(label, attrs) { return [el('label', { class: 'ars-label', text: label, for: attrs.id }), el('input', Object.assign({ class: 'ars-input' }, attrs))]; }
       function privacy() { return el('div', { class: 'ars-priv', html: icon('shield') + '<span>' + L('ARsitu tidak mengakses data penelitian Anda. Server hanya menyimpan akun, langganan, dan riwayat aktivitas.', 'ARsitu never accesses your research data. The server keeps only your account, subscription and activity history.') + ' <a href="' + BASE + 'privasi.html" target="_blank" rel="noopener">' + L('Kebijakan privasi', 'Privacy policy') + '</a></span>' }); }
@@ -328,7 +328,7 @@
             (isV ? A.registerVerify(email, code) : A.reset(email, code, f.querySelector('#arsNew').value)).then(finish, function (er) { busy(sb, false); msg('err', errText(er)); });
           });
           body.appendChild(f);
-          body.appendChild(el('p', { class: 'ars-help', style: 'margin-top:12px' }, el('button', { type: 'button', class: 'ars-link', text: L('← Kembali', '← Back'), onclick: function () { step = 'main'; draw(); } })));
+          body.appendChild(el('p', { class: 'ars-help', style: 'margin-top:12px' }, el('button', { type: 'button', class: 'ars-link', text: L('Kembali', 'Back'), onclick: function () { step = 'main'; draw(); } })));
           setTimeout(function () { var c = body.querySelector('#arsCode'); if (c) c.focus(); }, 30);
           return;
         }
@@ -339,7 +339,7 @@
           var fb = el('button', { type: 'submit', class: 'ars-btn block', style: 'margin-top:14px', text: L('Kirim kode', 'Send code') }); ff.appendChild(fb);
           ff.addEventListener('submit', function (e) { e.preventDefault(); email = ff.querySelector('#arsFEmail').value.trim().toLowerCase(); busy(fb, true); A.forgot(email).then(function () { step = 'reset'; draw(); }, function (er) { busy(fb, false); msg('err', errText(er)); }); });
           body.appendChild(ff);
-          body.appendChild(el('p', { class: 'ars-help', style: 'margin-top:12px' }, el('button', { type: 'button', class: 'ars-link', text: L('← Kembali', '← Back'), onclick: function () { step = 'main'; draw(); } })));
+          body.appendChild(el('p', { class: 'ars-help', style: 'margin-top:12px' }, el('button', { type: 'button', class: 'ars-link', text: L('Kembali', 'Back'), onclick: function () { step = 'main'; draw(); } })));
           return;
         }
         body.appendChild(el('h2', { text: tab === 'login' ? L('Masuk ke ARsitu', 'Sign in to ARsitu') : L('Buat akun ARsitu', 'Create your ARsitu account') }));

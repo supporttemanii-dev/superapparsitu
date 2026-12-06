@@ -1,5 +1,5 @@
 /*
- * ARsitu Collect — form engine: question types, skip logic (show-if, jumps, end survey, option filters), piping,
+ * ARsitu Collect: form engine: question types, skip logic (show-if, jumps, end survey, option filters), piping,
  * calculated fields (safe expression parser, no eval) and validation. Pure functions, no DOM.
  * Adapted from Survey Master (Anom Harjana) for general-purpose research forms.
  */
@@ -49,7 +49,7 @@ var Engine = (function () {
    *  SKIP LOGIC LANJUTAN
    *  - logika tampil per pertanyaan / per bagian (halaman)        q.logika
    *  - lompat ke bagian per opsi jawaban (atau akhiri survei)      opsi[i].lompat
-   *  - setelah bagian ini lanjut ke …                              halaman.lanjut
+   *  - setelah bagian ini lanjut ke ...                              halaman.lanjut
    *  - akhiri survei (skrining) jika syarat terpenuhi              q.akhiri {gabung, syarat, pesan}
    *  - filter opsi jawaban                                         opsi[i].tampil
    *  - piping teks {id_pertanyaan}                                 label/hint/opsi
@@ -58,7 +58,7 @@ var Engine = (function () {
    * ===================================================================== */
   var KONTEKS = {
     _enumerator: 'Email pengisi / enumerator', _mode: 'Mode pengisian (enumerator / publik)',
-    _tanggal: 'Tanggal pengisian (yyyy-mm-dd)', _hari: 'Hari (1 = Senin … 7 = Minggu)', _jam: 'Jam pengisian (0–23)'
+    _tanggal: 'Tanggal pengisian (yyyy-mm-dd)', _hari: 'Hari (1 = Senin ... 7 = Minggu)', _jam: 'Jam pengisian (0–23)'
   };
   var OPS = {
     '=': 'sama dengan', '!=': 'tidak sama dengan', '>': 'lebih dari', '<': 'kurang dari', '>=': 'paling sedikit', '<=': 'paling banyak',
@@ -114,7 +114,7 @@ var Engine = (function () {
       default: return true;
     }
   }
-  /* logika: {gabung:'dan'|'atau', syarat:[{q,op,v,v2}]} — kompatibel dengan format lama {q,op,v} */
+  /* logika: {gabung:'dan'|'atau', syarat:[{q,op,v,v2}]}: kompatibel dengan format lama {q,op,v} */
   function normLogika(lg) {
     if (!lg) return null;
     if (lg.syarat) return lg.syarat.filter(function (c) { return c && c.q; }).length ? lg : null;
@@ -147,7 +147,7 @@ var Engine = (function () {
   }
   function labelJawaban(form, id, data, ctx) {
     var v = nilai(id, data, ctx);
-    if (kosong(v)) return '…';
+    if (kosong(v)) return '...';
     var q = (form.pertanyaan || []).filter(function (x) { return x.id === id; })[0];
     var lab = function (x) {
       if (!q) return String(x);

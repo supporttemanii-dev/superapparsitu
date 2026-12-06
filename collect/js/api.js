@@ -1,5 +1,5 @@
 /*
- * ARsitu Collect — data access.
+ * ARsitu Collect: data access.
  *   central(): the ARsitu server (projects, members, access) through the shared ARsitu session.
  *   conn():    the project's Konektor Data in the owner's Google Drive (forms, answers, tasks). ARsitu's server never sees these.
  *   Offline:   forms are cached in IndexedDB; answers are queued on the device and sent when the connection returns.

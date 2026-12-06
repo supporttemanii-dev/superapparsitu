@@ -31,7 +31,11 @@ window.ARSITU_CONFIG = {
 
   // 7) DOI Zenodo ARsitu (dialog Kutip di Stats dan Q, menu Tentang, footer portal). Kosongkan bila belum ada.
   doi: '10.5281/zenodo.24861373',
-  zenodoUrl: 'https://zenodo.org/records/24861373'
+  zenodoUrl: 'https://zenodo.org/records/24861373',
+
+  // 8) Video tutorial YouTube di portal (bagian Cara kerja). Isi ID video, yaitu bagian setelah youtu.be/ atau watch?v=.
+  //    en: ID video versi bahasa Inggris. Bila kosong, tampilan English memakai video bahasa Indonesia. Kosongkan id untuk menyembunyikan video.
+  tutorial: { id: 'mVPrG1Nlv-M', en: '' }
 
   // Harga dan tautan pembayaran Mayar diatur di lembar "paket" pada spreadsheet server (bukan di sini).
 };

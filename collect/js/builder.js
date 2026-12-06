@@ -1,4 +1,4 @@
-/* ARsitu Collect — form builder (like KoBoToolbox / Clappia): questions, skip logic, calculations, validation, preview.
+/* ARsitu Collect: form builder (like KoBoToolbox / Clappia): questions, skip logic, calculations, validation, preview.
    Adapted from Survey Master (Anom Harjana). */
 const Builder = (() => {
   const T = Engine.TYPES;
@@ -10,7 +10,7 @@ const Builder = (() => {
   const HARI = () => (ARSITU.lang() === 'en' ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] : ['Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu', 'Minggu']).map((l, i) => ({ v: String(i + 1), l }));
   const TL = t => (ARSITU.lang() === 'en' && T[t] && T[t].en) || (T[t] && T[t].label) || t;
   const OPL = o => { const en = { '=': 'equals', '!=': 'does not equal', '>': 'greater than', '<': 'less than', '>=': 'at least', '<=': 'at most', antara: 'between', salah_satu: 'is one of', bukan_salah_satu: 'is none of', memuat: 'includes', tidak_memuat: 'does not include', jumlah_pilih: 'number chosen ≥', terisi: 'is answered', kosong: 'is empty' }; return ARSITU.lang() === 'en' ? en[o] : Engine.OPS[o]; };
-  const FUNGSI_BANTU = () => [['jika(syarat, a, b)', L('nilai a bila syarat benar, selain itu b', 'a if the condition is true, otherwise b')], ['bulat(x, d)', L('pembulatan', 'rounding')], ['min(a,b,…) / max(…)', L('nilai terkecil/terbesar', 'smallest/largest value')], ['jumlah(a,b,…) / rata(…)', L('jumlah / rata-rata (kosong diabaikan)', 'sum / mean (blanks ignored)')], ['abs(x) / akar(x)', L('nilai mutlak / akar kuadrat', 'absolute value / square root')], ['hari_antara(t1, t2)', L('selisih hari dua tanggal', 'days between two dates')], ['minggu_antara(t1, t2)', L('selisih minggu (dibulatkan ke bawah)', 'weeks between (rounded down)')], ['tahun_antara(t1, t2)', L('selisih tahun (umur)', 'years between (age)')], ['tambah_hari(t, n)', L('tanggal + n hari', 'date + n days')], ['hari_ini()', L('tanggal hari ini', "today's date")]];
+  const FUNGSI_BANTU = () => [['jika(syarat, a, b)', L('nilai a bila syarat benar, selain itu b', 'a if the condition is true, otherwise b')], ['bulat(x, d)', L('pembulatan', 'rounding')], ['min(a,b,...) / max(...)', L('nilai terkecil/terbesar', 'smallest/largest value')], ['jumlah(a,b,...) / rata(...)', L('jumlah / rata-rata (kosong diabaikan)', 'sum / mean (blanks ignored)')], ['abs(x) / akar(x)', L('nilai mutlak / akar kuadrat', 'absolute value / square root')], ['hari_antara(t1, t2)', L('selisih hari dua tanggal', 'days between two dates')], ['minggu_antara(t1, t2)', L('selisih minggu (dibulatkan ke bawah)', 'weeks between (rounded down)')], ['tahun_antara(t1, t2)', L('selisih tahun (umur)', 'years between (age)')], ['tambah_hari(t, n)', L('tanggal + n hari', 'date + n days')], ['hari_ini()', L('tanggal hari ini', "today's date")]];
 
   function newQ(tipe, form) {
     let n = (form.pertanyaan || []).length + 1;
@@ -168,9 +168,9 @@ const Builder = (() => {
 
     /* ====== Editor logika lengkap ====== */
     const ya = [{ v: '1', l: L('Ya', 'Yes') }, { v: '0', l: L('Tidak', 'No') }];
-    function KTX(k) { const en = { _enumerator: 'Respondent / enumerator email', _mode: 'Fill-in mode (enumerator / public)', _tanggal: 'Date filled in (yyyy-mm-dd)', _hari: 'Day (1 = Monday … 7 = Sunday)', _jam: 'Hour filled in (0–23)' }; return ARSITU.lang() === 'en' ? en[k] : Engine.KONTEKS[k]; }
+    function KTX(k) { const en = { _enumerator: 'Respondent / enumerator email', _mode: 'Fill-in mode (enumerator / public)', _tanggal: 'Date filled in (yyyy-mm-dd)', _hari: 'Day (1 = Monday ... 7 = Sunday)', _jam: 'Hour filled in (0–23)' }; return ARSITU.lang() === 'en' ? en[k] : Engine.KONTEKS[k]; }
     function sumber(i) { // pertanyaan sebelum posisi i + variabel konteks
-      const list = form.pertanyaan.slice(0, i).filter(x => !Engine.NON_INPUT[x.tipe]).map(x => ({ id: x.id, nama: x.id + ' — ' + String(x.label).slice(0, 46), q: x }));
+      const list = form.pertanyaan.slice(0, i).filter(x => !Engine.NON_INPUT[x.tipe]).map(x => ({ id: x.id, nama: x.id + ': ' + String(x.label).slice(0, 46), q: x }));
       return list.concat(Object.keys(Engine.KONTEKS).map(k => ({ id: k, nama: '⚙ ' + KTX(k), ktx: k })));
     }
     function opsiSumber(src) {
@@ -211,7 +211,7 @@ const Builder = (() => {
         const sel = String(c.v || '').split(/\s*[,;|]\s*/);
         return `<div class="grow chips-sel">${os.map(o => `<button type="button" class="chip ${sel.includes(String(o.v)) ? '' : 'gray'}" data-cm="${path}|${k}" data-v="${esc(o.v)}">${esc(o.l)}</button>`).join('')}</div>`;
       }
-      if (os) return `<select class="inp grow" ${at}>${UI.opts(os, c.v, 'v', 'l', L('— nilai —', '— value —'))}</select>`;
+      if (os) return `<select class="inp grow" ${at}>${UI.opts(os, c.v, 'v', 'l', L('Pilih nilai', 'Choose a value'))}</select>`;
       if (isTgl) return `<input class="inp grow" type="date" ${at} value="${esc(c.v ?? '')}">`;
       return `<input class="inp grow" type="${typ}" ${at} value="${esc(c.v ?? '')}" placeholder="${op === 'salah_satu' || op === 'bukan_salah_satu' ? L('nilai1, nilai2', 'value1, value2') : L('nilai', 'value')}">`;
     }
@@ -227,7 +227,7 @@ const Builder = (() => {
           const s = src.find(x => x.id === c.q);
           const ops = opsUntuk(s);
           return `<div class="lg-cond">${k ? `<div class="lg-join">${(lg.gabung === 'atau') ? L('ATAU', 'OR') : L('DAN', 'AND')}</div>` : ''}
-            <div class="row" style="gap:6px"><select class="inp grow" data-cq="${path}|${k}">${UI.opts(src, c.q, 'id', 'nama', L('— pertanyaan / variabel —', '— question / variable —'))}</select><button class="ibtn" data-cdel="${path}|${k}" title="${esc(L('Hapus syarat', 'Remove condition'))}">${I('x')}</button></div>
+            <div class="row" style="gap:6px"><select class="inp grow" data-cq="${path}|${k}">${UI.opts(src, c.q, 'id', 'nama', L('Pilih pertanyaan / variabel', 'Choose a question / variable'))}</select><button class="ibtn" data-cdel="${path}|${k}" title="${esc(L('Hapus syarat', 'Remove condition'))}">${I('x')}</button></div>
             <div class="row mt" style="gap:6px;align-items:flex-start"><select class="inp" style="width:42%" data-co="${path}|${k}">${ops.map(o => `<option value="${o}" ${(c.op || '=') === o ? 'selected' : ''}>${esc(OPL(o))}</option>`).join('')}</select>${nilaiInput(c, k, path, s)}</div></div>`;
         }).join('')}
         <div class="row wrap" style="gap:6px">${src.length ? `<button class="btn sm line" data-cadd="${path}">${I('plus')} ${esc(L('Syarat', 'Condition'))}</button>` : ''}
@@ -236,7 +236,7 @@ const Builder = (() => {
     }
 
     function tujuanBagian(i) { // bagian sesudah posisi i
-      return Engine.halaman(form).filter(p => p.q && form.pertanyaan.indexOf(p.q) > i).map(p => ({ v: p.id, l: '→ ' + p.judul })).concat([{ v: '_akhir', l: L('⏹ Akhir survei (kirim)', '⏹ End of survey (submit)') }]);
+      return Engine.halaman(form).filter(p => p.q && form.pertanyaan.indexOf(p.q) > i).map(p => ({ v: p.id, l: L('Lompat ke ', 'Go to ') + p.judul })).concat([{ v: '_akhir', l: L('⏹ Akhir survei (kirim)', '⏹ End of survey (submit)') }]);
     }
 
     function logicPanel(q, i) {
@@ -253,7 +253,7 @@ const Builder = (() => {
             ${o.tampil ? condBlock(q, 'opsi.' + j + '.tampil', i, L('Tampilkan opsi "', 'Show option "') + o.l + L('" jika', '" if'), '') : ''}</div>`).join('')}</div>` : ''}
         ${q.tipe === 'ya_tidak' ? `<div class="lg-block"><div class="lg-title">${esc(L('2 · Lompat berdasarkan jawaban', '2 · Jump based on the answer'))}</div>
           ${[['lompat_ya', L('Jika Ya', 'If Yes')], ['lompat_tidak', L('Jika Tidak', 'If No')]].map(x => `<div class="row" style="gap:6px;margin-bottom:6px"><b class="small" style="width:80px">${esc(x[1])}</b><select class="inp grow" data-yj="${x[0]}"><option value="">${esc(lanjut)}</option>${tj.map(t => `<option value="${esc(t.v)}" ${q[x[0]] === t.v ? 'selected' : ''}>${esc(t.l)}</option>`).join('')}</select></div>`).join('')}</div>` : ''}
-        ${condBlock(q, 'akhiri', i, L('3 · Akhiri survei (skrining) jika', '3 · End the survey (screening) if'), L('Tidak ada. Contoh: akhiri bila umur < 15 tahun.', 'None. Example: end if age < 15 years.'), Engine.normLogika(q.akhiri) ? `<div class="field mt"><label>${esc(L('Pesan penutup', 'Closing message'))}</label><input class="inp" data-akp value="${esc(q.akhiri.pesan || '')}" placeholder="${esc(L('Terima kasih. Survei ini ditujukan untuk …', 'Thank you. This survey is meant for …'))}"></div><label class="switch"><span class="small">${esc(L('Simpan respons dengan status "tidak memenuhi kriteria"', 'Save the response with the status "not eligible"'))}</span><input type="checkbox" data-aks ${q.akhiri.status !== 'selesai' ? 'checked' : ''}></label>` : '')}
+        ${condBlock(q, 'akhiri', i, L('3 · Akhiri survei (skrining) jika', '3 · End the survey (screening) if'), L('Tidak ada. Contoh: akhiri bila umur < 15 tahun.', 'None. Example: end if age < 15 years.'), Engine.normLogika(q.akhiri) ? `<div class="field mt"><label>${esc(L('Pesan penutup', 'Closing message'))}</label><input class="inp" data-akp value="${esc(q.akhiri.pesan || '')}" placeholder="${esc(L('Terima kasih. Survei ini ditujukan untuk ', 'Thank you. This survey is meant for '))}"></div><label class="switch"><span class="small">${esc(L('Simpan respons dengan status "tidak memenuhi kriteria"', 'Save the response with the status "not eligible"'))}</span><input type="checkbox" data-aks ${q.akhiri.status !== 'selesai' ? 'checked' : ''}></label>` : '')}
         ${condBlock(q, 'validasi', i, L('4 · Aturan validasi: jawaban dianggap benar jika', '4 · Validation rule: the answer is valid if'), L('Tidak ada aturan khusus. Contoh: tanggal HPHT ≤ tanggal pengisian.', 'No special rule. Example: date of last period ≤ date filled in.'), Engine.normLogika(q.validasi) ? `<div class="field mt"><label>${esc(L('Pesan bila tidak sesuai', 'Message when invalid'))}</label><input class="inp" data-vp value="${esc(q.validasi.pesan || '')}" placeholder="${esc(L('mis. Tanggal tidak boleh di masa depan', 'e.g. The date cannot be in the future'))}"></div>` : '')}
       </details>`;
     }

@@ -1,4 +1,51 @@
-ARsitu Q: third-party notices / pemberitahuan pihak ketiga
+ARsitu: third-party notices / pemberitahuan pihak ketiga
+Copyright (c) 2026 Anom Harjana & Rita Primayuni. Third-party components remain under their own licences.
+
+== Shared (portal, ARsitu Collect) ==
+- Sora and Inter typefaces (Google Fonts). SIL Open Font License 1.1.
+- Chart.js 4.4.1 (dashboards). Copyright (c) 2014-2024 Chart.js Contributors. MIT License.
+- QRCode.js 1.0.0 (QR codes for public form links). Copyright (c) 2012 davidshimjs. MIT License.
+- Leaflet 1.9.4 (maps). BSD 2-Clause License. Map tiles (c) OpenStreetMap contributors, ODbL.
+- SheetJS Community Edition 0.18.5 (Excel export). Apache License 2.0.
+- Google Identity Services (sign-in), loaded from accounts.google.com.
+- ARsitu Collect's form engine, builder and renderer are adapted from Survey Master by Anom Harjana.
+
+== ARsitu Stats ==
+
+Libraries loaded on demand from public CDNs
+- Leaflet 1.9.4 (interactive maps). Copyright (c) 2010-2023 Volodymyr Agafonkin,
+  (c) 2010-2011 CloudMade. BSD 2-Clause License. https://leafletjs.com
+- SheetJS Community Edition (Excel import). Copyright (c) SheetJS LLC. Apache License 2.0.
+  https://sheetjs.com
+
+Basemap tiles (interactive maps; attribution is shown on the map)
+- OpenStreetMap: (c) OpenStreetMap contributors, Open Database License (ODbL).
+  Tile usage policy: https://operations.osmfoundation.org/policies/tiles/
+- CARTO basemaps (Positron, Voyager, Dark Matter): (c) CARTO, data (c) OpenStreetMap
+  contributors. https://carto.com/attributions
+- Esri World Imagery: Tiles (c) Esri, Maxar, Earthstar Geographics and the GIS User
+  Community. Esri terms of use apply.
+- OpenTopoMap: (c) OpenTopoMap (CC BY-SA 3.0), data (c) OpenStreetMap contributors, SRTM.
+
+Boundary data embedded in the application (simplified)
+- Kabupaten/kota geometry: geoBoundaries IDN ADM2 (Runfola et al., 2020), source
+  Badan Pusat Statistik (BPS), World Food Programme and OCHA ROAP.
+  Licence: Creative Commons Attribution 3.0 IGO (CC BY 3.0 IGO).
+  Changes: simplified with mapshaper, non-administrative features removed,
+  provinces dissolved from kabupaten/kota.
+- Province assignment (38 provinces): "Indonesia GeoJSON & TopoJSON Maps (38 Provinces)"
+  by Deny Herianto. Licence: CC BY 4.0.
+- Region names and codes (Kepmendagri No 300.2.2-2430 Tahun 2025): cahyadsn/wilayah,
+  Copyright (c) 2017-2025 Cahya DSN, MIT License.
+
+Validation references (used only for testing, not distributed)
+- SciPy, statsmodels, lifelines, scikit-learn, pingouin, factor_analyzer,
+  PySAL (esda, libpysal, mapclassify).
+
+Reference: Runfola D. et al. (2020) geoBoundaries: A global database of political
+administrative boundaries. PLoS ONE 15(4): e0231866.
+
+== ARsitu Q ==
 
 Libraries loaded on demand from public CDNs (only when the feature is used)
 - PDF.js 4.x (reading and displaying PDF files). Copyright (c) Mozilla Foundation.

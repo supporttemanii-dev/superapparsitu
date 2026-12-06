@@ -1,17 +1,17 @@
-/* ARsitu Collect — response data helpers: columns, labels, codebook, CSV/Excel export, hand-off to ARsitu Stats and ARsitu Q */
+/* ARsitu Collect: response data helpers: columns, labels, codebook, CSV/Excel export, hand-off to ARsitu Stats and ARsitu Q */
 const Data = (() => {
   const META = ['_uuid', '_dikirim', '_mulai', '_selesai', '_enumerator', '_status', '_perangkat', '_versi_form'];
   const META_L = () => ({ _uuid: 'ID', _dikirim: L('Dikirim', 'Submitted'), _mulai: L('Mulai', 'Started'), _selesai: L('Selesai', 'Finished'), _enumerator: 'Enumerator', _status: 'Status', _perangkat: L('Perangkat', 'Device'), _versi_form: L('Versi formulir', 'Form version') });
   const YA = () => [{ v: '1', l: L('Ya', 'Yes') }, { v: '0', l: L('Tidak', 'No') }];
 
-  // question-level columns, in form order (matrix rows → one column each)
+  // question-level columns, in form order (matrix rows -> one column each)
   function columns(form) {
     const out = [];
     (form.pertanyaan || []).forEach(q => {
       if (q.tipe === 'halaman' || q.tipe === 'catatan') return;
-      if (q.tipe === 'matriks') { (q.baris || []).forEach(b => out.push({ key: q.id + '__' + b.v, q, row: b, label: q.label + ' — ' + b.l })); return; }
+      if (q.tipe === 'matriks') { (q.baris || []).forEach(b => out.push({ key: q.id + '__' + b.v, q, row: b, label: q.label + ': ' + b.l })); return; }
       out.push({ key: q.id, q, label: q.label });
-      if (q.lainnya) out.push({ key: q.id + '_lain', q: { id: q.id + '_lain', tipe: 'teks' }, label: q.label + ' — ' + L('lainnya', 'other') });
+      if (q.lainnya) out.push({ key: q.id + '_lain', q: { id: q.id + '_lain', tipe: 'teks' }, label: q.label + ' (' + L('lainnya', 'other') + ')' });
     });
     return out;
   }
@@ -64,7 +64,7 @@ const Data = (() => {
   function toStats(form, rows) {
     const csv = toCSV(form, rows.filter(r => r._status !== 'tidak_memenuhi'), 'analysis', { meta: false }).replace(/^﻿/, '');
     try { localStorage.setItem('arsitu.handoff.stats', JSON.stringify({ name: form.judul, csv, t: Date.now() })); } catch (e) { UI.toast(L('Data terlalu besar untuk dikirim langsung. Unduh CSV lalu impor di ARsitu Stats.', 'The data is too large to hand over. Download the CSV and import it in ARsitu Stats.'), 'bad'); return; }
-    ARSITU.log('export', 'collect→stats ' + form.judul, 'collect');
+    ARSITU.log('export', 'collect > stats ' + form.judul, 'collect');
     window.open(ARSITU.base + 'stats/', '_blank');
   }
   // open-ended answers (+ attributes) to ARsitu Q as a survey table
@@ -75,7 +75,7 @@ const Data = (() => {
     const use = [{ key: '_uuid', label: 'id' }].concat(attrs).concat(text);
     const csv = [use.map(c => c.key)].concat(rows.map(r => use.map(c => (c.q ? label(c, r[c.key]) : r[c.key])))).map(r => r.map(csvCell).join(',')).join('\r\n');
     try { localStorage.setItem('arsitu.handoff.q', JSON.stringify({ name: form.judul, csv, t: Date.now() })); } catch (e) { UI.toast(L('Data terlalu besar. Unduh CSV lalu impor di ARsitu Q.', 'The data is too large. Download the CSV and import it in ARsitu Q.'), 'bad'); return; }
-    ARSITU.log('export', 'collect→q ' + form.judul, 'collect');
+    ARSITU.log('export', 'collect > q ' + form.judul, 'collect');
     window.open(ARSITU.base + 'q/', '_blank');
   }
   return { META, META_L, columns, options, label, isNumeric, toCSV, codebook, exportFile, toStats, toQ, table };

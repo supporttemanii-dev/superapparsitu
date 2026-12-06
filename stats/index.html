@@ -1,8 +1,8 @@
-<!-- Built by web/build-web.js from src/ — edit the sources, then run: npm run build:web -->
+<!-- Built by web/build-web.js from src/; edit the sources, then run: npm run build:web -->
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta name="description" content="ARsitu Stats — analisis data kuantitatif untuk penelitian kesehatan dan sosial: uji t, ANOVA, chi-square, OR/RR, uji diagnostik, ROC, regresi, Kaplan-Meier, peta. Bahasa Indonesia & English.">
+  <meta name="description" content="ARsitu Stats: analisis data kuantitatif untuk penelitian kesehatan dan sosial: uji t, ANOVA, chi-square, OR/RR, uji diagnostik, ROC, regresi, Kaplan-Meier, peta. Bahasa Indonesia & English.">
   <meta property="og:title" content="ARsitu Stats">
   <meta property="og:image" content="../assets/img/logo-utama.png">
   <meta name="theme-color" content="#0B4F52">
@@ -851,7 +851,7 @@ document.addEventListener('DOMContentLoaded', function () { try { var b = docume
 </script>
 <script>
 /*
- * ARsitu Stats — backend for the stand-alone website (GitHub Pages etc.).
+ * ARsitu Stats: backend for the stand-alone website (GitHub Pages etc.).
  *
  * Provides the same functions as the Apps Script server (src/Code.js):
  *   api_bootstrap, api_listDatasets, api_createDataset, api_appendRows, api_finishDataset,
@@ -881,7 +881,7 @@ document.addEventListener('DOMContentLoaded', function () { try { var b = docume
   function cleanRow(r, n) { var o = new Array(n); for (var j = 0; j < n; j++) { var v = r && r[j] !== undefined && r[j] !== null ? String(r[j]) : ''; o[j] = v.length > 5000 ? v.substring(0, 5000) : v; } return o; }
 
   // =====================================================================
-  // LocalStore — IndexedDB key/value (falls back to memory)
+  // LocalStore: IndexedDB key/value (falls back to memory)
   // =====================================================================
   function KV() {
     var mem = {}, dbp = null;
@@ -976,7 +976,7 @@ document.addEventListener('DOMContentLoaded', function () { try { var b = docume
   }
 
   // =====================================================================
-  // GoogleStore — Google Sheets in the user's Drive (REST API)
+  // GoogleStore: Google Sheets in the user's Drive (REST API)
   // =====================================================================
   var SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets', DRIVE = 'https://www.googleapis.com/drive/v3/files';
   var JSON_COLS = 60, JSON_CHUNK = 45000;
@@ -4454,7 +4454,7 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
       var r = S.tTestPaired(x, y);
       if (o.student) rows.push({ test: t('lbl.pairedT'), stat: r.t, df: r.df, p: r.p, md: r.meanDiff, ci: [r.ciLow, r.ciHigh], es: o.effectSize ? r.cohenD : null });
       if (o.wilcoxon) { var w = S.wilcoxonSigned(x, y); if (w) rows.push({ test: t('lbl.wilcoxon'), stat: w.v, df: null, p: w.p, md: S.median(x.map(function (v, i) { return v - y[i]; })), es: o.effectSize ? w.r : null }); }
-      var res = { title: t('an.ttestPaired'), tables: [{ title: o.var1 + ' – ' + o.var2,
+      var res = { title: t('an.ttestPaired'), tables: [{ title: o.var1 + ' & ' + o.var2,
         cols: [col('test', t('col.test'), 'txt'), col('stat', t('col.statistic')), col('df', t('col.df'), 'int'), col('p', 'p', 'p'), col('md', t('col.meanDiff')), col('ci', t('col.ci95diff'), 'ci'), col('es', t('col.effectSize'))],
         rows: rows, notes: [t('note.paired', { n: rr.length })] }], charts: [], warnings: [] };
       if (o.normality) { var sw = S.shapiroWilk(x.map(function (v, i) { return v - y[i]; })); if (sw) res.tables.push({ title: t('tbl.normalityDiff'), cols: [col('w', 'W'), col('p', 'p', 'p')], rows: [{ w: sw.w, p: sw.p }], notes: [t('note.shapiro')] }); }
@@ -4810,8 +4810,8 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
         var a = o.vars[i], b = o.vars[j], rr = complete(ds, [{ name: a, num: true }, { name: b, num: true }]);
         need(rr.length >= 4, 'err.tooFew');
         var x = numsAt(ds, a, rr), y = numsAt(ds, b, rr);
-        if (o.pearson) { var p = S.pearson(x, y); rows.push({ pair: a + ' – ' + b, method: 'Pearson r', r: p.r, ci: o.ci ? [p.ciLow, p.ciHigh] : null, df: p.df, p: p.p, n: p.n }); corrIp(a, b, 'Pearson r', p.r, p.p, p.n, p.df, true); }
-        if (o.spearman) { var s = S.spearman(x, y); rows.push({ pair: a + ' – ' + b, method: "Spearman ρ", r: s.rho, df: s.df, p: s.p, n: s.n }); corrIp(a, b, 'Spearman ρ', s.rho, s.p, s.n, s.df, false); }
+        if (o.pearson) { var p = S.pearson(x, y); rows.push({ pair: a + ' & ' + b, method: 'Pearson r', r: p.r, ci: o.ci ? [p.ciLow, p.ciHigh] : null, df: p.df, p: p.p, n: p.n }); corrIp(a, b, 'Pearson r', p.r, p.p, p.n, p.df, true); }
+        if (o.spearman) { var s = S.spearman(x, y); rows.push({ pair: a + ' & ' + b, method: "Spearman ρ", r: s.rho, df: s.df, p: s.p, n: s.n }); corrIp(a, b, 'Spearman ρ', s.rho, s.p, s.n, s.df, false); }
         if (o.scatter && o.vars.length <= 4) {
           var lr = S.linearRegression(x.map(function (v) { return [1, v]; }), y, ['', '']);
           res.charts.push({ type: 'scatter', title: a + ' × ' + b, xLabel: a, yLabel: b, points: x.map(function (v, k) { return [v, y[k]]; }), line: lr.error ? null : { a: lr.coefs[0].b, b: lr.coefs[1].b }, r2: lr.error ? undefined : lr.r2 });
@@ -4822,7 +4822,7 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
         ip.text(sg ? 'ip.corr.sig' : 'ip.corr.ns', { a: a, b: b, method: method, r: n3(r), p: pTxt(p), n: n, str: t(strength(r)), dir: t(r >= 0 ? 'dir.pos' : 'dir.neg'), hl: t(r >= 0 ? 'w.higher2' : 'w.lower2') });
         if (sg && isPearson) ip.text('ip.corr.r2', { r2: n3(r * r), pct: F.pct(r * r) });
         nSig += sg ? 1 : 0; nTot++;
-        ip.apa(a + ' – ' + b + ': ' + (isPearson ? 'r' : 'rₛ') + '(' + df + ') = ' + lz(n3(r)) + ', ' + apaP(p));
+        ip.apa(a + ' & ' + b + ': ' + (isPearson ? 'r' : 'rₛ') + '(' + df + ') = ' + lz(n3(r)) + ', ' + apaP(p));
       }
       if (nTot > 1) ip.raw('conclusion', t('ip.corr.concl', { k: nSig, n: nTot }));
       else if (nTot === 1) ip.h0(nSig === 1, nSig ? 'w.assocYes' : 'w.assocNo', { a: o.vars[0], b: o.vars[1] });
@@ -6049,7 +6049,7 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
     'tour.m.analyses.t': 'Tab Analisis', 'tour.m.analyses.d': 'Pilih tab ini untuk melihat menu analisis statistik.',
     'tour.m.menu.t': 'Menu analisis', 'tour.m.menu.d': 'Analisis dikelompokkan per kategori: deskriptif, uji beda, epidemiologi & diagnostik, korelasi & regresi, serta survival. Klik kategori, lalu pilih analisisnya.',
     'tour.m.results.t': 'Panel hasil', 'tour.m.results.d': 'Hasil langsung muncul di sini setiap kali Anda memilih variabel atau mengubah opsi, lengkap dengan tabel, grafik, dan interpretasi otomatis.',
-    'tour.m.lang.t': 'Bahasa', 'tour.m.lang.d': 'Ganti bahasa Indonesia ↔ English kapan saja. Tabel, grafik, dan interpretasi ikut berganti bahasa.',
+    'tour.m.lang.t': 'Bahasa', 'tour.m.lang.d': 'Ganti bahasa Indonesia atau English kapan saja. Tabel, grafik, dan interpretasi ikut berganti bahasa.',
     'tour.m.account.t': 'Penyimpanan data', 'tour.m.account.d': 'Data tersimpan di browser ini, atau di Google Spreadsheet milik Anda sendiri bila masuk dengan Google.',
     'tour.m.help.t': 'Butuh bantuan?', 'tour.m.help.d': 'Klik tombol ini untuk mengulang tur. Selamat menganalisis!',
     'tour.r.title.t': 'Judul bisa diubah', 'tour.r.title.d': 'Klik judul analisis, judul tabel, atau teks lain yang bergaris saat disorot untuk mengubahnya. Tekan Enter untuk menyimpan.',
@@ -11170,7 +11170,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PJS;
     var words = String(label || '').split(/\s+/), lines = [], cur = '';
     words.forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (textW(t, size) > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
     if (cur) lines.push(cur);
-    if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] += '…'; }
+    if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] += '...'; }
     return lines.length ? lines : [''];
   }
   // geometry of a node (size computed from its label unless given)
@@ -12678,8 +12678,8 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
       if (o.pearson) code.push('pr <- cor.test(x$' + bt(a) + ', x$' + bt(b) + ', method = "pearson"); print(pr)');
       if (o.spearman) code.push('sr <- cor.test(x$' + bt(a) + ', x$' + bt(b) + ', method = "spearman", exact = FALSE); print(sr)');
       if (o.scatter) code.push('plot(x$' + bt(a) + ', x$' + bt(b) + ', xlab = ' + q(a) + ', ylab = ' + q(b) + ', pch = 19, col = "#4a7fb5"); abline(lm(x$' + bt(b) + ' ~ x$' + bt(a) + '), col = "red")');
-      c.step(L('Korelasi ', 'Correlation ') + a + ' – ' + b, code);
-      var pr = c.row(['pair', 'method', 'r'], { pair: a + ' – ' + b, method: 'Pearson r' }), sr = c.row(['pair', 'method', 'r'], { pair: a + ' – ' + b, method: 'Spearman ρ' });
+      c.step(L('Korelasi ', 'Correlation ') + a + ' & ' + b, code);
+      var pr = c.row(['pair', 'method', 'r'], { pair: a + ' & ' + b, method: 'Pearson r' }), sr = c.row(['pair', 'method', 'r'], { pair: a + ' & ' + b, method: 'Spearman ρ' });
       if (pr) c.chk(a + '–' + b + ': r', 'pr$estimate', pr.r).chk(a + '–' + b + ': p', 'pr$p.value', pr.p);
       if (pr && pr.ci) c.chk(a + '–' + b + ': IK95 bawah', 'pr$conf.int[1]', pr.ci[0]);
       if (sr) c.chk(a + '–' + b + ': rho', 'sr$estimate', sr.r).chk(a + '–' + b + ': p (Spearman)', 'sr$p.value', sr.p);

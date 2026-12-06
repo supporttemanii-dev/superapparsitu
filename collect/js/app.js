@@ -1,5 +1,5 @@
 /*
- * ARsitu Collect — application shell and screens.
+ * ARsitu Collect: application shell and screens.
  * Routes: #/ projects · #/p/<id>/<tab> project workspace · #/p/<id>/edit/<formId|new> form builder
  *         #/p/<id>/isi/<formId> fill in (team) · #/f/<id>/<formId> public link · #/antrean offline queue
  * Copyright (c) 2026 Anom Harjana & Rita Primayuni (ARsitu).
@@ -90,7 +90,7 @@ const App = (() => {
     S.projects = j.projects || []; S.limits = j.limits;
     const lim = j.limits || {}, own = S.projects.filter(p => p.role === 'owner').length, full = own >= (lim.projects || 1);
     const body = $('#hBody');
-    body.innerHTML = `${j._offline ? `<div class="chip warn mb">${esc(L('Offline — menampilkan data tersimpan ', 'Offline — showing saved data from ')) + esc(fmt.dt(j._offline))}</div>` : ''}
+    body.innerHTML = `${j._offline ? `<div class="chip warn mb">${esc(L('Offline: menampilkan data tersimpan ', 'Offline: showing saved data from ')) + esc(fmt.dt(j._offline))}</div>` : ''}
       <div class="row wrap" style="justify-content:space-between;margin-bottom:12px"><div class="small muted">${esc(lim.premium ? L('ARsitu Collect Premium', 'ARsitu Collect Premium') : L('Paket Gratis', 'Free plan'))} · ${esc(L('proyek milik Anda: ', 'your projects: '))}${own}/${lim.projects || 1} · ${esc(L('formulir/proyek: ', 'forms/project: '))}${lim.forms || 1} · ${esc(L('anggota/proyek: ', 'members/project: '))}${lim.members || 50}</div>
       <button class="btn" id="hNew" ${full ? 'disabled' : ''}>${I('plus')} ${esc(L('Proyek baru', 'New project'))}</button></div>
       ${full && !lim.premium ? upgradeBox(L('Batas proyek paket Gratis tercapai', 'Free plan project limit reached')) : ''}
@@ -128,7 +128,7 @@ const App = (() => {
     try { const on = document.querySelector('.ptabs a.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* ignore */ }
     const body = $('#pBody');
     if (!p.connector && tab !== 'pengaturan' && tab !== 'tim') {
-      body.innerHTML = p.role === 'owner' ? `<div class="card">${esc(L('Hubungkan dulu penyimpanan data proyek (Konektor Data).', 'Connect the project data storage (Data Connector) first.'))} <a href="#/p/${esc(p.id)}/pengaturan">${esc(L('Buka Pengaturan →', 'Open Settings →'))}</a></div>`
+      body.innerHTML = p.role === 'owner' ? `<div class="card">${esc(L('Hubungkan dulu penyimpanan data proyek (Konektor Data).', 'Connect the project data storage (Data Connector) first.'))} <a href="#/p/${esc(p.id)}/pengaturan">${esc(L('Buka Pengaturan', 'Open Settings'))}</a></div>`
         : UI.empty(L('Koordinator proyek belum menghubungkan penyimpanan data. Coba lagi nanti.', 'The project coordinator has not connected the data storage yet. Try again later.'), 'lock');
       return;
     }
@@ -159,7 +159,7 @@ const App = (() => {
     const forms = await getForms();
     if (!forms.length) { body.innerHTML = UI.empty(L('Belum ada formulir. Buat formulir di tab Formulir.', 'No forms yet. Create one in the Forms tab.'), 'chart'); return; }
     const fid = S.dataUi.form && forms.some(f => f.id === S.dataUi.form) ? S.dataUi.form : forms[0].id; S.dataUi.form = fid;
-    body.innerHTML = `<div class="row wrap" style="gap:10px">${formPicker(forms, fid, 'dfSel')}<span class="small muted" id="dfInfo"></span></div><div id="dfBody" class="mt">${UI.loader(L('Memuat respons…', 'Loading responses…'))}</div>`;
+    body.innerHTML = `<div class="row wrap" style="gap:10px">${formPicker(forms, fid, 'dfSel')}<span class="small muted" id="dfInfo"></span></div><div id="dfBody" class="mt">${UI.loader(L('Memuat respons', 'Loading responses'))}</div>`;
     $('#dfSel', body).onchange = e => { S.dataUi.form = e.target.value; tabDashboard(body); };
     const form = forms.find(f => f.id === fid), rows = await getResponses(fid);
     S.dash[fid] = S.dash[fid] || {};
@@ -173,7 +173,7 @@ const App = (() => {
     try { const j = await API.conn(S.project, 'summary'); (j.forms || []).forEach(f => { info[f.id] = f; }); } catch (e) { /* offline: no counts */ }
     const lim = S.formLimits || {}, full = can('manageForms') && forms.length >= (lim.forms || 1);
     const pub = S.project.publicFill;
-    body.innerHTML = `${S.formsOffline ? `<div class="chip warn">${esc(L('Offline — formulir tersimpan di perangkat dipakai', 'Offline — using forms saved on this device'))}</div>` : ''}
+    body.innerHTML = `${S.formsOffline ? `<div class="chip warn">${esc(L('Offline: memakai formulir yang tersimpan di perangkat', 'Offline: using forms saved on this device'))}</div>` : ''}
       ${can('manageForms') ? `<div class="row wrap" style="justify-content:space-between"><div class="small muted">${forms.length}/${lim.forms || 1} ${esc(L('formulir', 'forms'))}${lim.premium ? '' : ' · ' + esc(L('paket Gratis', 'Free plan'))}</div><button class="btn" id="fNew" ${full ? 'disabled' : ''}>${I('plus')} ${esc(L('Formulir baru', 'New form'))}</button></div>${full && !lim.premium ? upgradeBox(L('Batas formulir paket Gratis tercapai', 'Free plan form limit reached')) : ''}` : `<p class="small muted">${esc(L('Formulir aktif di proyek ini. Formulir tersimpan di perangkat, jadi bisa diisi tanpa sinyal.', 'Active forms in this project. They are saved on this device, so you can fill them in without signal.'))}</p>`}
       <div class="list mt">${forms.map(f => { const n = info[f.id] ? info[f.id].total : null; return `<div class="li form-li">
         <div class="grow"><b>${esc(f.judul)}</b><div class="small muted">${esc(L('versi ', 'version ')) + f.versi} · ${(f.pertanyaan || []).filter(q => !Engine.NON_INPUT[q.tipe]).length} ${esc(L('pertanyaan', 'questions'))}${n !== null ? ' · ' + fmt.n(n) + ' ' + esc(S.project.role === 'enumerator' ? L('respons saya', 'my responses') : L('respons', 'responses')) : ''}</div>
@@ -196,7 +196,7 @@ const App = (() => {
     const s = UI.sheet(`<p class="small muted" style="margin-top:0">${esc(L('Siapa pun yang membuka tautan ini dapat mengisi tanpa login.', 'Anyone with this link can answer without signing in.'))}</p>
       <div class="row"><input class="inp grow" readonly value="${esc(url)}"><button class="btn" id="sCopy">${I('copy')}</button></div>
       <div class="qr-box mt" id="sQr"></div>
-      <div class="row mt" style="flex-wrap:wrap"><a class="btn line" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(f.judul + ' — ' + url)}">${I('wa')} WhatsApp</a><a class="btn line" target="_blank" rel="noopener" href="${esc(url)}">${I('eye')} ${esc(L('Buka', 'Open'))}</a><button class="btn line" id="sDl">${I('dl')} ${esc(L('Unduh QR', 'Download QR'))}</button></div>`, { title: L('Bagikan formulir', 'Share the form') });
+      <div class="row mt" style="flex-wrap:wrap"><a class="btn line" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(f.judul + ': ' + url)}">${I('wa')} WhatsApp</a><a class="btn line" target="_blank" rel="noopener" href="${esc(url)}">${I('eye')} ${esc(L('Buka', 'Open'))}</a><button class="btn line" id="sDl">${I('dl')} ${esc(L('Unduh QR', 'Download QR'))}</button></div>`, { title: L('Bagikan formulir', 'Share the form') });
     $('#sCopy', s).onclick = () => UI.copy(url);
     try { await Lib.qr(); new QRCode($('#sQr', s), { text: url, width: 200, height: 200, colorDark: '#0B2A2C', colorLight: '#ffffff' }); } catch (e) { $('#sQr', s).textContent = e.message; }
     $('#sDl', s).onclick = () => { const c = $('#sQr canvas', s) || $('#sQr img', s); if (!c) return; const a = document.createElement('a'); a.href = c.toDataURL ? c.toDataURL('image/png') : c.src; a.download = 'QR_' + f.judul.replace(/\W+/g, '_') + '.png'; a.click(); };
@@ -211,11 +211,11 @@ const App = (() => {
     body.innerHTML = `<div class="row wrap" style="gap:10px">${formPicker(forms, U.form, 'tSel')}<span class="grow"></span>
         <div class="seg sm" style="flex:none"><button data-m="label" class="${U.mode === 'label' ? 'on' : ''}">${esc(L('Label', 'Labels'))}</button><button data-m="code" class="${U.mode === 'code' ? 'on' : ''}">${esc(L('Kode', 'Codes'))}</button></div>
         <button class="btn sm line" id="tRe">${I('refresh')}</button></div>
-      <div class="row wrap mt" style="gap:8px"><input class="inp" id="tQ" placeholder="${esc(L('Cari…', 'Search…'))}" value="${esc(U.q)}" style="max-width:260px">
+      <div class="row wrap mt" style="gap:8px"><input class="inp" id="tQ" placeholder="${esc(L('Cari', 'Search'))}" value="${esc(U.q)}" style="max-width:260px">
         <span class="grow"></span>
         <button class="btn sm line" data-x="csv">CSV</button><button class="btn sm line" data-x="csv-label">CSV (label)</button><button class="btn sm line" data-x="xlsx">Excel</button>
         <button class="btn sm" id="tStats">${I('stats')} ${esc(L('Analisis di Stats', 'Analyse in Stats'))}</button><button class="btn sm gold" id="tQ2">${I('quote')} ${esc(L('Teks ke Q', 'Text to Q'))}</button></div>
-      <div id="tBody" class="mt">${UI.loader(L('Memuat respons…', 'Loading responses…'))}</div>`;
+      <div id="tBody" class="mt">${UI.loader(L('Memuat respons', 'Loading responses'))}</div>`;
     $('#tSel', body).onchange = e => { U.form = e.target.value; U.page = 0; tabData(body); };
     $$('[data-m]', body).forEach(b => b.onclick = () => { U.mode = b.dataset.m; tabData(body); });
     $('#tRe', body).onclick = async () => { await getResponses(U.form, true); tabData(body); };
@@ -273,7 +273,7 @@ const App = (() => {
         ${pct !== null ? `<div class="pbar" title="${t.done}/${t.target}"><i style="width:${pct}%"></i></div><div class="small muted">${fmt.n(t.done)} / ${fmt.n(t.target)}</div>` : ''}
         <div class="tk-f small"><span class="avatar xs">${esc(who(t.pic).charAt(0).toUpperCase())}</span><span class="grow muted">${esc(who(t.pic))}</span>${t.due ? `<span class="${late ? 'late' : 'muted'}">${I('cal')} ${esc(fmt.date(t.due))}</span>` : ''}</div></div>`; };
     body.innerHTML = `<div class="row wrap" style="justify-content:space-between"><div class="small muted">${esc(mine ? L('Tugas Anda dapat diperbarui status dan capaiannya.', 'You can update the status and progress of your own tasks.') : L('Seret kartu antar kolom untuk memindahkan tugas.', 'Drag cards between columns to move tasks.'))}</div>${can('tasks') ? `<button class="btn" id="tkNew">${I('plus')} ${esc(L('Tugas baru', 'New task'))}</button>` : ''}</div>
-      <div class="kanban mt">${STATUS().map(s => { const ts = list.filter(t => (t.status || 'todo') === s[0]); return `<div class="kb-col" data-col="${s[0]}"><div class="kb-h"><span class="kb-dot s-${s[0]}"></span>${esc(s[1])}<span class="kb-n">${ts.length}</span></div><div class="kb-list">${ts.map(card).join('') || '<div class="kb-empty">—</div>'}</div>${s[0] === 'todo' && can('tasks') ? `<button class="kb-add" data-add>${I('plus')} ${esc(L('Tambah tugas', 'Add task'))}</button>` : ''}</div>`; }).join('')}</div>`;
+      <div class="kanban mt">${STATUS().map(s => { const ts = list.filter(t => (t.status || 'todo') === s[0]); return `<div class="kb-col" data-col="${s[0]}"><div class="kb-h"><span class="kb-dot s-${s[0]}"></span>${esc(s[1])}<span class="kb-n">${ts.length}</span></div><div class="kb-list">${ts.map(card).join('') || '<div class="kb-empty">-</div>'}</div>${s[0] === 'todo' && can('tasks') ? `<button class="kb-add" data-add>${I('plus')} ${esc(L('Tambah tugas', 'Add task'))}</button>` : ''}</div>`; }).join('')}</div>`;
     const reload = () => tabTasks(body);
     const nb = $('#tkNew', body); if (nb) nb.onclick = () => editTask(null, reload);
     $$('[data-add]', body).forEach(b => b.onclick = () => editTask(null, reload));
@@ -305,11 +305,11 @@ const App = (() => {
       <div class="field"><label>${esc(L('Deskripsi', 'Description'))}</label><textarea class="inp" name="description" rows="3" ${dis}>${esc(t.description)}</textarea></div>
       <div class="row"><div class="field grow"><label>Status</label><select class="inp" name="status">${STATUS().map(x => `<option value="${x[0]}" ${t.status === x[0] ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>
         <div class="field grow"><label>${esc(L('Prioritas', 'Priority'))}</label><select class="inp" name="priority" ${dis}>${[['rendah', L('Rendah', 'Low')], ['sedang', L('Sedang', 'Medium')], ['tinggi', L('Tinggi', 'High')]].map(x => `<option value="${x[0]}" ${t.priority === x[0] ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div></div>
-      <div class="row"><div class="field grow"><label>${esc(L('Penanggung jawab (PIC)', 'Owner (PIC)'))}</label><select class="inp" name="pic" ${dis}><option value="">—</option>${members.map(m => `<option value="${esc(m.email)}" ${t.pic === m.email ? 'selected' : ''}>${esc((m.name || m.email) + ' · ' + (ROLE()[m.role] || m.role))}</option>`).join('')}</select></div>
+      <div class="row"><div class="field grow"><label>${esc(L('Penanggung jawab (PIC)', 'Owner (PIC)'))}</label><select class="inp" name="pic" ${dis}><option value="">${esc(L('(pilih)', '(choose)'))}</option>${members.map(m => `<option value="${esc(m.email)}" ${t.pic === m.email ? 'selected' : ''}>${esc((m.name || m.email) + ' · ' + (ROLE()[m.role] || m.role))}</option>`).join('')}</select></div>
         <div class="field grow"><label>${esc(L('Tenggat', 'Due date'))}</label><input class="inp" type="date" name="due" value="${esc(t.due)}" ${dis}></div></div>
       <div class="row"><div class="field grow"><label>${esc(L('Target (mis. jumlah responden)', 'Target (e.g. respondents)'))}</label><input class="inp" type="number" min="0" name="target" value="${esc(t.target || '')}" ${dis}></div>
         <div class="field grow"><label>${esc(L('Capaian', 'Progress'))}</label><input class="inp" type="number" min="0" name="done" value="${esc(t.done || '')}"></div></div>
-      <div class="field"><label>${esc(L('Formulir terkait', 'Related form'))}</label><select class="inp" name="formId" ${dis}><option value="">—</option>${forms.map(f => `<option value="${esc(f.id)}" ${t.formId === f.id ? 'selected' : ''}>${esc(f.judul)}</option>`).join('')}</select></div>
+      <div class="field"><label>${esc(L('Formulir terkait', 'Related form'))}</label><select class="inp" name="formId" ${dis}><option value="">${esc(L('(pilih)', '(choose)'))}</option>${forms.map(f => `<option value="${esc(f.id)}" ${t.formId === f.id ? 'selected' : ''}>${esc(f.judul)}</option>`).join('')}</select></div>
       <div class="row mt">${!nt && full ? `<button type="button" class="btn danger line" id="tkDel">${I('trash')}</button>` : ''}<span class="grow"></span><button class="btn">${esc(L('Simpan', 'Save'))}</button></div></form>`, { title: nt ? L('Tugas baru', 'New task') : L('Ubah tugas', 'Edit task') });
     $('#tkF', s).onsubmit = async e => {
       e.preventDefault(); const fd = new FormData(e.target), o = Object.assign({}, t);
@@ -375,7 +375,7 @@ const App = (() => {
   // ---------------------------------------------------------------- Data Connector: automatic installer + manual fallback
   const GOOGLE_STEPS = () => [
     L('Pilih akun Google yang akan menyimpan data proyek.', 'Choose the Google account that will keep the project data.'),
-    L('Bila muncul "Google belum memverifikasi aplikasi ini", klik Lanjutan › Buka … (tidak aman). Ini skrip milik Anda sendiri.', 'If "Google hasn\'t verified this app" appears, click Advanced › Go to … (unsafe). The script is your own.'),
+    L('Bila muncul "Google belum memverifikasi aplikasi ini", klik Lanjutan > Buka ... (tidak aman). Ini skrip milik Anda sendiri.', 'If "Google hasn\'t verified this app" appears, click Advanced > Go to ... (unsafe). The script is your own.'),
     L('Klik Izinkan. Halaman "Konektor Data siap ✓" muncul; tutup tab itu.', 'Click Allow. A "Connector ready ✓" page appears; close that tab.')
   ];
   function wizard(el, tpl, done) {
@@ -384,10 +384,10 @@ const App = (() => {
     const st = { folder: null, apiOn: false, busy: false, res: saved, cancelled: false };
     ARSITU.preloadGoogle();
     const manualHtml = `<ol class="wiz">
-      <li><b>${esc(L('Salin template spreadsheet', 'Copy the spreadsheet template'))}</b><div class="small muted">${esc(L('Buat salinan (File › Buat salinan) dengan akun Google yang akan menyimpan data.', 'Make a copy (File › Make a copy) with the Google account that will keep the data.'))}</div>${tpl ? `<a class="btn sm line mt" target="_blank" rel="noopener" href="${esc(tpl)}">${I('copy')} ${esc(L('Salin template', 'Copy the template'))}</a>` : `<div class="small err">${esc(L('Admin belum mengisi collectTemplateUrl di config.js.', 'The admin has not set collectTemplateUrl in config.js.'))}</div>`}</li>
-      <li><b>${esc(L('Siapkan konektor', 'Prepare the connector'))}</b><div class="small muted">${esc(L('Muat ulang spreadsheet salinan › menu ARsitu › 1. Siapkan konektor › izinkan akses.', 'Reload your copy › ARsitu menu › 1. Siapkan konektor › allow access.'))}</div></li>
-      <li><b>${esc(L('Terbitkan sebagai aplikasi web', 'Deploy as a web app'))}</b><div class="small muted">${esc(L('Ekstensi › Apps Script › Terapkan › Deployment baru › Aplikasi web. Jalankan sebagai: Saya. Akses: Siapa saja. Terapkan, lalu salin URL (berakhiran /exec).', 'Extensions › Apps Script › Deploy › New deployment › Web app. Execute as: Me. Access: Anyone. Deploy, then copy the URL (ending in /exec).'))}</div></li>
-      <li><b>${esc(L('Tempel URL dan hubungkan', 'Paste the URL and connect'))}</b><form id="wzF" class="row mt" style="gap:8px;flex-wrap:wrap"><input class="inp grow" name="url" required placeholder="https://script.google.com/macros/s/…/exec" style="min-width:240px"><button class="btn sm">${I('link')} ${esc(L('Hubungkan', 'Connect'))}</button></form></li></ol>`;
+      <li><b>${esc(L('Salin template spreadsheet', 'Copy the spreadsheet template'))}</b><div class="small muted">${esc(L('Buat salinan (File > Buat salinan) dengan akun Google yang akan menyimpan data.', 'Make a copy (File > Make a copy) with the Google account that will keep the data.'))}</div>${tpl ? `<a class="btn sm line mt" target="_blank" rel="noopener" href="${esc(tpl)}">${I('copy')} ${esc(L('Salin template', 'Copy the template'))}</a>` : `<div class="small err">${esc(L('Admin belum mengisi collectTemplateUrl di config.js.', 'The admin has not set collectTemplateUrl in config.js.'))}</div>`}</li>
+      <li><b>${esc(L('Siapkan konektor', 'Prepare the connector'))}</b><div class="small muted">${esc(L('Muat ulang spreadsheet salinan > menu ARsitu > 1. Siapkan konektor > izinkan akses.', 'Reload your copy > ARsitu menu > 1. Siapkan konektor > allow access.'))}</div></li>
+      <li><b>${esc(L('Terbitkan sebagai aplikasi web', 'Deploy as a web app'))}</b><div class="small muted">${esc(L('Ekstensi > Apps Script > Terapkan > Deployment baru > Aplikasi web. Jalankan sebagai: Saya. Akses: Siapa saja. Terapkan, lalu salin URL (berakhiran /exec).', 'Extensions > Apps Script > Deploy > New deployment > Web app. Execute as: Me. Access: Anyone. Deploy, then copy the URL (ending in /exec).'))}</div></li>
+      <li><b>${esc(L('Tempel URL dan hubungkan', 'Paste the URL and connect'))}</b><form id="wzF" class="row mt" style="gap:8px;flex-wrap:wrap"><input class="inp grow" name="url" required placeholder="https://script.google.com/macros/s/.../exec" style="min-width:240px"><button class="btn sm">${I('link')} ${esc(L('Hubungkan', 'Connect'))}</button></form></li></ol>`;
     function draw() {
       const authStage = !!st.res;
       el.innerHTML = (auto ? `<div class="auto-box">
@@ -440,16 +440,16 @@ const App = (() => {
       const url = st.res.url;
       window.open(url + (url.indexOf('?') < 0 ? '?' : '&') + 'setup=1', '_blank');
       const w = $('#wzWait', el); st.cancelled = false;
-      w.innerHTML = UI.loader(L('Menunggu Anda menyelesaikan jendela Google…', 'Waiting for you to finish the Google window…'));
+      w.innerHTML = UI.loader(L('Menunggu Anda menyelesaikan jendela Google', 'Waiting for you to finish the Google window'));
       const ok = await Installer.waitReady(url, 600000, () => st.cancelled || !document.body.contains(el));
-      if (!ok) { if (document.body.contains(el)) w.innerHTML = `<div class="err">${esc(ARSITU.errText(new Error('AUTH_PENDING')))} <a target="_blank" rel="noopener" href="https://script.google.com/d/${esc(st.res.scriptId)}/edit">${esc(L('Atau buka editor skrip', 'Or open the script editor'))}</a> ${esc(L('› pilih fungsi siapkanKonektor › Jalankan › Izinkan, lalu klik lagi tombol di atas.', '› choose siapkanKonektor › Run › Allow, then click the button above again.'))}</div>`; return; }
-      w.innerHTML = UI.loader(L('Menghubungkan ke proyek…', 'Linking to the project…'));
+      if (!ok) { if (document.body.contains(el)) w.innerHTML = `<div class="err">${esc(ARSITU.errText(new Error('AUTH_PENDING')))} <a target="_blank" rel="noopener" href="https://script.google.com/d/${esc(st.res.scriptId)}/edit">${esc(L('Atau buka editor skrip', 'Or open the script editor'))}</a> ${esc(L('> pilih fungsi siapkanKonektor > Jalankan > Izinkan, lalu klik lagi tombol di atas.', '> choose siapkanKonektor > Run > Allow, then click the button above again.'))}</div>`; return; }
+      w.innerHTML = UI.loader(L('Menghubungkan ke proyek', 'Linking to the project'));
       await link(url, null);
       localStorage.removeItem('arsitu.install.' + p.id);
     }
     async function link(url, btn) {
       if (btn) btn.disabled = true;
-      msg(''); const m = $('#wzMsg', el); m.innerHTML = UI.loader(L('Menghubungkan…', 'Connecting…'));
+      msg(''); const m = $('#wzMsg', el); m.innerHTML = UI.loader(L('Menghubungkan', 'Connecting'));
       try {
         const b = await API.conn({ id: p.id, connector: url }, 'bind');
         const r = await API.central('projectUpdate', { id: p.id, connector: url });
@@ -467,17 +467,17 @@ const App = (() => {
       <h4>${esc(L('A. Pemasangan otomatis', 'A. Automatic setup'))}</h4><ol>
         <li>${esc(L('Masuk ke ARsitu dengan akun Google, atau pastikan Anda punya akun Google untuk menyimpan data.', 'Sign in to ARsitu with Google, or have a Google account ready to keep the data.'))}</li>
         <li>${esc(L('Buka ', 'Open '))}<a href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">script.google.com/home/usersettings</a>${esc(L(' dan aktifkan "Google Apps Script API". Cukup sekali untuk akun Google itu.', ' and turn on "Google Apps Script API". Once per Google account.'))}</li>
-        <li>${esc(L('Kembali ke Collect › proyek › Pengaturan › klik "Pasang konektor otomatis". Di jendela Google, pilih akun dan centang semua izin.', 'Back in Collect › project › Settings › click "Install the connector automatically". In the Google window, choose the account and tick every permission.'))}</li>
-        <li>${esc(L('Klik "Izinkan konektor". Di jendela baru: pilih akun › (bila muncul peringatan) Lanjutan › Buka … (tidak aman) › Izinkan › tutup tab "Konektor Data siap ✓".', 'Click "Authorise connector". In the new window: choose the account › (if warned) Advanced › Go to … (unsafe) › Allow › close the "Connector ready ✓" tab.'))}</li>
+        <li>${esc(L('Kembali ke Collect > proyek > Pengaturan > klik "Pasang konektor otomatis". Di jendela Google, pilih akun dan centang semua izin.', 'Back in Collect > project > Settings > click "Install the connector automatically". In the Google window, choose the account and tick every permission.'))}</li>
+        <li>${esc(L('Klik "Izinkan konektor". Di jendela baru: pilih akun > (bila muncul peringatan) Lanjutan > Buka ... (tidak aman) > Izinkan > tutup tab "Konektor Data siap ✓".', 'Click "Authorise connector". In the new window: choose the account > (if warned) Advanced > Go to ... (unsafe) > Allow > close the "Connector ready ✓" tab.'))}</li>
         <li>${esc(L('ARsitu menyelesaikan sambungan otomatis. Status berubah menjadi "Terhubung".', 'ARsitu finishes the link automatically. The status changes to "Connected".'))}</li></ol>
       <h4>${esc(L('Hasilnya di Drive Anda', 'What you get in your Drive'))}</h4><ul>
         <li>${esc(L('Folder "ARsitu Collect / <nama proyek>" berisi spreadsheet data (lembar formulir, tugas, log, data_<id> per formulir) dan folder berkas untuk foto & tanda tangan.', 'A folder "ARsitu Collect / <project name>" with the data spreadsheet (sheets for forms, tasks, log, data_<id> per form) and a files folder for photos & signatures.'))}</li>
         <li>${esc(L('Folder boleh dipindah atau diganti nama; konektor tetap berjalan. Jangan menghapus spreadsheet atau mengganti nama lembarnya.', 'You may move or rename the folder; the connector keeps working. Do not delete the spreadsheet or rename its sheets.'))}</li></ul>
-      <h4>${esc(L('B. Cara manual', 'B. Manual method'))}</h4><p class="small">${esc(L('Pakai bila pemasangan otomatis tidak tersedia (mis. akun Google Workspace kantor memblokir Apps Script API): salin template › menu ARsitu › Siapkan konektor › Terapkan sebagai Aplikasi web (Saya / Siapa saja) › tempel URL /exec › Hubungkan.', 'Use it when automatic setup is unavailable (e.g. a work Google Workspace blocks the Apps Script API): copy the template › ARsitu menu › Siapkan konektor › Deploy as Web app (Me / Anyone) › paste the /exec URL › Connect.'))}</p>
+      <h4>${esc(L('B. Cara manual', 'B. Manual method'))}</h4><p class="small">${esc(L('Pakai bila pemasangan otomatis tidak tersedia (mis. akun Google Workspace kantor memblokir Apps Script API): salin template > menu ARsitu > Siapkan konektor > Terapkan sebagai Aplikasi web (Saya / Siapa saja) > tempel URL /exec > Hubungkan.', 'Use it when automatic setup is unavailable (e.g. a work Google Workspace blocks the Apps Script API): copy the template > ARsitu menu > Siapkan konektor > Deploy as Web app (Me / Anyone) > paste the /exec URL > Connect.'))}</p>
       <h4>${esc(L('Pemecahan masalah', 'Troubleshooting'))}</h4><table class="tbl small">
         <tr><td><b>${esc(L('"Apps Script API belum aktif"', '"Apps Script API is not on"'))}</b></td><td>${esc(L('Aktifkan di script.google.com/home/usersettings, tunggu 1–2 menit, lalu ulangi.', 'Turn it on at script.google.com/home/usersettings, wait 1–2 minutes, then retry.'))}</td></tr>
         <tr><td><b>${esc(L('Jendela Google tidak muncul', 'The Google window does not open'))}</b></td><td>${esc(L('Izinkan pop-up untuk situs ini di browser, lalu klik tombolnya lagi.', 'Allow pop-ups for this site in the browser, then click the button again.'))}</td></tr>
-        <tr><td><b>${esc(L('Menunggu terlalu lama', 'Waiting too long'))}</b></td><td>${esc(L('Pastikan Anda menekan Izinkan di jendela Google. Alternatif: buka editor skrip › jalankan siapkanKonektor › Izinkan.', 'Make sure you pressed Allow in the Google window. Alternatively: open the script editor › run siapkanKonektor › Allow.'))}</td></tr>
+        <tr><td><b>${esc(L('Menunggu terlalu lama', 'Waiting too long'))}</b></td><td>${esc(L('Pastikan Anda menekan Izinkan di jendela Google. Alternatif: buka editor skrip > jalankan siapkanKonektor > Izinkan.', 'Make sure you pressed Allow in the Google window. Alternatively: open the script editor > run siapkanKonektor > Allow.'))}</td></tr>
         <tr><td><b>${esc(L('Akun kantor/kampus (Workspace)', 'Work/school account (Workspace)'))}</b></td><td>${esc(L('Admin domain mungkin melarang aplikasi web "Siapa saja" atau Apps Script API. Pakai akun Gmail pribadi, atau minta admin TI mengizinkannya.', 'The domain admin may block "Anyone" web apps or the Apps Script API. Use a personal Gmail account, or ask IT to allow it.'))}</td></tr>
         <tr><td><b>${esc(L('Ingin memindah data ke akun lain', 'Moving data to another account'))}</b></td><td>${esc(L('Pasang ulang konektor dengan akun baru (proyek tetap sama). Data lama tetap di spreadsheet lama.', 'Reinstall the connector with the new account (same project). Old data stays in the old spreadsheet.'))}</td></tr></table>
     </div>`, { title: L('Panduan Konektor Data', 'Data Connector guide'), wide: true });
@@ -509,7 +509,7 @@ const App = (() => {
   }
   async function publicFill(pid, fid) {
     document.body.classList.add('filling');
-    app().innerHTML = UI.loader(L('Membuka formulir…', 'Opening the form…'));
+    app().innerHTML = UI.loader(L('Membuka formulir', 'Opening the form'));
     const key = 'pub_' + pid + '_' + fid;
     let project, form;
     try {

@@ -1,4 +1,4 @@
-/* ARsitu Collect — interactive dashboard for one form: KPIs, daily progress, enumerators, per-question charts and a map */
+/* ARsitu Collect: interactive dashboard for one form: KPIs, daily progress, enumerators, per-question charts and a map */
 const Dashboard = (() => {
   const PAL = ['#0E8C86', '#B8842F', '#0B4F52', '#5FB3AE', '#D9B571', '#2C6E70', '#8CCBC7', '#7A5A22', '#0B2A2C', '#A9D9D5'];
   let charts = [], map = null;

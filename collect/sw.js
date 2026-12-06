@@ -1,5 +1,5 @@
 /* ARsitu Collect service worker: the app shell works offline; answers wait in IndexedDB (see js/api.js). */
-const CACHE = 'arsitu-collect-v1.1.1';
+const CACHE = 'arsitu-collect-v1.1.2';
 const SHELL = ['./', 'index.html', 'manifest.json', 'css/collect.css', 'js/ui.js', 'js/store.js', 'js/engine.js', 'js/templates.js', 'js/renderer.js', 'js/builder.js', 'js/api.js', 'js/installer.js', 'js/data.js', 'js/dashboard.js', 'js/app.js',
   '../config.js', '../assets/js/arsitu.js', '../assets/css/arsitu.css', '../assets/img/logo-lambang.png', '../assets/img/logo-bertumpuk.png', '../assets/img/logo-utama.png', '../assets/img/favicon-32.png', '../assets/img/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

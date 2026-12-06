@@ -4,6 +4,8 @@
 
 **DOI Zenodo:** [10.5281/zenodo.24861373](https://doi.org/10.5281/zenodo.24861373). DOI dan tautan Zenodo diisi di `config.js` (kunci baru `doi` dan `zenodoUrl`; kunci lain tidak diubah) lalu tampil di dialog Kutip dan Tentang ARsitu Stats dan ARsitu Q (APA, Vancouver, Harvard, IEEE, BibTeX, RIS memakai DOI dan penerbit Zenodo) serta di kaki portal.
 
+**Video tutorial:** bagian "Video tutorial" di halaman utama (di bawah Cara kerja), tautan "Tutorial" di menu atas dan "Video tutorial" di footer. Video tampil sebagai sampul dengan tombol putar; pemutar YouTube (youtube-nocookie.com) baru dimuat setelah tombol putar ditekan. ID video diatur di `config.js` lewat kunci baru `tutorial: { id, en }`. Bila `en` kosong, tampilan English memakai video bahasa Indonesia dengan catatan cara menyalakan terjemahan otomatis. Kebijakan privasi diperbarui untuk menyebut YouTube.
+
 Konfigurasi koneksi tidak berubah: `config.js` (Client ID Google, URL server, API key, template konektor, `publicUrl`) dan `server/*.gs` tidak disentuh.
 
 ### ARsitu Stats 4.4.0

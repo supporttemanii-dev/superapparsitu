@@ -21,7 +21,7 @@ Pengguna (browser) ──► website GitHub Pages (index.html, collect/, stats/,
      │
      ├─► Server pusat ARsitu  (Apps Script + Spreadsheet "ARsitu Server", milik admin)
      │      lembar: pengguna, aktivitas, pembayaran, paket, proyek, anggota, pengaturan, dasbor
-     │      ◄── webhook Mayar.id (pembayaran → modul aktif otomatis)
+     │      ◄── webhook Mayar.id (pembayaran ke modul aktif otomatis)
      │
      ├─► Konektor Data proyek Collect (Apps Script di Drive PEMILIK PROYEK, satu per proyek)
      │      formulir, jawaban (lembar data_<id>), foto (folder Drive), tugas, log
@@ -42,26 +42,26 @@ Yang Anda perlukan:
 ## 1. Memasang server pusat
 
 1. Masuk ke Google dengan akun admin. Buat Google Spreadsheet baru, beri nama **ARsitu Server**.
-2. Menu **Ekstensi › Apps Script**. Proyek skrip yang terbuka terikat ke spreadsheet ini.
+2. Menu **Ekstensi > Apps Script**. Proyek skrip yang terbuka terikat ke spreadsheet ini.
 3. Ganti isi `Kode.gs` (berkas bawaan bernama `Code.gs`, boleh diganti nama) dengan isi `server/Kode.gs`.
-4. **Setelan project** (ikon roda gigi) › centang **Tampilkan file manifes "appsscript.json" di editor**. Buka `appsscript.json`, ganti isinya dengan `server/appsscript.json`.
+4. **Setelan project** (ikon roda gigi) > centang **Tampilkan file manifes "appsscript.json" di editor**. Buka `appsscript.json`, ganti isinya dengan `server/appsscript.json`.
 5. Di bagian atas `Kode.gs`, isi:
    ```js
    var CLIENT_ID = '';            // isi setelah langkah 3 (boleh kosong dulu)
    var ADMIN_EMAILS = 'anom@gmail.com,rita@gmail.com';
    var APP_URL = 'https://USERNAME.github.io/arsitu/';   // alamat website, diakhiri garis miring
    ```
-6. Simpan (Ctrl+S). Pilih fungsi **setup** di daftar fungsi › **Jalankan** › izinkan akses (Tinjau izin › pilih akun admin › Lanjutan › Buka … › Izinkan).
+6. Simpan (Ctrl+S). Pilih fungsi **setup** di daftar fungsi > **Jalankan** > izinkan akses (Tinjau izin > pilih akun admin > Lanjutan > Buka ... > Izinkan).
    `setup()` membuat lembar `pengguna, aktivitas, pembayaran, paket (28 paket bawaan), proyek, anggota, pengaturan, events, totals, visitors, dasbor`,
    serta kunci rahasia sesi, *pepper* kata sandi, dan kunci webhook. Buka **Log eksekusi** dan catat **URL webhook Mayar**.
-7. **Terapkan › Deployment baru** › jenis **Aplikasi web** (ikon roda gigi):
+7. **Terapkan > Deployment baru** > jenis **Aplikasi web** (ikon roda gigi):
    * Deskripsi: `ARsitu 1.0.0`
    * Jalankan sebagai: **Saya (akun admin)**
    * Yang memiliki akses: **Siapa saja**
 8. Klik **Terapkan**, salin **URL aplikasi web** (berakhiran `/exec`). Ini nilai `serverUrl` di `config.js`.
 9. Uji: buka URL `/exec` itu di browser. Harus tampil `{"ok":true,"app":"ARsitu server","version":"1.0.0"}`.
 
-> **Memperbarui kode server nanti:** tempel kode baru, simpan, lalu **Terapkan › Kelola deployment › ✏️ Edit › Versi: Versi baru › Terapkan**.
+> **Memperbarui kode server nanti:** tempel kode baru, simpan, lalu **Terapkan > Kelola deployment > ✏️ Edit > Versi: Versi baru > Terapkan**.
 > URL `/exec` tetap sama. Jangan membuat "Deployment baru" lagi karena URL akan berubah.
 
 > **Jangan** menghapus atau mengganti nama lembar, dan jangan mengubah urutan kolom. Kolom `hash_sandi` dan `garam` sengaja disembunyikan.
@@ -80,11 +80,11 @@ Bila pendaftaran harian melebihi kuota email, ubah `wajib_verifikasi_email` menj
 
 ## 2. Script properties (opsional tetapi disarankan)
 
-Editor Apps Script › **Setelan project › Properti skrip › Tambahkan properti**:
+Editor Apps Script > **Setelan project > Properti skrip > Tambahkan properti**:
 
 | Properti | Nilai | Fungsi |
 |---|---|---|
-| `MAYAR_API_KEY` | API key dari Mayar (Integrasi › API Key) | Setiap pembayaran dicek ulang ke API Mayar sebelum modul diaktifkan (mencegah webhook palsu) |
+| `MAYAR_API_KEY` | API key dari Mayar (Integrasi > API Key) | Setiap pembayaran dicek ulang ke API Mayar sebelum modul diaktifkan (mencegah webhook palsu) |
 | `WEB_APP_URL` | URL `/exec` server | Dipakai fungsi `cekWebhook()` |
 | `MAYAR_API_BASE` | biarkan kosong | Hanya bila Mayar mengubah alamat API (bawaan `https://api.mayar.id/hl/v2`) |
 
@@ -95,17 +95,17 @@ mengeluarkan semua pengguna; mengganti `PASSWORD_PEPPER` membuat semua kata sand
 
 ## 3. Google Cloud: OAuth Client ID ("Lanjutkan dengan Google")
 
-1. Buka <https://console.cloud.google.com/> dengan akun admin › buat project baru **ARsitu**.
-2. **APIs & Services › Library** › aktifkan **Google Drive API** dan **Apps Script API** (untuk pemasangan otomatis konektor).
+1. Buka <https://console.cloud.google.com/> dengan akun admin > buat project baru **ARsitu**.
+2. **APIs & Services > Library** > aktifkan **Google Drive API** dan **Apps Script API** (untuk pemasangan otomatis konektor).
    Opsional untuk tombol "pilih folder lain": aktifkan juga **Google Picker API**.
-3. **APIs & Services › OAuth consent screen** (Google Auth Platform):
+3. **APIs & Services > OAuth consent screen** (Google Auth Platform):
    * User type: **External**. App name: **ARsitu**. User support email & developer contact: email admin.
    * App logo: `assets/img/icon-512.png` dari repo (opsional; logo memerlukan verifikasi merek).
-   * App domain: homepage `https://USERNAME.github.io/arsitu/`, privacy policy `…/privasi.html`, terms `…/syarat.html`.
+   * App domain: homepage `https://USERNAME.github.io/arsitu/`, privacy policy `.../privasi.html`, terms `.../syarat.html`.
    * Authorized domains: `github.io` (atau domain Anda sendiri nanti).
    * Scopes:
-     * `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`, `.../auth/drive.file` — login, Stats, Q (*non-sensitive*).
-     * `.../auth/script.projects` dan `.../auth/script.deployments` — **pemasangan otomatis Konektor Data Collect**. Keduanya *sensitive*:
+     * `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`, `.../auth/drive.file`, login, Stats, Q (*non-sensitive*).
+     * `.../auth/script.projects` dan `.../auth/script.deployments`, **pemasangan otomatis Konektor Data Collect**. Keduanya *sensitive*:
        hanya diminta saat pemilik proyek menekan "Pasang konektor otomatis".
    * Publishing status: klik **Publish app** (In production). Selama masih *Testing*, hanya akun yang didaftarkan sebagai *test user* yang bisa masuk.
    * **Verifikasi aplikasi** (wajib untuk scope sensitive bila pengguna > 100): ajukan dari halaman *Verification Center*. Siapkan halaman
@@ -113,20 +113,20 @@ mengeluarkan semua pengguna; mengganti `PASSWORD_PEPPER` membuat semua kata sand
      "Pasang konektor otomatis". Selama belum terverifikasi, pengguna melihat layar "Google belum memverifikasi aplikasi ini"
      (bisa dilanjutkan lewat *Lanjutan*) dan jumlah pengguna scope sensitive dibatasi 100. Tidak perlu audit keamanan pihak ketiga
      (itu hanya untuk scope *restricted*, yang tidak dipakai ARsitu).
-4. **APIs & Services › Credentials › Create credentials › OAuth client ID**:
+4. **APIs & Services > Credentials > Create credentials > OAuth client ID**:
    * Application type: **Web application**, nama: `ARsitu web`.
    * **Authorized JavaScript origins**: `https://USERNAME.github.io` (tanpa garis miring, tanpa `/arsitu`). Tambahkan juga domain sendiri nanti, mis. `https://arsitu.id`.
    * Authorized redirect URIs: **kosongkan**.
-5. Salin **Client ID** (`…apps.googleusercontent.com`):
-   * tempel ke `CLIENT_ID` di `Kode.gs` (lalu Terapkan › Kelola deployment › Versi baru), dan
+5. Salin **Client ID** (`...apps.googleusercontent.com`):
+   * tempel ke `CLIENT_ID` di `Kode.gs` (lalu Terapkan > Kelola deployment > Versi baru), dan
    * tempel ke `googleClientId` di `config.js` website.
 
 Tanpa Client ID, ARsitu tetap berjalan dengan **email + kata sandi** saja; Stats dan Q lalu menyimpan data di browser pengguna,
 dan Konektor Data Collect hanya bisa dipasang dengan cara manual.
 
-6. *(Opsional)* **Pilih folder lain** saat memasang konektor (Google Picker): **Credentials › Create credentials › API key**, batasi ke
+6. *(Opsional)* **Pilih folder lain** saat memasang konektor (Google Picker): **Credentials > Create credentials > API key**, batasi ke
    *Google Picker API* dan *Website restrictions* alamat situs Anda. Isi `googleApiKey` di `config.js`, dan `googleAppId` dengan
-   **Project number** (IAM & Admin › Settings). Tanpa ini, data proyek otomatis dibuat di folder `ARsitu Collect / <nama proyek>`.
+   **Project number** (IAM & Admin > Settings). Tanpa ini, data proyek otomatis dibuat di folder `ARsitu Collect / <nama proyek>`.
 
 ---
 
@@ -158,19 +158,19 @@ punya akun Google) dan responden publik juga harus bisa mengirim jawaban ke Driv
 pemilik proyek, yaitu **Konektor Data**. Stats dan Q tidak memerlukannya karena di sana hanya pemilik akun yang menulis ke Drive-nya
 sendiri, langsung dari browser.
 
-### 5.1 Pemasangan otomatis (cara utama — tanpa salin/tempel)
+### 5.1 Pemasangan otomatis (cara utama, tanpa salin/tempel)
 
 Tidak ada yang perlu disiapkan admin selain Client ID (bagian 3) dan `serverUrl`. Aplikasi membaca kode konektor dari
 `server/Konektor.gs` di website, menyisipkan URL server pusat, lalu memasangnya di Drive pemilik proyek.
 
-Yang dilakukan **pemilik proyek** (semuanya dipandu di aplikasi: Collect › proyek › **Pengaturan**, plus tombol
+Yang dilakukan **pemilik proyek** (semuanya dipandu di aplikasi: Collect > proyek > **Pengaturan**, plus tombol
 **Panduan lengkap & pemecahan masalah**):
 
 | Langkah | Pengguna | Yang terjadi otomatis |
 |---|---|---|
-| 1 | Klik **Buka pengaturan Apps Script** › geser **Google Apps Script API** ke *Aktif* (sekali per akun Google) | — |
-| 2 | Klik **Pasang konektor otomatis** › pilih akun Google › centang semua izin | Di Drive pemilik dibuat folder `ARsitu Collect / <nama proyek>`, spreadsheet data, proyek Apps Script terikat ke spreadsheet berisi kode Konektor, lalu diterbitkan sebagai aplikasi web (*Jalankan sebagai: pemilik*, *Akses: Siapa saja*) |
-| 3 | Klik **Izinkan konektor** › pilih akun › (bila muncul peringatan) *Lanjutan › Buka … (tidak aman)* › **Izinkan** › tutup tab "Konektor Data siap ✓" | Lembar & folder berkas disiapkan; aplikasi mendeteksi konektor sudah aktif, mengikatnya ke proyek, dan menyimpan URL-nya di server pusat. Status menjadi **Terhubung** |
+| 1 | Klik **Buka pengaturan Apps Script** > geser **Google Apps Script API** ke *Aktif* (sekali per akun Google) | - |
+| 2 | Klik **Pasang konektor otomatis** > pilih akun Google > centang semua izin | Di Drive pemilik dibuat folder `ARsitu Collect / <nama proyek>`, spreadsheet data, proyek Apps Script terikat ke spreadsheet berisi kode Konektor, lalu diterbitkan sebagai aplikasi web (*Jalankan sebagai: pemilik*, *Akses: Siapa saja*) |
+| 3 | Klik **Izinkan konektor** > pilih akun > (bila muncul peringatan) *Lanjutan > Buka ... (tidak aman)* > **Izinkan** > tutup tab "Konektor Data siap ✓" | Lembar & folder berkas disiapkan; aplikasi mendeteksi konektor sudah aktif, mengikatnya ke proyek, dan menyimpan URL-nya di server pusat. Status menjadi **Terhubung** |
 
 Waktu ±1 menit. Pemilik tidak perlu membuka spreadsheet, menyalin URL, atau membuat deployment sendiri.
 
@@ -187,14 +187,14 @@ Waktu ±1 menit. Pemilik tidak perlu membuka spreadsheet, menyalin URL, atau mem
 Dipakai bila pemasangan otomatis tidak tersedia (tanpa Client ID, atau Apps Script API diblokir). Admin menyiapkan template **sekali**:
 
 1. Dengan akun admin, buat Google Spreadsheet baru bernama **ARsitu Collect – Data Proyek**.
-2. **Ekstensi › Apps Script**. Ganti isi `Code.gs` dengan `konektor/Konektor.gs`; tampilkan manifes dan ganti isinya dengan `konektor/appsscript.json`.
+2. **Ekstensi > Apps Script**. Ganti isi `Code.gs` dengan `konektor/Konektor.gs`; tampilkan manifes dan ganti isinya dengan `konektor/appsscript.json`.
 3. Isi URL server pusat di baris atas `Konektor.gs`: `var CENTRAL_URL = 'https://script.google.com/macros/s/AKfy.../exec';`
 4. Simpan. **Jangan** menjalankan `siapkanKonektor` dan jangan membuat deployment di template.
-5. Tulis petunjuk singkat di sel A1: *"Setelah disalin: muat ulang, menu ARsitu › 1. Siapkan konektor."*
-6. **Bagikan** › *Siapa saja yang memiliki link › Pelihat*. Salin URL, ganti akhiran `/edit…` dengan `/copy`, isi ke `collectTemplateUrl` di `config.js`.
+5. Tulis petunjuk singkat di sel A1: *"Setelah disalin: muat ulang, menu ARsitu > 1. Siapkan konektor."*
+6. **Bagikan** > *Siapa saja yang memiliki link > Pelihat*. Salin URL, ganti akhiran `/edit...` dengan `/copy`, isi ke `collectTemplateUrl` di `config.js`.
 
-Pemilik proyek lalu mengikuti 4 langkah di aplikasi (bagian *Cara manual*): salin template › menu ARsitu › Siapkan konektor ›
-Terapkan sebagai Aplikasi web (Saya / Siapa saja) › tempel URL `/exec` › Hubungkan. Satu salinan untuk satu proyek.
+Pemilik proyek lalu mengikuti 4 langkah di aplikasi (bagian *Cara manual*): salin template > menu ARsitu > Siapkan konektor >
+Terapkan sebagai Aplikasi web (Saya / Siapa saja) > tempel URL `/exec` > Hubungkan. Satu salinan untuk satu proyek.
 
 ## 6. Mayar.id (pembayaran)
 
@@ -231,7 +231,7 @@ Harga bawaan (silakan ubah):
 | All-in (3 modul) | 70.000 | 189.000 | 349.000 | 579.000 |
 
 ### 6.2 Webhook
-1. Mayar › **Integrasi › Webhook** › tempel URL webhook dari log `setup()`:
+1. Mayar > **Integrasi > Webhook** > tempel URL webhook dari log `setup()`:
    `https://script.google.com/macros/s/AKfy.../exec?a=mayar&key=<WEBHOOK_KEY>`
 2. Klik **Test** di Mayar. Server menjawab `{"ok":true,...,"test":true}`.
 3. Cek status kapan saja dengan membuka URL webhook yang sama di browser (GET): menampilkan status kunci, lembar, dan webhook terakhir yang masuk.
@@ -240,8 +240,8 @@ Harga bawaan (silakan ubah):
 Mayar umumnya hanya menyimpan **satu** URL webhook per akun. Semua modul ARsitu memakai server pusat yang sama, jadi satu URL cukup.
 
 ### 6.3 Alur pembayaran
-Pengguna memilih paket di website (harus masuk dulu) › halaman Mayar terbuka dengan email akunnya › setelah bayar, Mayar mengirim
-webhook › server mencatat di lembar **pembayaran** (`status = diterapkan`) dan menambah masa aktif modul di lembar **pengguna**
+Pengguna memilih paket di website (harus masuk dulu) > halaman Mayar terbuka dengan email akunnya > setelah bayar, Mayar mengirim
+webhook > server mencatat di lembar **pembayaran** (`status = diterapkan`) dan menambah masa aktif modul di lembar **pengguna**
 (dihitung dari sisa masa aktif bila masih berlaku). Pengguna menekan **Periksa status pembayaran** di Area Member.
 
 Status `perlu dicek` berarti paket tidak dikenali atau verifikasi API gagal. Periksa transaksinya di Mayar, lalu aktifkan manual (bagian 7).
@@ -261,11 +261,11 @@ Jalankan dari editor Apps Script server pusat (pilih fungsi, ubah argumen di kod
 | `setup()` | | Aman dijalankan ulang; hanya menambah lembar/kunci yang belum ada |
 
 Cara cepat menjalankan fungsi berargumen: tambahkan sementara di bawah kode
-`function jalankan() { beriAkses('rita@gmail.com', 'all', 12); }`, pilih **jalankan** › Jalankan, lalu hapus lagi.
+`function jalankan() { beriAkses('rita@gmail.com', 'all', 12); }`, pilih **jalankan** > Jalankan, lalu hapus lagi.
 
 Lembar yang berguna:
 * **dasbor**: kunjungan, pengguna, langganan aktif per modul, proyek, pendapatan per bulan & per paket, aktivitas per modul.
-* **pengaturan**: batas paket Collect (`free_collect_projects`, `free_collect_forms`, `free_collect_members`, versi `pro_…`) dan `wajib_verifikasi_email`.
+* **pengaturan**: batas paket Collect (`free_collect_projects`, `free_collect_forms`, `free_collect_members`, versi `pro_...`) dan `wajib_verifikasi_email`.
 * **pengguna**: kolom `collect_sampai`, `stats_sampai`, `q_sampai` boleh diedit langsung bila perlu (format tanggal).
 * **proyek / anggota**: daftar proyek Collect dan anggotanya (tanpa data penelitian).
 
@@ -273,17 +273,17 @@ Lembar yang berguna:
 
 ## 8. Daftar uji sebelum diluncurkan
 
-- [ ] `…/exec` menampilkan `{"ok":true,"app":"ARsitu server"…}`
-- [ ] Website terbuka; tombol **Masuk** › daftar dengan email › kode verifikasi diterima di email › masuk
+- [ ] `.../exec` menampilkan `{"ok":true,"app":"ARsitu server"...}`
+- [ ] Website terbuka; tombol **Masuk** > daftar dengan email > kode verifikasi diterima di email > masuk
 - [ ] **Lanjutkan dengan Google** berhasil (Client ID & origins benar)
 - [ ] Area Member menampilkan 3 modul berstatus Gratis
 - [ ] Buka `/stats/` dan `/q/`: sudah masuk otomatis (login tunggal); akun Google menyimpan ke Drive
-- [ ] Collect: buat proyek › Pengaturan › aktifkan Apps Script API › **Pasang konektor otomatis** › **Izinkan konektor** › muncul "Terhubung"; folder `ARsitu Collect / <proyek>` ada di Drive
-- [ ] Buat formulir dari templat › Aktif › isi sebagai koordinator › respons muncul di lembar `data_<id>` spreadsheet salinan
-- [ ] Tambah anggota (email lain) sebagai enumerator › masuk dengan email itu › proyek muncul › isi formulir (coba mode pesawat: jawaban masuk antrean lalu terkirim saat online)
-- [ ] Aktifkan **Pengisian publik** › tandai formulir publik › buka tautan di jendela samaran › kirim jawaban
+- [ ] Collect: buat proyek > Pengaturan > aktifkan Apps Script API > **Pasang konektor otomatis** > **Izinkan konektor** > muncul "Terhubung"; folder `ARsitu Collect / <proyek>` ada di Drive
+- [ ] Buat formulir dari templat > Aktif > isi sebagai koordinator > respons muncul di lembar `data_<id>` spreadsheet salinan
+- [ ] Tambah anggota (email lain) sebagai enumerator > masuk dengan email itu > proyek muncul > isi formulir (coba mode pesawat: jawaban masuk antrean lalu terkirim saat online)
+- [ ] Aktifkan **Pengisian publik** > tandai formulir publik > buka tautan di jendela samaran > kirim jawaban
 - [ ] Dasbor, Data (ekspor CSV/Excel), **Analisis di Stats**, papan **Tugas** berfungsi
-- [ ] Mayar: Test webhook OK › beli paket termurah dengan email akun › modul aktif otomatis › tercatat di lembar pembayaran
+- [ ] Mayar: Test webhook OK > beli paket termurah dengan email akun > modul aktif otomatis > tercatat di lembar pembayaran
 - [ ] Paket gratis Collect membatasi: proyek ke-2 dan formulir ke-2 ditolak dengan ajakan upgrade
 
 ---
@@ -293,14 +293,14 @@ Lembar yang berguna:
 | Gejala | Penyebab & solusi |
 |---|---|
 | Website: "Server ARsitu belum diatur" | `serverUrl` di `config.js` kosong/salah. Pakai URL `/exec` (bukan `/dev`). |
-| Jawaban server berupa halaman HTML / CORS error | Deployment belum **Siapa saja**, atau memakai versi lama. Terapkan › Kelola deployment › Edit › Versi baru. |
+| Jawaban server berupa halaman HTML / CORS error | Deployment belum **Siapa saja**, atau memakai versi lama. Terapkan > Kelola deployment > Edit > Versi baru. |
 | Login Google: `AUTH_CLIENT` | `CLIENT_ID` di Kode.gs berbeda dengan `googleClientId` di config.js, atau belum dibuat versi deployment baru. |
 | Login Google: popup "origin_mismatch" | Tambahkan alamat situs ke *Authorized JavaScript origins* (tanpa path, tanpa garis miring akhir). Tunggu ±5 menit. |
 | Login Google hanya bisa untuk akun tertentu | OAuth consent screen masih *Testing*. Klik **Publish app**. |
 | Kode verifikasi tidak sampai | Cek folder Spam; kuota MailApp habis (100/hari). Lihat bagian 1. |
 | Collect: "Apps Script API belum aktif" | Pemilik proyek mengaktifkannya di <https://script.google.com/home/usersettings>, tunggu 1–2 menit, ulangi. |
 | Collect: "Izin Google belum lengkap" | Ulangi dan centang semua kotak izin di jendela Google. Pastikan Apps Script API aktif di project Google Cloud (bagian 3, langkah 2) dan scope `script.projects`/`script.deployments` terdaftar. |
-| Collect: menunggu terlalu lama setelah "Izinkan konektor" | Pop-up diblokir atau belum menekan Izinkan. Alternatif: tautan "buka editor skrip" di aplikasi › jalankan `siapkanKonektor` › Izinkan. |
+| Collect: menunggu terlalu lama setelah "Izinkan konektor" | Pop-up diblokir atau belum menekan Izinkan. Alternatif: tautan "buka editor skrip" di aplikasi > jalankan `siapkanKonektor` > Izinkan. |
 | Collect: "Konektor belum berisi alamat server pusat" | Cara manual: `CENTRAL_URL` kosong di template/salinan. Isi, simpan, buat versi deployment baru. |
 | Collect: "spreadsheet konektor sudah terhubung ke proyek lain" | Satu salinan hanya untuk satu proyek. Buat salinan template baru. |
 | Collect: konektor menjawab tidak benar | URL bukan `/exec`, akses bukan "Siapa saja", atau pemilik belum menjalankan **Siapkan konektor**. |

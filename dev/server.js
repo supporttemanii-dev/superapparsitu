@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Local development server: serves the website and runs server/Kode.gs (central) and server/Konektor.gs
 // (one data connector per /mock/konektor/<n>) in memory, so the whole app can be tried without Google.
-//   node dev/server.js            → http://localhost:8080  (config: dev/config.dev.js is injected automatically)
+//   node dev/server.js            -> http://localhost:8080  (config: dev/config.dev.js is injected automatically)
 // Email codes (registration, password reset) are printed in this terminal instead of being emailed.
 // Google sign-in is not available locally; use email + password.
 'use strict';

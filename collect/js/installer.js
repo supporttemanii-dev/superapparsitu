@@ -1,5 +1,5 @@
 /*
- * ARsitu Collect — automatic Data Connector installer.
+ * ARsitu Collect: automatic Data Connector installer.
  *
  * Runs entirely in the project owner's browser with the owner's own Google permission. In the owner's Google Drive it:
  *   1. creates a folder "ARsitu Collect / <project>" (or uses a folder the owner picks),
@@ -48,24 +48,24 @@ const Installer = (() => {
     return (ep && ep.webApp && ep.webApp.url) || ('https://script.google.com/macros/s/' + dep.deploymentId + '/exec');
   }
 
-  /* Install. opts: { folderId?, onStep(i, text) } → { url, scriptId, sheetId, sheetUrl, folderId } */
+  /* Install. opts: { folderId?, onStep(i, text) } -> { url, scriptId, sheetId, sheetUrl, folderId } */
   async function install(project, opts) {
     opts = opts || {};
     const step = (i, t) => opts.onStep && opts.onStep(i, t);
-    step(1, L('Meminta izin Google…', 'Asking Google for permission…'));
+    step(1, L('Meminta izin Google', 'Asking Google for permission'));
     const tk = await ARSITU.googleTokenFor(SCRIPT_SCOPES), token = tk.token;
-    step(2, L('Membuat folder & spreadsheet di Drive Anda…', 'Creating the folder & spreadsheet in your Drive…'));
+    step(2, L('Membuat folder & spreadsheet di Drive Anda', 'Creating the folder & spreadsheet in your Drive'));
     let parent = opts.folderId;
     if (!parent) {
       const root = await rootFolder(token);
       parent = (await g(token, 'POST', DRIVE + '?fields=id', { name: project.name, mimeType: FOLDER, parents: [root] })).id;
     }
     const sheet = await g(token, 'POST', DRIVE + '?fields=id,webViewLink', { name: 'ARsitu Collect – ' + project.name, mimeType: SHEET, parents: [parent], appProperties: { arsitu: 'collect-data', project: project.id } });
-    step(3, L('Memasang Konektor Data…', 'Installing the Data Connector…'));
+    step(3, L('Memasang Konektor Data', 'Installing the Data Connector'));
     const files = await connectorSource();
     const sp = await g(token, 'POST', SCRIPT, { title: 'ARsitu Collect – Konektor (' + project.name + ')', parentId: sheet.id });
     await g(token, 'PUT', SCRIPT + '/' + sp.scriptId + '/content', { files });
-    step(4, L('Menerbitkan konektor…', 'Publishing the connector…'));
+    step(4, L('Menerbitkan konektor', 'Publishing the connector'));
     const ver = await g(token, 'POST', SCRIPT + '/' + sp.scriptId + '/versions', { description: 'ARsitu Collect ' + new Date().toISOString().slice(0, 10) });
     const dep = await g(token, 'POST', SCRIPT + '/' + sp.scriptId + '/deployments', { versionNumber: ver.versionNumber, manifestFileName: 'appsscript', description: 'ARsitu Collect' });
     const res = { url: webAppUrl(dep), scriptId: sp.scriptId, sheetId: sheet.id, sheetUrl: sheet.webViewLink || ('https://docs.google.com/spreadsheets/d/' + sheet.id), folderId: parent, googleEmail: tk.email };
