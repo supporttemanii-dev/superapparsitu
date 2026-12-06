@@ -349,7 +349,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     var r = C().R.and(C().caseRanges(p, caseId), C().rangesOf(p, codeId, { deep: true })), parts = [];
     Object.keys(r).forEach(function (sid) { var s = C().byId(p.sources, sid); r[sid].forEach(function (x) { parts.push(s.text.slice(x[0], x[1]).replace(/\s+/g, ' ').trim()); }); });
     var txt = parts.map(function (t) { return '“' + t + '”'; }).join(' ');
-    return { refs: parts.length, text: maxChars && txt.length > maxChars ? txt.slice(0, maxChars - 1) + '…' : txt };
+    return { refs: parts.length, text: maxChars && txt.length > maxChars ? txt.slice(0, maxChars - 1) + '...' : txt };
   }
 
   // ------------------------------------------------------------------ autocoding (local, no AI service)
@@ -383,7 +383,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     });
     return made;
   }
-  // by structure: headings (source.paras entries [s, e, 'h1'|'h2'|...]) → the text under each heading
+  // by structure: headings (source.paras entries [s, e, 'h1'|'h2'|...]) -> the text under each heading
   function autocodeHeadings(p, srcIds, level, parentId) {
     var made = 0, lv = level || 1;
     srcIds.forEach(function (sid) {

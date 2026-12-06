@@ -1,7 +1,7 @@
 {
   "name": "arsitu-q",
   "version": "1.1.0",
-  "description": "ARsitu Q: qualitative data analysis \u2014 coding, queries, matrices, inter-coder reliability, visualisations, reports, REFI-QDA (Bahasa Indonesia & English).",
+  "description": "ARsitu Q: qualitative data analysis: coding, queries, matrices, inter-coder reliability, visualisations, reports, REFI-QDA (Bahasa Indonesia & English).",
   "private": true,
   "license": "SEE LICENSE IN ../../LICENSE.txt",
   "scripts": {

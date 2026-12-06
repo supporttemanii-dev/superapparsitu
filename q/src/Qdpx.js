@@ -1,5 +1,5 @@
 /*
- * ARsitu Q: REFI-QDA Project exchange (.qdpx, standard 1.5) — export and import.
+ * ARsitu Q: REFI-QDA Project exchange (.qdpx, standard 1.5): export and import.
  * Exchanges projects with NVivo, ATLAS.ti, MAXQDA, QDA Miner, Quirkos, Transana and others.
  *   PJQ.qdpx.exportProject(project, getBlob(key) -> Promise<Uint8Array|null>) -> Promise<Uint8Array>
  *   PJQ.qdpx.importProject(Uint8Array) -> Promise<{ project, blobs: { key: { data, mime } }, warnings }>

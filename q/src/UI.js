@@ -1,7 +1,7 @@
 /*
  * ARsitu Q: shared user-interface helpers (same look and behaviour as ARsitu Stats).
  *   DOM builder, icons, toasts, busy overlay, modals, menus (bottom sheets on phones), tooltips,
- *   resizable panels, mobile pane switch, guided tour, downloads, SVG → PNG.
+ *   resizable panels, mobile pane switch, guided tour, downloads, SVG -> PNG.
  */
 var PJQ = globalThis.PJQ = globalThis.PJQ || {};
 (function (P) {
@@ -180,7 +180,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     menuAnchor = null;
     document.documentElement.classList.remove('menu-open');
   };
-  // cascading menu (categories → items), as the analysis menu in ARsitu Stats
+  // cascading menu (categories -> items), as the analysis menu in ARsitu Stats
   U.cascade = function (anchor, cats, title) {
     if (openMenu && menuAnchor === anchor) { U.closeMenu(); return; }
     var small = smallScreen() && window.innerWidth < 640, catsEl = h('div', { class: 'cas-cats', role: 'menu' }), items = h('div', { class: 'cas-items', role: 'menu' });
@@ -188,7 +188,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     function show(c) {
       catsEl.querySelectorAll('.cas-cat').forEach(function (b) { b.classList.toggle('on', b._c === c); });
       clear(items);
-      if (small) items.appendChild(h('button', { type: 'button', class: 'menu-item cas-back', onclick: function () { menu.classList.remove('show-items'); } }, h('span', { text: L('← Kembali', '← Back') })));
+      if (small) items.appendChild(h('button', { type: 'button', class: 'menu-item cas-back', onclick: function () { menu.classList.remove('show-items'); } }, h('span', { text: L('Kembali', 'Back') })));
       items.appendChild(h('div', { class: 'menu-head', text: c.label }));
       c.items.forEach(function (it) { items.appendChild(menuItemEl(it)); });
       if (small) menu.classList.add('show-items');

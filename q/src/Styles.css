@@ -43,6 +43,7 @@
   .rbtn:hover:not(:disabled) { background: var(--teal-l); border-color: #d6ccf2; }
   .rbtn .ico { width: 24px; height: 24px; color: var(--teal); }
   .rlabel { font-size: 12px; white-space: nowrap; }
+  .rcaret { display: inline-block; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin: 0 0 3px 5px; vertical-align: middle; }
     .rsep { width: 1px; background: var(--line); margin: 4px 6px; }
   .ico { display: inline-flex; width: 18px; height: 18px; }
   .ico svg { width: 100%; height: 100%; }

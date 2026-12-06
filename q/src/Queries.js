@@ -10,7 +10,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
   var C = function () { return P.core; }, A = function () { return P.analysis; }, T = function () { return P.text; }, V = function () { return P.viz; };
   function L(id, en) { return { id: id, en: en }; }
   function tr(o, lang) { return o && typeof o === 'object' && 'id' in o ? (lang === 'en' ? o.en : o.id) : o; }
-  function num(v, lang, d) { if (v === null || v === undefined || isNaN(v)) return '—'; var s = Number(v).toFixed(d === undefined ? 2 : d); return lang === 'en' ? s : s.replace('.', ','); }
+  function num(v, lang, d) { if (v === null || v === undefined || isNaN(v)) return '-'; var s = Number(v).toFixed(d === undefined ? 2 : d); return lang === 'en' ? s : s.replace('.', ','); }
   function pct(v, lang, d) { return num(v * 100, lang, d === undefined ? 1 : d) + '%'; }
   function codeItems(p, ids) { return (ids || []).filter(function (id) { return C().byId(p.codes, id); }); }
   function topCodes(p) { return p.codes.filter(function (c) { return !c.parent; }).map(function (c) { return c.id; }); }
@@ -241,8 +241,8 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       var out = { tables: [{ title: tr(L('Matriks ko-okurensi', 'Co-occurrence matrix'), lang), cols: [''].concat(r.labels), aligns: ['left'].concat(r.labels.map(function () { return 'right'; })), rows: r.labels.map(function (l, i) { return [l].concat(r.matrix[i].map(String)); }),
         notes: [tr(L('Diagonal: jumlah referensi (atau sumber/paragraf) kode itu sendiri.', 'Diagonal: the code\'s own references (or sources/paragraphs).'), lang)] }], charts: [], interp: [] };
       if (o.net !== false) out.charts.push(netChart(tr(L('Jaringan kode', 'Code network'), lang), ids.map(function (id, i) { var c = C().byId(p.codes, id); return { id: id, label: c.name, size: r.matrix[i][i], color: c.color }; }), pairs.map(function (x) { return { a: ids[x.a], b: ids[x.b], w: x.v }; }), {}));
-      if (pairs.length) out.interp.push(lang === 'en' ? 'The strongest co-occurrence is between ' + r.labels[pairs[0].a] + ' and ' + r.labels[pairs[0].b] + ' (' + pairs[0].v + ')' + (pairs[1] ? ', followed by ' + r.labels[pairs[1].a] + ' – ' + r.labels[pairs[1].b] + ' (' + pairs[1].v + ').' : '.') + ' Codes that often occur together may describe one theme or a relationship worth exploring.'
-        : 'Ko-okurensi terkuat adalah antara ' + r.labels[pairs[0].a] + ' dan ' + r.labels[pairs[0].b] + ' (' + pairs[0].v + ')' + (pairs[1] ? ', disusul ' + r.labels[pairs[1].a] + ' – ' + r.labels[pairs[1].b] + ' (' + pairs[1].v + ').' : '.') + ' Kode yang sering muncul bersama mungkin menggambarkan satu tema atau hubungan yang perlu ditelusuri.');
+      if (pairs.length) out.interp.push(lang === 'en' ? 'The strongest co-occurrence is between ' + r.labels[pairs[0].a] + ' and ' + r.labels[pairs[0].b] + ' (' + pairs[0].v + ')' + (pairs[1] ? ', followed by ' + r.labels[pairs[1].a] + ' & ' + r.labels[pairs[1].b] + ' (' + pairs[1].v + ').' : '.') + ' Codes that often occur together may describe one theme or a relationship worth exploring.'
+        : 'Ko-okurensi terkuat adalah antara ' + r.labels[pairs[0].a] + ' dan ' + r.labels[pairs[0].b] + ' (' + pairs[0].v + ')' + (pairs[1] ? ', disusul ' + r.labels[pairs[1].a] + ' & ' + r.labels[pairs[1].b] + ' (' + pairs[1].v + ').' : '.') + ' Kode yang sering muncul bersama mungkin menggambarkan satu tema atau hubungan yang perlu ditelusuri.');
       else out.interp.push(tr(L('Belum ada kode yang muncul bersama.', 'No codes co-occur yet.'), lang));
       return out;
     } });
@@ -330,7 +330,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       srcs.forEach(function (s, i) {
         var codes = {}; p.codings.forEach(function (c) { if (c.src === s.id && c.kind === 'code' && !c.ai) codes[c.code] = 1; });
         var nw = Object.keys(codes).filter(function (id) { return !seen[id]; }); nw.forEach(function (id) { seen[id] = 1; }); cum += nw.length; news.push(nw.length);
-        rows.push([String(i + 1), s.name, String(Object.keys(codes).length), String(nw.length), String(cum), nw.slice(0, 6).map(function (id) { return C().byId(p.codes, id).name; }).join(', ') + (nw.length > 6 ? ' …' : '')]);
+        rows.push([String(i + 1), s.name, String(Object.keys(codes).length), String(nw.length), String(cum), nw.slice(0, 6).map(function (id) { return C().byId(p.codes, id).name; }).join(', ') + (nw.length > 6 ? ', dst.' : '')]);
       });
       var W = 640, H = 300, left = 46, top = 30, bottom = 60, pw = W - left - 20, ph = H - top - bottom, n = srcs.length, max = Math.max(1, cum), bw = pw / n;
       var body = '<text x="' + W / 2 + '" y="20" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1b2d">' + V().esc(tr(L('Kode baru dan kumulatif', 'New and cumulative codes'), lang)) + '</text>';
@@ -384,7 +384,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       if (!rows.length) return { empty: true };
       var ok = rows.filter(function (r) { return r.alpha >= 0.8; }).length, tent = rows.filter(function (r) { return r.alpha >= 0.667 && r.alpha < 0.8; }).length;
       return { tables: [{ title: tr(L('Alfa Krippendorff per kode', 'Krippendorff\'s alpha per code'), lang), cols: [tr(L('Kode', 'Code'), lang), 'α', tr(L('Unit', 'Units'), lang), tr(L('Penilaian', 'Judgement'), lang)], aligns: ['left', 'right', 'right', 'left'],
-        rows: rows.map(function (r) { return [r.codeName, num(r.alpha, lang, 3), String(r.units), isNaN(r.alpha) ? '—' : r.alpha >= 0.8 ? tr(L('dapat diandalkan', 'reliable'), lang) : r.alpha >= 0.667 ? tr(L('kesimpulan sementara', 'tentative'), lang) : tr(L('kurang', 'insufficient'), lang)]; }),
+        rows: rows.map(function (r) { return [r.codeName, num(r.alpha, lang, 3), String(r.units), isNaN(r.alpha) ? '-' : r.alpha >= 0.8 ? tr(L('dapat diandalkan', 'reliable'), lang) : r.alpha >= 0.667 ? tr(L('kesimpulan sementara', 'tentative'), lang) : tr(L('kurang', 'insufficient'), lang)]; }),
         notes: [tr(L('Peneliti: ', 'Researchers: '), lang) + us.map(function (id) { return C().byId(p.coders, id).name; }).join(', ') + '. ' + tr(L('Unit karakter digabung menjadi rentang berbobot (hasil identik dengan perhitungan per karakter).', 'Character units are merged into weighted runs (identical to a per-character computation).'), lang)] }],
         charts: [], interp: [lang === 'en' ? ok + ' of ' + rows.length + ' codes reach α ≥ 0.800 (reliable) and ' + tent + ' reach 0.667–0.800 (tentative conclusions only; Krippendorff, 2004).' : ok + ' dari ' + rows.length + ' kode mencapai α ≥ 0,800 (dapat diandalkan) dan ' + tent + ' berada di 0,667–0,800 (hanya untuk kesimpulan sementara; Krippendorff, 2004).'] };
     } });

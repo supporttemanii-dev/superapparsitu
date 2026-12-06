@@ -1,5 +1,5 @@
 /*
- * ARsitu Q — storage backend for the website (GitHub Pages etc.).
+ * ARsitu Q: storage backend for the website (GitHub Pages etc.).
  *
  *   PJQ.backend = { auth, mode(), listProjects(), loadProject(id), saveProject(p), deleteProject(id),
  *                   putBlob(pid, key, bytes, mime), getBlob(pid, key), deleteBlobs(pid), getSettings(), setSetting(k, v), copyLocalToGoogle() }
@@ -19,7 +19,7 @@
   }
 
   // =====================================================================
-  // LocalStore — IndexedDB (falls back to memory)
+  // LocalStore: IndexedDB (falls back to memory)
   // =====================================================================
   function LocalStore() {
     var mem = { kv: {}, blobs: {} }, dbp = null;
@@ -78,7 +78,7 @@
   }
 
   // =====================================================================
-  // GoogleStore — files in a "ARsitu Q" folder of the user's Drive
+  // GoogleStore: files in a "ARsitu Q" folder of the user's Drive
   // =====================================================================
   var DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
   function GoogleStore(getToken, fetchFn) {
@@ -179,7 +179,7 @@
   }
 
   // =====================================================================
-  // Google sign-in (Google Identity Services, token model) — same as ARsitu Stats
+  // Google sign-in (Google Identity Services, token model): same as ARsitu Stats
   // =====================================================================
   var SCOPES = 'https://www.googleapis.com/auth/drive.file openid email profile';
   function Auth(clientId) {

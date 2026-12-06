@@ -1,9 +1,9 @@
 /*
  * ARsitu Q: methodological guidance (Bahasa Indonesia & English).
- *   methods  – qualitative approaches with steps that point to features of the app (Navigator)
- *   decide   – a short decision tree to choose an approach
- *   library  – what each query and visualisation is, when to use it and how to read it
- *   coreq / srqr – reporting checklists (Tong et al., 2007; O'Brien et al., 2014), item labels paraphrased
+ *   methods : qualitative approaches with steps that point to features of the app (Navigator)
+ *   decide  : a short decision tree to choose an approach
+ *   library : what each query and visualisation is, when to use it and how to read it
+ *   coreq / srqr: reporting checklists (Tong et al., 2007; O'Brien et al., 2014), item labels paraphrased
  */
 var PJQ = globalThis.PJQ = globalThis.PJQ || {};
 (function (P) {
@@ -99,7 +99,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       when: L('Menemukan semua bagian tentang topik tertentu, atau autocoding cepat: hasil bisa disimpan sebagai kode.', 'Finding every passage on a topic, or quick autocoding: results can be saved as a code.'),
       read: L('Perluasan konteks (kalimat/paragraf) menentukan berapa banyak teks di sekitar kata yang ikut diambil.', 'Context spread (sentence/paragraph) decides how much surrounding text is included.') },
     wordtree: { what: L('Pohon kata menampilkan kata-kata yang mengikuti atau mendahului suatu kata/frasa.', 'A word tree shows the words that follow or precede a word or phrase.'),
-      when: L('Melihat bagaimana partisipan memakai istilah tertentu (mis. "obat" → "habis", "mahal").', 'Seeing how participants use a term (e.g. "medicine" → "ran out", "expensive").'),
+      when: L('Melihat bagaimana partisipan memakai istilah tertentu (mis. "obat" yang diikuti "habis" atau "mahal").', 'Seeing how participants use a term (e.g. "medicine" followed by "ran out" or "expensive").'),
       read: L('Cabang yang tebal/besar adalah kelanjutan yang sering muncul.', 'Larger branches are frequent continuations.') },
     codingquery: { what: L('Menemukan teks yang dikode dengan kombinasi kode (DAN, ATAU, KECUALI, DEKAT), dibatasi menurut atribut kasus.', 'Finds text coded with combinations of codes (AND, OR, NOT, NEAR), restricted by case attributes.'),
       when: L('Menjawab pertanyaan seperti "Apa yang dikatakan perempuan > 50 tahun tentang hambatan biaya?"', 'Answering questions such as "What do women over 50 say about cost barriers?"'),

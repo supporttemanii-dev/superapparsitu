@@ -18,7 +18,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     } catch (e) { /* ignore */ }
     return String(s).length * size * 0.56;
   }
-  function trunc(s, size, max) { s = String(s); if (textW(s, size) <= max) return s; while (s.length > 1 && textW(s + '…', size) > max) s = s.slice(0, -1); return s + '…'; }
+  function trunc(s, size, max) { s = String(s); if (textW(s, size) <= max) return s; while (s.length > 1 && textW(s + '...', size) > max) s = s.slice(0, -1); return s + '...'; }
   function svg(w, h, body, title) {
     return '<svg xmlns="http://www.w3.org/2000/svg" class="pjq-chart" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" font-family="' + FONT + '" role="img">' +
       (title ? '<title>' + esc(title) + '</title>' : '') + '<rect width="' + w + '" height="' + h + '" fill="#fff"/>' + body + '</svg>';
@@ -70,7 +70,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
   function wordCloud(words, opts) {
     opts = opts || {};
     var W = opts.width || 680, H = opts.height || 420, list = words.slice(0, opts.max || 80);
-    if (!list.length) return svg(W, 80, '<text x="' + W / 2 + '" y="44" text-anchor="middle" fill="' + MUTED + '">—</text>');
+    if (!list.length) return svg(W, 80, '<text x="' + W / 2 + '" y="44" text-anchor="middle" fill="' + MUTED + '">-</text>');
     var maxC = list[0].count, minC = list[list.length - 1].count, placed = [], body = titleEl(opts.title, W), top = opts.title ? 30 : 0;
     var pal = opts.gray ? ['#222', '#555', '#777', '#999'] : PAL;
     function overlaps(b) { for (var i = 0; i < placed.length; i++) { var q = placed[i]; if (b.x < q.x + q.w && q.x < b.x + b.w && b.y < q.y + q.h && q.y < b.y + b.h) return true; } return false; }
@@ -133,7 +133,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     function total(n) { var s = (n.value || 0) + (n.children || []).reduce(function (a, c) { return a + total(c); }, 0); n._t = s; return s; }
     function depthOf(n) { return 1 + Math.max.apply(null, (n.children || []).map(depthOf).concat([0])); }
     var levels = Math.max.apply(null, root.map(depthOf).concat([1])), ring = (R - 30) / levels, sum = root.reduce(function (a, n) { return a + total(n); }, 0);
-    if (!sum) return svg(W, 80, '<text x="' + W / 2 + '" y="44" text-anchor="middle" fill="' + MUTED + '">—</text>');
+    if (!sum) return svg(W, 80, '<text x="' + W / 2 + '" y="44" text-anchor="middle" fill="' + MUTED + '">-</text>');
     function arc(r0, r1, a0, a1) {
       if (a1 - a0 >= Math.PI * 2 - 1e-6) a1 = a0 + Math.PI * 2 - 1e-4;
       var large = a1 - a0 > Math.PI ? 1 : 0, p = function (r, a) { return (cx + r * Math.cos(a)).toFixed(2) + ',' + (cy + r * Math.sin(a)).toFixed(2); };
@@ -204,7 +204,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
   function network(nodes, edges, opts) {
     opts = opts || {};
     var W = opts.width || 680, H = opts.height || 480, top = opts.title ? 30 : 0, n = nodes.length, idx = {}, body = titleEl(opts.title, W);
-    if (!n) return svg(W, 80, '<text x="' + W / 2 + '" y="44" text-anchor="middle" fill="' + MUTED + '">—</text>');
+    if (!n) return svg(W, 80, '<text x="' + W / 2 + '" y="44" text-anchor="middle" fill="' + MUTED + '">-</text>');
     nodes.forEach(function (d, i) { idx[d.id] = i; var a = 2 * Math.PI * i / n; d.x = W / 2 + (W / 3) * Math.cos(a); d.y = top + (H - top) / 2 + ((H - top) / 3) * Math.sin(a); });
     var k = Math.sqrt((W * (H - top)) / n) * 0.75, maxW = Math.max.apply(null, edges.map(function (e) { return e.w || 1; }).concat([1]));
     for (var it = 0; it < 300; it++) {

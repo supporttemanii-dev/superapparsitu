@@ -93,7 +93,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
           var vals = c.attr ? C.attrValues(p, c.attr) : [], val = h('input', { class: 'inp', value: c.value || '', list: 'cv' + i + '_' + c.attr });
           val.addEventListener('change', function () { c.value = val.value; onChange(); });
           conds.appendChild(h('div', { class: 'cond-row' },
-            select([['', '—']].concat(attrs.map(function (a) { return [a.id, a.name]; })), c.attr, function (v) { c.attr = v; c.value = ''; drawConds(); onChange(); }),
+            select([['', L('(pilih)', '(choose)')]].concat(attrs.map(function (a) { return [a.id, a.name]; })), c.attr, function (v) { c.attr = v; c.value = ''; drawConds(); onChange(); }),
             select([['=', '='], ['!=', '≠'], ['<', '<'], ['>', '>'], ['<=', '≤'], ['>=', '≥'], ['contains', L('memuat', 'contains')]], c.op || '=', function (v) { c.op = v; onChange(); }),
             h('div', null, val, h('datalist', { id: 'cv' + i + '_' + c.attr }, vals.map(function (v) { return h('option', { value: v }); }))),
             h('button', { class: 'icon-btn', type: 'button', title: L('Hapus syarat', 'Remove condition'), onclick: function () { sc.cases.splice(i, 1); drawConds(); onChange(); } }, icon('close'))));
@@ -110,7 +110,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     function draw() {
       U.clear(box);
       items.forEach(function (it, i) {
-        var opts = [['', '—']].concat(p.codes.map(function (c) { return ['code:' + c.id, C.codePath(p, c.id)]; }), p.cases.map(function (k) { return ['case:' + k.id, '👤 ' + k.name]; }));
+        var opts = [['', L('(pilih)', '(choose)')]].concat(p.codes.map(function (c) { return ['code:' + c.id, C.codePath(p, c.id)]; }), p.cases.map(function (k) { return ['case:' + k.id, '👤 ' + k.name]; }));
         box.appendChild(h('div', { class: 'item-row' },
           select(i === 0 ? [['AND', L('Kode', 'Code')], ['NOT', L('KECUALI', 'NOT')]] : [['AND', L('DAN', 'AND')], ['OR', L('ATAU', 'OR')], ['NOT', L('KECUALI', 'NOT')]], it.op || 'AND', function (v) { it.op = v; onChange(); }),
           select(opts, it.code ? it.kind + ':' + it.code : '', function (v) { it.kind = v.split(':')[0] || 'code'; it.code = v.split(':')[1] || ''; onChange(); }),
@@ -140,12 +140,12 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
         case 'number': ctl = h('input', { class: 'inp num', type: 'number', min: f.min, max: f.max, value: o[f.key] }); ctl.addEventListener('change', function () { set(+ctl.value); }); break;
         case 'text': ctl = h('input', { class: 'inp', type: 'text', value: o[f.key] || '' }); ctl.addEventListener('input', U.debounce(function () { set(ctl.value); }, 450)); if (a.type === 'textsearch' || a.type === 'wordtree' || a.type === 'compound') setTimeout(function () { if (!o[f.key]) ctl.focus(); }, 50); break;
         case 'codes': o[f.key] = o[f.key] || []; ctl = codePicker(p, o[f.key], function () { rerun(); }); break;
-        case 'code': ctl = select([['', f.optional ? L('(tidak ada)', '(none)') : '—']].concat(p.codes.map(function (c) { return [c.id, C.codePath(p, c.id)]; })), o[f.key], set); break;
+        case 'code': ctl = select([['', f.optional ? L('(tidak ada)', '(none)') : L('(pilih)', '(choose)')]].concat(p.codes.map(function (c) { return [c.id, C.codePath(p, c.id)]; })), o[f.key], set); break;
         case 'cases': o[f.key] = o[f.key] || []; ctl = listPicker(p.cases, o[f.key], function () { rerun(); }); break;
         case 'sources': o[f.key] = o[f.key] || []; ctl = listPicker(p.sources, o[f.key], function () { rerun(); }); break;
-        case 'case': ctl = select([['', '—']].concat(p.cases.map(function (k) { return [k.id, k.name]; })), o[f.key], set); break;
-        case 'source': ctl = select([['', '—']].concat(p.sources.map(function (s) { return [s.id, s.name]; })), o[f.key], set); break;
-        case 'attr': ctl = select([['', '—']].concat(C.allAttrs(p).map(function (x) { return [x.id, x.name + ' (' + C.attrValues(p, x.id).length + ')']; })), o[f.key], set); break;
+        case 'case': ctl = select([['', L('(pilih)', '(choose)')]].concat(p.cases.map(function (k) { return [k.id, k.name]; })), o[f.key], set); break;
+        case 'source': ctl = select([['', L('(pilih)', '(choose)')]].concat(p.sources.map(function (s) { return [s.id, s.name]; })), o[f.key], set); break;
+        case 'attr': ctl = select([['', L('(pilih)', '(choose)')]].concat(C.allAttrs(p).map(function (x) { return [x.id, x.name + ' (' + C.attrValues(p, x.id).length + ')']; })), o[f.key], set); break;
         case 'coder': ctl = select((f.optional ? [['', L('Semua peneliti', 'All researchers')]] : []).concat(p.coders.map(function (u) { return [u.id, u.name]; })), o[f.key], set); break;
         case 'coders': o[f.key] = o[f.key] || []; ctl = listPicker(p.coders, o[f.key], function () { rerun(); }); break;
         case 'items': o[f.key] = o[f.key] || []; ctl = itemsField(p, o[f.key], rerun); break;

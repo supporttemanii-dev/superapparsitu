@@ -156,7 +156,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     var f = byId(p.codes, from), t = byId(p.codes, into);
     p.codes = p.codes.filter(function (c) { return c.id !== from; });
     normalize(p);
-    log(p, 'code.merge', (f ? f.name : from) + ' → ' + (t ? t.name : into));
+    log(p, 'code.merge', (f ? f.name : from) + ' > ' + (t ? t.name : into));
   }
   function addCase(p, name, classification, attrs) {
     var k = { id: uid('k'), name: String(name || 'Kasus').slice(0, 200), desc: '', classification: classification || '', attrs: attrs || {}, createdAt: now() };

@@ -67,7 +67,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
           if (kids.length) b.push({ type: 'heading', text: sc.name, level: 3 });
           if (kids.length && sc.desc) b.push({ type: 'para', text: sc.desc });
           qs.forEach(function (q) { b.push({ type: 'quote', text: '“' + q.t + '” (' + attribution(p, q.s, q.c.s, attrIds) + ')' }); });
-          tRows.push([t.name, kids.length ? sc.name : '—', '“' + qs[0].t + '” (' + attribution(p, qs[0].s, qs[0].c.s, attrIds) + ')']);
+          tRows.push([t.name, kids.length ? sc.name : '-', '“' + qs[0].t + '” (' + attribution(p, qs[0].s, qs[0].c.s, attrIds) + ')']);
         });
       });
       if (tRows.length) b.push({ type: 'table', caption: L('Tabel 3. Ringkasan tema, subtema, dan kutipan pilihan', 'Table 3. Themes, subthemes and selected quotes', lang), cols: [L('Tema', 'Theme', lang), L('Subtema', 'Subtheme', lang), L('Kutipan pilihan', 'Selected quote', lang)], aligns: ['left', 'left', 'left'], rows: tRows });

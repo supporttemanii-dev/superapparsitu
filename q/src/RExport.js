@@ -176,7 +176,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       ['Baca pengecekan', 'Setelah setiap langkah, Console menampilkan [OK] bila R menghasilkan angka yang sama dengan ARsitu Q, atau [BEDA/DIFF] beserta kedua angkanya. Perbedaan kecil bisa berasal dari emoji atau karakter khusus.'],
       ['Lanjutan', 'data/proyek.qdpx dapat dibuka di NVivo, ATLAS.ti, atau MAXQDA. Berkas CSV dapat dianalisis lebih lanjut dengan quanteda atau tidytext.']
     ];
-    var guide = P.docx.build({ title: en ? 'ARsitu Q → RStudio guide' : 'Panduan ARsitu Q → RStudio', subtitle: String(p.name), lang: lang, footer: 'ARsitu Q',
+    var guide = P.docx.build({ title: en ? 'Guide: moving from ARsitu Q to RStudio' : 'Panduan pindah dari ARsitu Q ke RStudio', subtitle: String(p.name), lang: lang, footer: 'ARsitu Q',
       blocks: [{ type: 'heading', text: en ? 'Steps' : 'Langkah', level: 1 }].concat([].concat.apply([], steps.map(function (s, i) { return [{ type: 'heading', text: (i + 1) + '. ' + s[0], level: 2 }, { type: 'para', text: s[1] }]; })))
         .concat([{ type: 'heading', text: en ? 'Files' : 'Berkas', level: 1 }, { type: 'table', cols: [en ? 'File' : 'Berkas', en ? 'Contents' : 'Isi'], rows: [
           ['data/dokumen/*.txt', en ? 'Text of each source (UTF-8)' : 'Teks setiap sumber (UTF-8)'], ['data/segmen_terkode.csv', en ? 'Coded segments: code, source, researcher, start, end (code points), text' : 'Segmen terkode: kode, sumber, peneliti, awal, akhir (karakter Unicode), teks'],

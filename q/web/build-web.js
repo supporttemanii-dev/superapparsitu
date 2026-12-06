@@ -19,12 +19,12 @@ function build() {
     if (/<\/script/i.test(code)) throw new Error(name + ' contains </script>');
     return '<script>\n' + code + '\n</script>';
   });
-  const head = shared.head('q', 'ARsitu Q', 'ARsitu Q — analisis data kualitatif untuk penelitian kesehatan dan sosial: coding, kueri, matriks, reliabilitas antar-coder, visualisasi, laporan COREQ, REFI-QDA. Bahasa Indonesia & English.') + '\n  <meta name="generator" content="ARsitu Q ' + version + '">';
+  const head = shared.head('q', 'ARsitu Q', 'ARsitu Q: analisis data kualitatif untuk penelitian kesehatan dan sosial: coding, kueri, matriks, reliabilitas antar-coder, visualisasi, laporan COREQ, REFI-QDA. Bahasa Indonesia & English.') + '\n  <meta name="generator" content="ARsitu Q ' + version + '">';
   html = html.replace('<!-- head -->', head);
   html = html.replace('</style>', shared.CSS + '</style>');
   const backend = fs.readFileSync(path.join(__dirname, 'backend-web.js'), 'utf8');
   html = html.replace('<!-- backend -->', shared.bridge('q', version) + '<script>\n' + backend + '\n</script>');
-  html = '<!-- Built by web/build-web.js from src/ — edit the sources, then run: npm run build -->\n' + html;
+  html = '<!-- Built by web/build-web.js from src/; edit the sources, then run: npm run build -->\n' + html;
   return html;
 }
 module.exports = { build, OUT };

@@ -35,7 +35,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
   };
   T.signIn = function () {
     if (globalThis.ARSITU && ACC.enabled() && !ACC.signedIn()) return A.requireLogin(L('Satu akun ARsitu untuk Collect, Stats, dan Q.', 'One ARsitu account for Collect, Stats and Q.'));
-    U.busy(L('Masuk dengan Google…', 'Signing in with Google…'));
+    U.busy(L('Masuk dengan Google', 'Signing in with Google'));
     return P.backend.auth.signIn().then(function () {
       return ACC.enabled() ? P.backend.auth.getToken().then(function (tok) { return ACC.login(tok); }) : null;
     }).then(function () {
@@ -44,8 +44,8 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
         var own = loc.filter(function (m) { return !m.sample; });
         if (own.length) U.confirm(L('Salin proyek ke Drive', 'Copy projects to Drive'), L('Ada ' + own.length + ' proyek di browser ini. Salin semuanya ke Google Drive Anda?', 'There are ' + own.length + ' project(s) in this browser. Copy them all to your Google Drive?'), L('Salin', 'Copy')).then(function (ok) {
           if (!ok) return;
-          U.busy(L('Menyalin…', 'Copying…'), 0);
-          P.backend.copyLocalToGoogle(function (f) { U.busy(L('Menyalin…', 'Copying…'), f); }).then(function (n) { U.busy(false); U.toast(L(n + ' proyek disalin.', n + ' project(s) copied.'), 'ok'); return A.refreshList(); }).then(A.renderAll).catch(function (e) { U.busy(false); U.toast(U.errMsg(e), 'error'); });
+          U.busy(L('Menyalin', 'Copying'), 0);
+          P.backend.copyLocalToGoogle(function (f) { U.busy(L('Menyalin', 'Copying'), f); }).then(function (n) { U.busy(false); U.toast(L(n + ' proyek disalin.', n + ' project(s) copied.'), 'ok'); return A.refreshList(); }).then(A.renderAll).catch(function (e) { U.busy(false); U.toast(U.errMsg(e), 'error'); });
         });
         if (st.project && !st.project.sample) A.save(true);
         return A.refreshList();
@@ -92,7 +92,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       } else if (cur === 'projects') {
         pane.appendChild(h('div', { class: 'acc-list' }, st.projects.map(function (m) { return h('button', { class: 'acc-item', onclick: function () { U.closeModal(); A.openProject(m.id); } }, h('div', { class: 'acc-item-main' }, h('strong', { text: m.name }), h('small', { text: (m.sources || 0) + L(' sumber · ', ' sources · ') + (m.updatedAt ? U.fmtDate(m.updatedAt, true) : '') })), h('span', { class: 'acc-open', text: L('Buka', 'Open') })); })));
       } else if (cur === 'history') {
-        pane.appendChild(h('p', { class: 'hint', text: L('Memuat…', 'Loading…') }));
+        pane.appendChild(h('p', { class: 'hint', text: L('Memuat', 'Loading') }));
         ACC.history().then(function (r) { U.clear(pane); var items = (r.payments || []).map(function (x) { return { time: x.time, type: 'payment', detail: x.plan + ' ' + U.rupiah(x.amount) + ' · ' + x.status }; }).concat(r.items || []);
           pane.appendChild(items.length ? h('div', null, items.slice(0, 100).map(function (x) { return h('div', { class: 'hist-item' }, h('span', { class: 'hist-type t-' + x.type, text: x.type }), h('span', { class: 'hist-detail', text: x.detail || '' }), h('small', { class: 'muted', text: U.fmtDate(x.time, true) })); })) : h('p', { class: 'hint', text: L('Belum ada riwayat.', 'No history yet.') })); }, function () { U.clear(pane); pane.appendChild(h('p', { class: 'hint', text: L('Riwayat tidak dapat dimuat.', 'History could not be loaded.') })); });
       } else plansPane(pane);
@@ -130,30 +130,30 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     var p = st.project;
     U.dropdown(anchor, [
       { label: L('Buka referensi', 'Open references'), onclick: function () { A.open({ type: 'code', id: c.id }); } },
-      { label: L('Kode anak baru…', 'New child code…'), onclick: function () { T.newCode(c.id); } },
-      { label: L('Ganti nama…', 'Rename…'), onclick: function () { U.prompt(L('Ganti nama kode', 'Rename code'), L('Nama', 'Name'), c.name).then(function (v) { if (v) A.mutate(L('ganti nama kode', 'rename code'), function () { c.name = v; }); }); } },
-      { label: L('Warna…', 'Colour…'), onclick: function () { var box = h('div', { class: 'swatches' }, C.PALETTE.map(function (col) { return h('button', { class: 'swatch' + (c.color === col ? ' on' : ''), onclick: function () { U.closeModal(); A.mutate(L('warna kode', 'code colour'), function () { c.color = col; }); } }, h('i', { style: { background: col } })); })); U.modal(L('Warna kode', 'Code colour'), box, []); } },
+      { label: L('Kode anak baru', 'New child code'), onclick: function () { T.newCode(c.id); } },
+      { label: L('Ganti nama', 'Rename'), onclick: function () { U.prompt(L('Ganti nama kode', 'Rename code'), L('Nama', 'Name'), c.name).then(function (v) { if (v) A.mutate(L('ganti nama kode', 'rename code'), function () { c.name = v; }); }); } },
+      { label: L('Warna', 'Colour'), onclick: function () { var box = h('div', { class: 'swatches' }, C.PALETTE.map(function (col) { return h('button', { class: 'swatch' + (c.color === col ? ' on' : ''), onclick: function () { U.closeModal(); A.mutate(L('warna kode', 'code colour'), function () { c.color = col; }); } }, h('i', { style: { background: col } })); })); U.modal(L('Warna kode', 'Code colour'), box, []); } },
       { label: c.aggregate ? L('Jangan agregasikan kode anak', 'Stop aggregating child codes') : L('Agregasikan kode anak', 'Aggregate child codes'), hint: L('Kode induk ikut memuat coding kode anaknya', 'The parent includes its children\'s coding'), onclick: function () { A.mutate(L('agregasi', 'aggregate'), function () { c.aggregate = !c.aggregate; }); } },
       { label: L('Jadikan kode induk (pindah ke atas)', 'Make top-level'), disabled: !c.parent, onclick: function () { A.mutate(L('pindah kode', 'move code'), function (pp) { C.moveCode(pp, c.id, ''); }); } },
-      { label: L('Gabungkan ke kode lain…', 'Merge into another code…'), onclick: function () {
+      { label: L('Gabungkan ke kode lain', 'Merge into another code'), onclick: function () {
         var s = sel(p.codes.filter(function (x) { return x.id !== c.id; }).map(function (x) { return [x.id, C.codePath(p, x.id)]; }));
         U.modal(L('Gabungkan kode', 'Merge code'), h('div', null, h('p', { text: L('Semua coding dan kode anak "' + c.name + '" dipindah ke:', 'All coding and child codes of "' + c.name + '" move to:') }), s), [{ label: L('Batal', 'Cancel'), onclick: U.closeModal }, { label: L('Gabungkan', 'Merge'), primary: true, onclick: function () { U.closeModal(); A.mutate(L('gabung kode', 'merge code'), function (pp) { C.mergeCode(pp, c.id, s.value); }); A.open({ type: 'code', id: s.value }); } }]);
       } },
-      { sep: true }, { label: L('Hapus kode…', 'Delete code…'), onclick: function () { var n = C.codingsOf(p, c.id, { deep: true }).length; U.confirm(L('Hapus kode', 'Delete code'), L('Hapus "' + c.name + '", kode anaknya, dan ' + n + ' coding?', 'Delete "' + c.name + '", its child codes and ' + n + ' codings?'), L('Hapus', 'Delete'), true).then(function (ok) { if (ok) { A.mutate(L('hapus kode', 'delete code'), function (pp) { C.removeCode(pp, c.id); }); if (st.view.id === c.id) A.open({ type: 'summary' }); } }); } }
+      { sep: true }, { label: L('Hapus kode', 'Delete code'), onclick: function () { var n = C.codingsOf(p, c.id, { deep: true }).length; U.confirm(L('Hapus kode', 'Delete code'), L('Hapus "' + c.name + '", kode anaknya, dan ' + n + ' coding?', 'Delete "' + c.name + '", its child codes and ' + n + ' codings?'), L('Hapus', 'Delete'), true).then(function (ok) { if (ok) { A.mutate(L('hapus kode', 'delete code'), function (pp) { C.removeCode(pp, c.id); }); if (st.view.id === c.id) A.open({ type: 'summary' }); } }); } }
     ], c.name);
   };
   T.sourceMenu = function (anchor, s) {
     var p = st.project, folders = {}; p.sources.forEach(function (x) { if (x.folder) folders[x.folder] = 1; });
     U.dropdown(anchor, [
       { label: L('Buka', 'Open'), onclick: function () { A.open({ type: 'source', id: s.id }); } },
-      { label: L('Ganti nama…', 'Rename…'), onclick: function () { U.prompt(L('Ganti nama sumber', 'Rename source'), L('Nama', 'Name'), s.name).then(function (v) { if (v) A.mutate(L('ganti nama sumber', 'rename source'), function () { s.name = v; }); }); } },
-      { label: L('Tetapkan kasus…', 'Assign case…'), onclick: function () { T.assignCaseMenu(anchor, s); } },
-      { label: L('Pindah ke folder…', 'Move to folder…'), onclick: function () { U.prompt(L('Folder', 'Folder'), L('Nama folder (kosongkan untuk tanpa folder)', 'Folder name (empty for none)') + (Object.keys(folders).length ? ' · ' + Object.keys(folders).join(', ') : ''), s.folder || ' ').then(function (v) { if (v !== null) A.mutate(L('pindah folder', 'move folder'), function () { s.folder = v.trim(); }); }); } },
-      { label: L('Deskripsi…', 'Description…'), onclick: function () { U.prompt(L('Deskripsi sumber', 'Source description'), L('Deskripsi', 'Description'), s.desc || ' ', true).then(function (v) { if (v !== null) A.mutate(L('deskripsi', 'description'), function () { s.desc = v.trim(); }); }); } },
+      { label: L('Ganti nama', 'Rename'), onclick: function () { U.prompt(L('Ganti nama sumber', 'Rename source'), L('Nama', 'Name'), s.name).then(function (v) { if (v) A.mutate(L('ganti nama sumber', 'rename source'), function () { s.name = v; }); }); } },
+      { label: L('Tetapkan kasus', 'Assign case'), onclick: function () { T.assignCaseMenu(anchor, s); } },
+      { label: L('Pindah ke folder', 'Move to folder'), onclick: function () { U.prompt(L('Folder', 'Folder'), L('Nama folder (kosongkan untuk tanpa folder)', 'Folder name (empty for none)') + (Object.keys(folders).length ? ' · ' + Object.keys(folders).join(', ') : ''), s.folder || ' ').then(function (v) { if (v !== null) A.mutate(L('pindah folder', 'move folder'), function () { s.folder = v.trim(); }); }); } },
+      { label: L('Deskripsi', 'Description'), onclick: function () { U.prompt(L('Deskripsi sumber', 'Source description'), L('Deskripsi', 'Description'), s.desc || ' ', true).then(function (v) { if (v !== null) A.mutate(L('deskripsi', 'description'), function () { s.desc = v.trim(); }); }); } },
       s.text ? { label: L('Unduh teks (.txt)', 'Download text (.txt)'), onclick: function () { U.download(U.safeName(s.name) + '.txt', 'text/plain', s.text); } } : null,
-      s.text && s.kind !== 'media' ? { label: L('Sunting teks…', 'Edit text…'), onclick: function () { T.editText(s); } } : null,
-      s.kind === 'media' ? { label: L('Transkripsi otomatis…', 'Auto-transcribe…'), onclick: function () { T.autoTranscribe(s); } } : null,
-      { sep: true }, { label: L('Hapus sumber…', 'Delete source…'), onclick: function () { U.confirm(L('Hapus sumber', 'Delete source'), L('Hapus "' + s.name + '" beserta coding dan anotasinya?', 'Delete "' + s.name + '" with its coding and annotations?'), L('Hapus', 'Delete'), true).then(function (ok) { if (!ok) return; A.mutate(L('hapus sumber', 'delete source'), function (pp) { C.removeSource(pp, s.id); }); P.views.dropCaches(s.id); if (st.view.id === s.id) A.open({ type: 'summary' }); }); } }
+      s.text && s.kind !== 'media' ? { label: L('Sunting teks', 'Edit text'), onclick: function () { T.editText(s); } } : null,
+      s.kind === 'media' ? { label: L('Transkripsi otomatis', 'Auto-transcribe'), onclick: function () { T.autoTranscribe(s); } } : null,
+      { sep: true }, { label: L('Hapus sumber', 'Delete source'), onclick: function () { U.confirm(L('Hapus sumber', 'Delete source'), L('Hapus "' + s.name + '" beserta coding dan anotasinya?', 'Delete "' + s.name + '" with its coding and annotations?'), L('Hapus', 'Delete'), true).then(function (ok) { if (!ok) return; A.mutate(L('hapus sumber', 'delete source'), function (pp) { C.removeSource(pp, s.id); }); P.views.dropCaches(s.id); if (st.view.id === s.id) A.open({ type: 'summary' }); }); } }
     ].filter(Boolean), s.name);
   };
   T.editText = function (s) {
@@ -168,7 +168,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
   };
   T.caseMenu = function (anchor, k) {
     U.dropdown(anchor, [{ label: L('Buka', 'Open'), onclick: function () { A.open({ type: 'case', id: k.id }); } },
-      { label: L('Ganti nama…', 'Rename…'), onclick: function () { U.prompt(L('Ganti nama kasus', 'Rename case'), L('Nama', 'Name'), k.name).then(function (v) { if (v) A.mutate(L('ganti nama kasus', 'rename case'), function () { k.name = v; }); }); } },
+      { label: L('Ganti nama', 'Rename'), onclick: function () { U.prompt(L('Ganti nama kasus', 'Rename case'), L('Nama', 'Name'), k.name).then(function (v) { if (v) A.mutate(L('ganti nama kasus', 'rename case'), function () { k.name = v; }); }); } },
       { label: L('Kasus & atribut (tabel)', 'Cases & attributes (sheet)'), onclick: function () { T.classSheet(); } },
       { sep: true }, { label: L('Hapus kasus', 'Delete case'), onclick: function () { A.mutate(L('hapus kasus', 'delete case'), function (pp) { C.removeCase(pp, k.id); }); if (st.view.id === k.id) A.open({ type: 'summary' }); } }], k.name);
   };
@@ -184,7 +184,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     U.modal(L('Anggota set: ', 'Set members: ') + s.name, list, [{ label: L('Simpan', 'Save'), primary: true, onclick: function () { U.closeModal(); A.mutate(L('anggota set', 'set members'), function () { s.items = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b._ref; }); }); A.open({ type: 'set', id: s.id }); } }]);
   };
   T.setMenu = function (anchor, s) {
-    U.dropdown(anchor, [{ label: L('Atur anggota', 'Edit members'), onclick: function () { T.setMembers(s); } }, { label: L('Ganti nama…', 'Rename…'), onclick: function () { U.prompt('Set', L('Nama', 'Name'), s.name).then(function (v) { if (v) A.mutate(L('ganti nama set', 'rename set'), function () { s.name = v; }); }); } },
+    U.dropdown(anchor, [{ label: L('Atur anggota', 'Edit members'), onclick: function () { T.setMembers(s); } }, { label: L('Ganti nama', 'Rename'), onclick: function () { U.prompt('Set', L('Nama', 'Name'), s.name).then(function (v) { if (v) A.mutate(L('ganti nama set', 'rename set'), function () { s.name = v; }); }); } },
       { label: L('Hapus set', 'Delete set'), onclick: function () { A.mutate(L('hapus set', 'delete set'), function (pp) { pp.sets = pp.sets.filter(function (x) { return x !== s; }); }); } }], s.name);
   };
   T.linkMenu = function (anchor, sel2) {
@@ -235,7 +235,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       var table = h('table', { class: 'sheet' }, h('thead', null, h('tr', null, h('th', { text: L('Kasus', 'Case') }), h('th', { text: L('Klasifikasi', 'Classification') }), attrs.map(function (a) { return h('th', null, a.name, h('small', { class: 'muted', text: ' (' + (a.type === 'number' ? L('angka', 'number') : L('teks', 'text')) + ')' }), h('button', { class: 'icon-btn tiny', title: L('Hapus atribut', 'Delete attribute'), onclick: function () { U.confirm(L('Hapus atribut', 'Delete attribute'), L('Hapus atribut "' + a.name + '" dari semua kasus?', 'Delete attribute "' + a.name + '" from all cases?'), L('Hapus', 'Delete'), true).then(function (ok) { if (!ok) { T.classSheet(); return; } A.mutate(L('hapus atribut', 'delete attribute'), function (pp) { pp.classifications.forEach(function (c) { c.attrs = c.attrs.filter(function (x) { return x.id !== a.id; }); }); pp.cases.forEach(function (k) { delete k.attrs[a.id]; }); }); T.classSheet(); }); } }, icon('close'))); }), h('th', { text: '' }))),
         h('tbody', null, p.cases.map(function (k) {
           var nm = h('input', { value: k.name }); nm.addEventListener('change', function () { k.name = nm.value.trim() || k.name; A.save(); A.renderExplorer(); });
-          var cl = h('select', null, [h('option', { value: '', text: '—' })].concat(p.classifications.map(function (c) { return h('option', { value: c.id, text: c.name }); }))); cl.value = k.classification || ''; cl.addEventListener('change', function () { k.classification = cl.value; A.save(); });
+          var cl = h('select', null, [h('option', { value: '', text: L('(pilih)', '(choose)') })].concat(p.classifications.map(function (c) { return h('option', { value: c.id, text: c.name }); }))); cl.value = k.classification || ''; cl.addEventListener('change', function () { k.classification = cl.value; A.save(); });
           return h('tr', null, h('td', null, nm), h('td', null, cl), attrs.map(function (a) { var inp = h('input', { value: k.attrs[a.id] === undefined ? '' : k.attrs[a.id] }); inp.addEventListener('change', function () { A.snapshot(L('atribut', 'attribute')); k.attrs[a.id] = inp.value.trim(); A.save(); }); return h('td', null, inp); }),
             h('td', null, h('button', { class: 'icon-btn tiny', title: L('Hapus kasus', 'Delete case'), onclick: function () { A.mutate(L('hapus kasus', 'delete case'), function (pp) { C.removeCase(pp, k.id); }); draw(); } }, icon('trash'))));
         })));
@@ -319,7 +319,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
         e.currentTarget.disabled = true;
         A.getBlob(src.blob).then(function (bytes) {
           if (!bytes) throw new Error(L('Berkas media tidak ditemukan.', 'Media file not found.'));
-          return P.transcribe.run(bytes, { model: model.value, language: lang.value || null, onProgress: function (stage, f) { prog.textContent = { lib: L('Memuat pustaka…', 'Loading library…'), model: L('Mengunduh model… ', 'Downloading model… ') + Math.round(f * 100) + '%', run: L('Mentranskripsi… (jangan tutup tab ini)', 'Transcribing… (keep this tab open)'), done: L('Selesai', 'Done') }[stage] || ''; } });
+          return P.transcribe.run(bytes, { model: model.value, language: lang.value || null, onProgress: function (stage, f) { prog.textContent = { lib: L('Memuat pustaka', 'Loading library'), model: L('Mengunduh model... ', 'Downloading model... ') + Math.round(f * 100) + '%', run: L('Mentranskripsi... (jangan tutup tab ini)', 'Transcribing... (keep this tab open)'), done: L('Selesai', 'Done') }[stage] || ''; } });
         }).then(function (r) {
           U.closeModal();
           var rows = C.textToTranscript(src).concat(r.rows).sort(function (a, b) { return a.t0 - b.t0; });
@@ -373,12 +373,12 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
   // ================================================================== autocoding
   T.autocodeMenu = function (anchor) {
     U.dropdown(anchor, [
-      { label: L('Menurut pembicara', 'By speaker'), hint: L('Baris "Nama: …" atau pembicara transkrip menjadi kode/kasus', '"Name: …" lines or transcript speakers become codes/cases'), onclick: bySpeaker },
+      { label: L('Menurut pembicara', 'By speaker'), hint: L('Baris "Nama: teks" atau pembicara transkrip menjadi kode/kasus', '"Name: text" lines or transcript speakers become codes/cases'), onclick: bySpeaker },
       { label: L('Menurut judul (heading)', 'By heading'), hint: L('Teks di bawah setiap judul Word menjadi kode', 'Text under each Word heading becomes a code'), onclick: byHeading },
-      { label: L('Tema otomatis', 'Automatic themes'), hint: L('Frasa kunci yang sering muncul → tema dan subtema', 'Frequent key phrases → themes and subthemes'), onclick: themes },
+      { label: L('Tema otomatis', 'Automatic themes'), hint: L('Frasa kunci yang sering muncul dikelompokkan menjadi tema dan subtema', 'Frequent key phrases grouped into themes and subthemes'), onclick: themes },
       { label: L('Sentimen', 'Sentiment'), hint: L('Sangat/agak negatif, agak/sangat positif', 'Very/moderately negative, moderately/very positive'), onclick: sentiment },
       { label: L('Pola dari coding Anda', 'Patterns from your coding'), hint: L('Saran untuk paragraf yang mirip dengan yang sudah dikode', 'Suggestions for paragraphs similar to coded ones'), onclick: pattern },
-      { label: L('Pencarian teks → kode', 'Text search → code'), hint: L('Cari kata, lalu simpan hasilnya sebagai kode', 'Search words, then save the results as a code'), onclick: function () { A.setTab('analysis'); P.results.add('textsearch'); } }], 'Autocode');
+      { label: L('Simpan hasil pencarian teks sebagai kode', 'Save text search results as a code'), hint: L('Cari kata, lalu simpan hasilnya sebagai kode', 'Search words, then save the results as a code'), onclick: function () { A.setTab('analysis'); P.results.add('textsearch'); } }], 'Autocode');
   };
   function srcPicker() { return srcChecks(st.project.sources.filter(function (s) { return s.text; })); }
   function bySpeaker() {
@@ -468,24 +468,24 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       { label: L('Saran kode', 'Suggest codes'), hint: L('Codebook induktif dari sampel dokumen', 'An inductive codebook from sample sources'), onclick: needAI(aiCodes) },
       { label: L('Autocode dengan codebook', 'Autocode with the codebook'), hint: L('AI menerapkan kode Anda; hasil ditinjau dulu', 'AI applies your codes; results are reviewed first'), onclick: needAI(aiAutocode) },
       { label: L('Tanya data', 'Ask the data'), hint: L('Jawaban dengan rujukan kutipan', 'Answers with cited passages'), onclick: needAI(aiAsk) },
-      { sep: true }, { label: L('Pengaturan AI (kunci API)…', 'AI settings (API key)…'), onclick: function () { T.aiSettings(); } }], L('Asisten AI', 'AI assistant'));
+      { sep: true }, { label: L('Pengaturan AI (kunci API)', 'AI settings (API key)'), onclick: function () { T.aiSettings(); } }], L('Asisten AI', 'AI assistant'));
   };
   function aiErr(e) { U.busy(false); U.toast(L('AI: ', 'AI: ') + U.errMsg(e), 'error'); }
   function aiSummary() {
     var p = st.project, s = sel(p.sources.filter(function (x) { return x.text; }).map(function (x) { return [x.id, x.name]; }), st.view.type === 'source' ? st.view.id : undefined);
     U.modal(L('Ringkas dokumen', 'Summarise a source'), field(L('Sumber', 'Source'), s), [{ label: L('Batal', 'Cancel'), onclick: U.closeModal }, { label: L('Ringkas', 'Summarise'), primary: true, onclick: function () {
-      var src = C.byId(p.sources, s.value); U.closeModal(); U.busy(L('AI sedang meringkas…', 'AI is summarising…'));
-      P.ai.summarize(src).then(function (text) { U.busy(false); var m; A.mutate(L('ringkasan AI', 'AI summary'), function (pp) { m = C.addMemo(pp, L('Ringkasan AI: ', 'AI summary: ') + src.name, text + '\n\n— ' + L('Dibuat AI; periksa terhadap sumber.', 'Made by AI; check against the source.'), { type: 'source', id: src.id }); }); A.open({ type: 'memo', id: m.id }); P.account.log('analysis', 'ai-summary'); }).catch(aiErr);
+      var src = C.byId(p.sources, s.value); U.closeModal(); U.busy(L('AI sedang meringkas', 'AI is summarising'));
+      P.ai.summarize(src).then(function (text) { U.busy(false); var m; A.mutate(L('ringkasan AI', 'AI summary'), function (pp) { m = C.addMemo(pp, L('Ringkasan AI: ', 'AI summary: ') + src.name, text + '\n\n' + L('Catatan: dibuat AI, periksa kembali dengan sumbernya.', 'Note: made by AI, check it against the source.'), { type: 'source', id: src.id }); }); A.open({ type: 'memo', id: m.id }); P.account.log('analysis', 'ai-summary'); }).catch(aiErr);
     } }]);
   }
   function aiCodes() {
     var p = st.project, srcs = srcPicker(), q = h('input', { class: 'inp', placeholder: L('mis. Apa hambatan kepatuhan minum obat?', 'e.g. What are the barriers to medication adherence?') });
     U.modal(L('Saran kode dari AI', 'AI code suggestions'), h('div', null, field(L('Pertanyaan penelitian (opsional)', 'Research question (optional)'), q), field(L('Sumber sampel (2–5 cukup)', 'Sample sources (2–5 is enough)'), srcs)),
       [{ label: L('Batal', 'Cancel'), onclick: U.closeModal }, { label: L('Minta saran', 'Get suggestions'), primary: true, onclick: function () {
-        var list = srcs.values().map(function (id) { return C.byId(p.sources, id); }); if (!list.length) return; U.closeModal(); U.busy(L('AI menyusun saran kode…', 'AI is drafting codes…'));
+        var list = srcs.values().map(function (id) { return C.byId(p.sources, id); }); if (!list.length) return; U.closeModal(); U.busy(L('AI menyusun saran kode', 'AI is drafting codes'));
         P.ai.suggestCodes(p, list, { question: q.value }).then(function (codes) {
           U.busy(false); var boxes = [], box = h('div', { style: { maxHeight: '55vh', overflow: 'auto' } });
-          codes.forEach(function (c) { var b = h('input', { type: 'checkbox', checked: true }); b._c = c; boxes.push(b); box.appendChild(h('div', { class: 'theme-prev' }, h('label', { class: 'check' }, b, h('strong', { text: (c.parent ? c.parent + ' › ' : '') + c.name })), h('small', { text: c.desc }), c.example ? h('div', null, h('small', { text: '“' + c.example + '”' })) : null)); });
+          codes.forEach(function (c) { var b = h('input', { type: 'checkbox', checked: true }); b._c = c; boxes.push(b); box.appendChild(h('div', { class: 'theme-prev' }, h('label', { class: 'check' }, b, h('strong', { text: (c.parent ? c.parent + ' / ' : '') + c.name })), h('small', { text: c.desc }), c.example ? h('div', null, h('small', { text: '“' + c.example + '”' })) : null)); });
           U.modal(L('Saran kode', 'Suggested codes') + ' (' + codes.length + ')', box, [{ label: L('Batal', 'Cancel'), onclick: U.closeModal }, { label: L('Tambahkan ke codebook', 'Add to codebook'), primary: true, onclick: function () {
             U.closeModal(); var chosen = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b._c; });
             A.mutate(L('kode dari AI', 'codes from AI'), function (pp) { chosen.filter(function (c) { return !c.parent; }).forEach(function (c) { var x = C.ensureCode(pp, c.name, ''); if (!x.desc) x.desc = c.desc; }); chosen.filter(function (c) { return c.parent; }).forEach(function (c) { var par = C.ensureCode(pp, c.parent, ''), x = C.ensureCode(pp, c.name, par.id); if (!x.desc) x.desc = c.desc; }); });
@@ -510,7 +510,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     var q = h('textarea', { class: 'inp', rows: 3, placeholder: L('mis. Bagaimana peran keluarga dalam kepatuhan minum obat?', 'e.g. How does family affect medication adherence?') });
     U.modal(L('Tanya data', 'Ask the data'), h('div', null, h('p', { class: 'muted small', text: L('Paragraf paling relevan dicari di perangkat Anda (BM25), lalu hanya paragraf itu yang dikirim ke AI.', 'The most relevant paragraphs are found on your device (BM25); only those are sent to the AI.') }), q),
       [{ label: L('Batal', 'Cancel'), onclick: U.closeModal }, { label: L('Tanya', 'Ask'), primary: true, onclick: function () {
-        var question = q.value.trim(); if (!question) return; U.closeModal(); U.busy(L('AI menjawab…', 'AI is answering…'));
+        var question = q.value.trim(); if (!question) return; U.closeModal(); U.busy(L('AI menjawab', 'AI is answering'));
         P.ai.ask(st.project, question).then(function (r) {
           U.busy(false); var cfg = P.ai.load();
           A.snapshot(L('tanya data', 'ask the data'));
@@ -546,7 +546,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     if (opts.sections.coreq === true) opts.sections.coreq = true;
     var rep = P.report.blocks(p, opts, P.lang());
     if (fmt === 'docx') {
-      U.busy(L('Menyusun dokumen Word…', 'Building the Word document…'));
+      U.busy(L('Menyusun dokumen Word', 'Building the Word document'));
       var jobs = rep.blocks.filter(function (b) { return b.type === 'image' && b.svg; }).map(function (b) { return U.svgToPng(b.svg, 2).then(function (r) { if (r) { b.png = r.png; b.width = r.width; b.height = r.height; } }); });
       Promise.all(jobs).then(function () { var u8 = P.docx.build(rep); U.busy(false); U.download(U.safeName(p.name) + '_laporan.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', u8); P.account.log('export', 'docx'); U.toast(L('Dokumen Word diunduh.', 'Word document downloaded.'), 'ok'); })
         .catch(function (e) { U.busy(false); U.toast(U.errMsg(e), 'error'); });
@@ -632,7 +632,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       { sel: '.tabs', title: L('Tab kerja', 'Work tabs'), text: L('Proyek: impor dan kelola data. Coding: autocode dan AI. Analisis: kueri dan visualisasi. Laporan: Word/PDF, COREQ, QDPX, RStudio.', 'Project: import and manage data. Coding: autocode and AI. Analysis: queries and visualisations. Report: Word/PDF, COREQ, QDPX, RStudio.') },
       { sel: '#explorer', pane: 'left', title: L('Penjelajah proyek', 'Project explorer'), text: L('Sumber, kode, kasus, memo, set, peta, dan matriks framework. Seret kode ke kode lain untuk menyusun hierarki tema.', 'Sources, codes, cases, memos, sets, maps and framework matrices. Drag a code onto another to build the theme hierarchy.') },
       { sel: '.right', pane: 'right', title: L('Membaca dan coding', 'Reading and coding'), text: L('Buka sumber, pilih teks, lalu ketik nama kode dan tekan Enter. Coding stripes di kanan menunjukkan kode setiap paragraf. Hasil analisis muncul di "Hasil analisis".', 'Open a source, select text, type a code name and press Enter. Coding stripes on the right show each paragraph\'s codes. Query output appears under "Results".') },
-      { sel: '#navBtn', title: 'Navigator', text: L('Bingung mulai dari mana? Navigator membantu memilih pendekatan (tematik, framework, grounded theory, dll.) dan memandu langkahnya.', 'Not sure where to start? Navigator helps choose an approach (thematic, framework, grounded theory…) and guides its steps.') }];
+      { sel: '#navBtn', title: 'Navigator', text: L('Bingung mulai dari mana? Navigator membantu memilih pendekatan (tematik, framework, grounded theory, dll.) dan memandu langkahnya.', 'Not sure where to start? Navigator helps choose an approach (thematic, framework, grounded theory, and others) and guides its steps.') }];
     U.tour('main', steps);
   };
   T.about = function () {
@@ -669,11 +669,11 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     var hid = function (id) { var e = U.$(id); return !e || e.hidden || e.classList.contains('tb-hide') || e.offsetParent === null; };
     var items = [];
     if (p && hid('projName')) items.push({ label: L('Proyek: ', 'Project: ') + p.name, hint: L('Ketuk untuk mengganti nama', 'Tap to rename'), onclick: A.renameProject });
-    if (p && hid('saveChip')) items.push({ label: st.saveState === 'busy' ? L('Menyimpan…', 'Saving…') : st.saveState === 'err' ? L('Gagal menyimpan', 'Not saved') : (P.backend.mode() === 'google' ? L('Tersimpan di Google Drive', 'Saved to Google Drive') : L('Tersimpan di browser', 'Saved in this browser')), disabled: true, onclick: function () {} });
+    if (p && hid('saveChip')) items.push({ label: st.saveState === 'busy' ? L('Menyimpan', 'Saving') : st.saveState === 'err' ? L('Gagal menyimpan', 'Not saved') : (P.backend.mode() === 'google' ? L('Tersimpan di Google Drive', 'Saved to Google Drive') : L('Tersimpan di browser', 'Saved in this browser')), disabled: true, onclick: function () {} });
     if (p && coder) items.push({ label: L('Peneliti aktif: ', 'Active researcher: ') + coder.name, onclick: T.coders });
     if (items.length) items.push({ sep: true });
     items.push({ label: 'Navigator', hint: L('Pilih pendekatan dan langkah analisis', 'Choose an approach and analysis steps'), onclick: function () { P.nav.open(); } },
-      { label: L('Bahasa: ', 'Language: ') + (P.lang() === 'en' ? 'English → Indonesia' : 'Indonesia → English'), onclick: function () { A.setLang(P.lang() === 'en' ? 'id' : 'en', true); } },
+      { label: L('Bahasa: ', 'Language: ') + (P.lang() === 'en' ? 'English ke Indonesia' : 'Indonesian to English'), onclick: function () { A.setLang(P.lang() === 'en' ? 'id' : 'en', true); } },
       { label: L('Pengaturan', 'Settings'), onclick: T.settings }, { label: L('Tur panduan', 'Guided tour'), onclick: function () { T.startTour(true); } },
       { label: L('Kutip ARsitu Q', 'Cite ARsitu Q'), onclick: T.cite }, { label: L('Bagikan', 'Share'), onclick: T.share }, { label: L('Tentang', 'About'), onclick: T.about });
     if (ACC.signedIn() || P.backend.auth.signedIn()) items.push({ sep: true }, { label: L('Akun saya', 'My account'), onclick: function () { T.account(); } });
@@ -704,7 +704,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     var tabs = h('div', { class: 'seg', style: { margin: '8px 10px 0' } }, [['method', L('Pilih pendekatan', 'Choose approach')], ['steps', L('Langkah', 'Steps')], ['lib', L('Pustaka', 'Library')]].map(function (x) { return h('button', { class: navState.tab === x[0] ? 'on' : '', text: x[1], onclick: function () { navState.tab = x[0]; N.refresh(); } }); }));
     if (navState.tab === 'method') {
       var node = P.guide.decide; navState.path.forEach(function (i) { node = node.options[i].next || node; });
-      if (navState.path.length) body.appendChild(h('div', { class: 'nav-trail' }, h('button', { class: 'link-small', text: L('← Ulangi', '← Start over'), onclick: function () { navState.path = []; N.refresh(); } })));
+      if (navState.path.length) body.appendChild(h('div', { class: 'nav-trail' }, h('button', { class: 'link-small', text: L('Ulangi', 'Start over'), onclick: function () { navState.path = []; N.refresh(); } })));
       body.appendChild(h('p', { class: 'nav-q', text: node.q[lang] }));
       body.appendChild(h('div', { class: 'nav-options' }, node.options.map(function (o, i) {
         return h('button', { class: 'nav-opt', onclick: function () {

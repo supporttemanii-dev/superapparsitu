@@ -46,7 +46,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
   // ================================================================== project summary
   function summary() {
     var p = st.project, s = C.stats(p), pending = p.codings.filter(function (c) { return c.ai; }).length;
-    var desc = h('textarea', { class: 'inp', rows: 3, placeholder: L('Deskripsi proyek: pertanyaan penelitian, konteks, partisipan…', 'Project description: research question, context, participants…') }); desc.value = p.description || '';
+    var desc = h('textarea', { class: 'inp', rows: 3, placeholder: L('Deskripsi proyek: pertanyaan penelitian, konteks, partisipan', 'Project description: research question, context, participants') }); desc.value = p.description || '';
     desc.addEventListener('input', U.debounce(function () { p.description = desc.value; A.save(); }, 600));
     var m = P.guide.method(p.navigator.method);
     return h('div', { class: 'viewer' },
@@ -60,7 +60,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
         h('div', { class: 'field' }, h('span', { text: L('Pendekatan analisis', 'Analysis approach') }),
           h('div', { class: 'row-fields' }, h('span', { text: m ? m.name[P.lang()] : L('Belum dipilih', 'Not chosen yet') }), h('button', { class: 'btn small', onclick: function () { P.nav.open(); } }, icon('compass'), h('span', { text: m ? L('Lihat langkah', 'See steps') : L('Pilih di Navigator', 'Choose in Navigator') })))),
         !p.sources.length ? h('div', { class: 'welcome', style: { marginTop: '10px' } }, h('h3', { text: L('Langkah pertama', 'First steps') }), h('ol', null,
-          h('li', { text: L('Impor transkrip wawancara, FGD, dokumen, PDF, foto, rekaman, atau survei (tab Proyek → Impor data, atau seret berkas ke sini).', 'Import interview or focus group transcripts, documents, PDFs, photos, recordings or surveys (Project tab → Import data, or drag files here).') }),
+          h('li', { text: L('Impor transkrip wawancara, FGD, dokumen, PDF, foto, rekaman, atau survei (tab Proyek, menu Impor data, atau seret berkas ke sini).', 'Import interview or focus group transcripts, documents, PDFs, photos, recordings or surveys (Project tab, Import data menu, or drag files here).') }),
           h('li', { text: L('Tetapkan partisipan sebagai kasus dengan atribut (Kasus & atribut).', 'Make participants cases with attributes (Cases & attributes).') }),
           h('li', { text: L('Buka sumber, pilih teks, lalu ketik nama kode.', 'Open a source, select text and type a code name.') }),
           h('li', { text: L('Jalankan kueri di tab Analisis, lalu unduh laporan di tab Laporan.', 'Run queries in the Analysis tab, then download the report in the Report tab.') })),
@@ -85,7 +85,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     var p = st.project, cases = C.casesOfSource(p, src.id);
     var kindName = { text: L('Dokumen', 'Document'), pdf: 'PDF', image: L('Gambar', 'Picture'), media: /^video/.test(src.mime) ? 'Video' : 'Audio', survey: L('Jawaban survei', 'Survey answers'), ref: L('Referensi', 'Reference') }[src.kind] || src.kind;
     var hlSel = h('select', { class: 'inp', title: L('Sorot coding', 'Highlight coding'), onchange: function () { st.highlight = hlSel.value; A.renderRight(); } },
-      [['all', L('Sorot: semua kode', 'Highlight: all codes')], ['none', L('Sorot: tidak ada', 'Highlight: none')], ['ai', L('Sorot: saran AI/otomatis', 'Highlight: AI/auto suggestions')]].concat(p.codes.map(function (c) { return [c.id, '→ ' + C.codePath(p, c.id)]; })).map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+      [['all', L('Sorot: semua kode', 'Highlight: all codes')], ['none', L('Sorot: tidak ada', 'Highlight: none')], ['ai', L('Sorot: saran AI/otomatis', 'Highlight: AI/auto suggestions')]].concat(p.codes.map(function (c) { return [c.id, L('Sorot: ', 'Highlight: ') + C.codePath(p, c.id)]; })).map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
     hlSel.value = st.highlight;
     var coderSel = p.coders.length > 1 ? h('select', { class: 'inp', title: L('Tampilkan coding milik', 'Show coding by'), onchange: function () { st.coderFilter = coderSel.value; A.renderRight(); } },
       [['*', L('Semua peneliti', 'All researchers')]].concat(p.coders.map(function (u) { return [u.id, u.name]; })).map(function (o) { return h('option', { value: o[0], text: o[1] }); })) : null;
@@ -186,7 +186,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     V.hideSelBar();
     var p = st.project, src = C.byId(p.sources, sel.src), isText = sel.s !== undefined;
     var preview = isText ? src.text.slice(sel.s, sel.e) : sel.r ? L('Wilayah ', 'Region ') + (sel.r.page !== undefined && src.kind === 'pdf' ? L('hlm ', 'p.') + (sel.r.page + 1) : '') : C.fmtTime(sel.t0) + '–' + C.fmtTime(sel.t1);
-    var inp = h('input', { class: 'inp', type: 'text', placeholder: L('Ketik kode (Enter) atau kode baru…', 'Type a code (Enter) or a new code…'), 'aria-label': L('Kode', 'Code') });
+    var inp = h('input', { class: 'inp', type: 'text', placeholder: L('Ketik kode (Enter) atau kode baru', 'Type a code (Enter) or a new code'), 'aria-label': L('Kode', 'Code') });
     var sug = h('div', { class: 'sel-sug' }), active = 0, options = [];
     function doCode(codeId) { A.codeSelection(sel, codeId, 'code'); V.hideSelBar(); window.getSelection().removeAllRanges(); U.toast(L('Dikode ke ', 'Coded to ') + C.codePath(st.project, codeId), 'ok'); }
     function newCode(name) { var id; A.mutate(L('kode baru', 'new code'), function (pp) { id = C.ensureCode(pp, name).id; }); doCode(id); }
@@ -212,13 +212,13 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     var covering = isText ? p.codings.filter(function (c) { return c.src === sel.src && c.kind === 'code' && c.s !== undefined && c.s < sel.e && c.e > sel.s; }) : [];
     var codesHere = {}; covering.forEach(function (c) { codesHere[c.code] = 1; });
     var bar = h('div', { class: 'sel-bar', role: 'dialog', 'aria-label': L('Coding', 'Coding') },
-      h('div', { class: 'sel-info', text: '“' + (preview.length > 80 ? preview.slice(0, 78) + '…' : preview) + '”' }),
+      h('div', { class: 'sel-info', text: '“' + (preview.length > 80 ? preview.slice(0, 78) + '...' : preview) + '”' }),
       inp, sug,
       recent.length ? h('div', { class: 'sel-row' }, recent.map(function (c) { return h('button', { class: 'chip-btn', title: L('Kode ke ', 'Code to ') + C.codePath(p, c.id), onclick: function () { doCode(c.id); } }, h('span', { class: 'dot', style: { background: c.color } }), h('span', { text: c.name })); })) : null,
       h('div', { class: 'sel-row' },
         isText ? h('button', { class: 'btn small', title: L('Buat kode dari kata-kata partisipan (in vivo)', 'Create a code from the participant\'s words (in vivo)'), onclick: function () { newCode(src.text.slice(sel.s, sel.e).replace(/\s+/g, ' ').replace(/^["“”']|["“”']$/g, '').slice(0, 60)); } }, 'In vivo') : null,
         h('button', { class: 'btn small', title: L('Tetapkan ke kasus', 'Assign to a case'), onclick: function (e) {
-          U.dropdown(e.currentTarget, p.cases.map(function (k) { return { label: k.name, onclick: function () { A.codeSelection(sel, k.id, 'case'); V.hideSelBar(); } }; }).concat([{ sep: true }, { label: L('Kasus baru…', 'New case…'), onclick: function () { U.prompt(L('Kasus baru', 'New case'), L('Nama kasus', 'Case name'), '').then(function (v) { if (!v) return; var id; A.mutate(L('kasus baru', 'new case'), function (pp) { id = C.addCase(pp, v).id; }); A.codeSelection(sel, id, 'case'); V.hideSelBar(); }); } }]), L('Kasus', 'Case'));
+          U.dropdown(e.currentTarget, p.cases.map(function (k) { return { label: k.name, onclick: function () { A.codeSelection(sel, k.id, 'case'); V.hideSelBar(); } }; }).concat([{ sep: true }, { label: L('Kasus baru', 'New case'), onclick: function () { U.prompt(L('Kasus baru', 'New case'), L('Nama kasus', 'Case name'), '').then(function (v) { if (!v) return; var id; A.mutate(L('kasus baru', 'new case'), function (pp) { id = C.addCase(pp, v).id; }); A.codeSelection(sel, id, 'case'); V.hideSelBar(); }); } }]), L('Kasus', 'Case'));
         } }, icon('case'), h('span', { text: L('Kasus', 'Case') })),
         isText ? h('button', { class: 'btn small', title: L('Anotasi (komentar pada teks)', 'Annotation (comment on the text)'), onclick: function () { V.hideSelBar(); U.prompt(L('Anotasi', 'Annotation'), '“' + preview.slice(0, 80) + '”', '', true).then(function (v) { if (v) A.mutate(L('anotasi', 'annotation'), function (pp) { C.addAnnotation(pp, sel.src, sel.s, sel.e, v); }); }); } }, icon('note')) : null,
         isText ? h('button', { class: 'btn small', title: L('Tautan lihat-juga ke sumber, kode, kasus, atau memo', 'See-also link to a source, code, case or memo'), onclick: function (e) { P.tools.linkMenu(e.currentTarget, sel); } }, icon('link')) : null,
@@ -281,7 +281,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       Promise.all(jobs).then(function () { if (!src.pageSizes || src.pageSizes.length < c.sizes.length) { src.pageSizes = c.sizes.slice(); A.save(); } });
     }
     if (c && c.doc) { draw(c.doc); return; }
-    host.appendChild(h('p', { class: 'hint', text: L('Memuat halaman PDF…', 'Loading PDF pages…') }));
+    host.appendChild(h('p', { class: 'hint', text: L('Memuat halaman PDF', 'Loading PDF pages') }));
     c = cache.pdf[src.id] = { canvases: {}, shown: 10 };
     Promise.all([P.importer.pdfjs(), A.getBlob(src.blob)]).then(function (r) {
       if (!r[1]) throw new Error(L('Berkas PDF tidak ditemukan di penyimpanan.', 'The PDF file was not found in storage.'));
@@ -379,7 +379,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       h('button', { class: 'btn small', onclick: addAtNow }, icon('plus'), h('span', { text: L('Baris di waktu sekarang', 'Row at current time') })), speed,
       h('button', { class: 'btn small', onclick: function () { U.pickFiles('.vtt,.srt,.txt').then(function (f) { if (!f[0]) return; P.importer.readAny(f[0]).then(function (r) { var rr = r.rows || P.importer.parseTimestamped(r.text || ''); U.clear(tbody); rr.forEach(function (x) { tbody.appendChild(row(x)); }); U.toast(L('Transkrip dimuat; tekan Simpan.', 'Transcript loaded; press Save.'), ''); }); }); } }, icon('import'), h('span', { text: L('Impor .vtt/.srt', 'Import .vtt/.srt') })),
       h('button', { class: 'btn small', onclick: function () { P.tools.autoTranscribe(src); } }, icon('mic'), h('span', { text: L('Transkripsi otomatis', 'Auto-transcribe') }))),
-      h('p', { class: 'map-hint' }, h('span', { class: 'kbd', text: 'Ctrl+Space' }), L(' putar/jeda · ', ' play/pause · '), h('span', { class: 'kbd', text: 'Ctrl+←' }), L(' mundur 3 detik · ', ' back 3 s · '), h('span', { class: 'kbd', text: 'Ctrl+Enter' }), L(' baris baru di waktu sekarang', ' new row at current time')),
+      h('p', { class: 'map-hint' }, h('span', { class: 'kbd', text: 'Ctrl+Space' }), L(' putar/jeda · ', ' play/pause · '), h('span', { class: 'kbd', text: L('Ctrl+Kiri', 'Ctrl+Left') }), L(' mundur 3 detik · ', ' back 3 s · '), h('span', { class: 'kbd', text: 'Ctrl+Enter' }), L(' baris baru di waktu sekarang', ' new row at current time')),
       h('table', { class: 'tr-table' }, tbody)]);
     return wrap;
   }
@@ -427,7 +427,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
     var p = st.project, coder = C.byId(p.coders, c.coder), body;
     if (c.s !== undefined) {
       var before = src.text.slice(Math.max(0, c.s - ctxLen), c.s), after = src.text.slice(c.e, c.e + ctxLen);
-      body = h('div', { class: 'ref-text' }, ctxLen ? h('span', { class: 'ctx', text: (c.s - ctxLen > 0 ? '…' : '') + before }) : null, h('span', { text: src.text.slice(c.s, c.e) }), ctxLen ? h('span', { class: 'ctx', text: after + (c.e + ctxLen < src.text.length ? '…' : '') }) : null);
+      body = h('div', { class: 'ref-text' }, ctxLen ? h('span', { class: 'ctx', text: (c.s - ctxLen > 0 ? '...' : '') + before }) : null, h('span', { text: src.text.slice(c.s, c.e) }), ctxLen ? h('span', { class: 'ctx', text: after + (c.e + ctxLen < src.text.length ? '...' : '') }) : null);
     } else if (c.r) body = h('div', { class: 'ref-text', text: L('Wilayah ', 'Region ') + (src.kind === 'pdf' ? L('halaman ', 'page ') + (c.r.page + 1) + ' ' : '') + '(' + Math.round(c.r.w * 100) + '% × ' + Math.round(c.r.h * 100) + '%)' });
     else body = h('div', { class: 'ref-text', text: '⏱ ' + C.fmtTime(c.t0) + '–' + C.fmtTime(c.t1) });
     var cases = C.casesOfSource(p, src.id).filter(function (k) { return c.s === undefined || (C.caseRanges(p, k.id)[src.id] || []).some(function (r) { return c.s < r[1] && c.e > r[0]; }); });
@@ -461,7 +461,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
           var src = C.byId(p.sources, sid); if (!src) return null;
           var list = bySrc[sid].sort(function (a, b) { return (a.s || 0) - (b.s || 0) || (a.t0 || 0) - (b.t0 || 0); });
           return h('div', null, h('div', { class: 'refs-src' }, icon({ pdf: 'pdf', image: 'image', media: 'media', survey: 'survey' }[src.kind] || 'doc'), h('button', { class: 'link-small', style: { fontWeight: 600, fontSize: '13.5px' }, onclick: function () { A.open({ type: 'source', id: sid }); }, text: src.name }),
-            h('span', { class: 'muted small', text: list.length + L(' referensi · cakupan ', ' references · coverage ') + (src.text.length ? (C.coverage(p, sid, code.id) * 100).toFixed(1) + '%' : '—') })),
+            h('span', { class: 'muted small', text: list.length + L(' referensi · cakupan ', ' references · coverage ') + (src.text.length ? (C.coverage(p, sid, code.id) * 100).toFixed(1) + '%' : '-') })),
             list.map(function (c) { return refBlock(c, src, ctx); }));
         })));
   }
@@ -469,7 +469,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
   // ================================================================== case viewer
   function caseView(k) {
     var p = st.project, cls = C.byId(p.classifications, k.classification), cr = C.caseRanges(p, k.id);
-    var clsSel = h('select', { class: 'inp', onchange: function () { A.mutate(L('klasifikasi kasus', 'case classification'), function () { k.classification = clsSel.value; }); } }, [h('option', { value: '', text: '—' })].concat(p.classifications.map(function (c) { return h('option', { value: c.id, text: c.name }); })));
+    var clsSel = h('select', { class: 'inp', onchange: function () { A.mutate(L('klasifikasi kasus', 'case classification'), function () { k.classification = clsSel.value; }); } }, [h('option', { value: '', text: L('(pilih)', '(choose)') })].concat(p.classifications.map(function (c) { return h('option', { value: c.id, text: c.name }); })));
     clsSel.value = k.classification || '';
     var grid = h('div', { class: 'attr-grid' });
     (cls ? cls.attrs : C.allAttrs(p)).forEach(function (a) {
@@ -492,7 +492,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
 
   // ================================================================== memo editor
   function memoView(m) {
-    var p = st.project, ta = h('textarea', { class: 'memo-ta', placeholder: L('Tulis gagasan, refleksi, keputusan analitis…', 'Write ideas, reflections, analytic decisions…') }); ta.value = m.text || '';
+    var p = st.project, ta = h('textarea', { class: 'memo-ta', placeholder: L('Tulis gagasan, refleksi, keputusan analitis', 'Write ideas, reflections, analytic decisions') }); ta.value = m.text || '';
     ta.addEventListener('input', U.debounce(function () { m.text = ta.value; m.updatedAt = Date.now(); A.save(); }, 500));
     var name = h('input', { class: 'inp', value: m.name }); name.addEventListener('change', function () { m.name = name.value.trim() || m.name; A.save(); A.renderExplorer(); });
     var linkSel = h('select', { class: 'inp', onchange: function () { var v = linkSel.value; m.linked = v ? { type: v.split(':')[0], id: v.split(':')[1] } : null; A.save(); A.renderExplorer(); } },
@@ -575,7 +575,7 @@ var PJQ = globalThis.PJQ = globalThis.PJQ || {};
       h('tbody', null, rows.map(function (kid) {
         var k = C.byId(p.cases, kid);
         return h('tr', null, h('td', null, h('button', { class: 'link-small', style: { fontWeight: 600 }, text: k.name, onclick: function () { A.open({ type: 'case', id: kid }); } })), cols.map(function (cid) {
-          var key = kid + '|' + cid, ta = h('textarea', { placeholder: L('Ringkasan…', 'Summary…') }); ta.value = f.cells[key] || '';
+          var key = kid + '|' + cid, ta = h('textarea', { placeholder: L('Ringkasan', 'Summary') }); ta.value = f.cells[key] || '';
           ta.addEventListener('input', U.debounce(function () { f.cells[key] = ta.value; A.save(); }, 500));
           var n = P.analysis.frameworkCell(p, kid, cid).refs;
           return h('td', null, ta, h('div', { class: 'cell-tools' }, h('span', { text: n + L(' ref', ' refs') }), n ? h('button', { class: 'link-small', text: L('isi kutipan', 'fill extracts'), onclick: function () { A.snapshot(L('isi sel', 'fill cell')); fill(kid, cid, ta, true); A.save(); } }) : null));
