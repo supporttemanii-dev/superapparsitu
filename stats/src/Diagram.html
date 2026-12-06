@@ -67,7 +67,7 @@
     var words = String(label || '').split(/\s+/), lines = [], cur = '';
     words.forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (textW(t, size) > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
     if (cur) lines.push(cur);
-    if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] += '…'; }
+    if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] += '...'; }
     return lines.length ? lines : [''];
   }
   // geometry of a node (size computed from its label unless given)

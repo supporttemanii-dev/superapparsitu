@@ -17,14 +17,14 @@ if (/<\?(?!!=\s*include)/.test(html)) throw new Error('Unsupported template tag 
 html = html.replace(/<\?!=\s*include\('([A-Za-z0-9_]+)'\);?\s*\?>/g, (m, name) => fs.readFileSync(path.join(SRC, name + '.html'), 'utf8'));
 
 
-const head = shared.head('stats', 'ARsitu Stats', 'ARsitu Stats — analisis data kuantitatif untuk penelitian kesehatan dan sosial: uji t, ANOVA, chi-square, OR/RR, uji diagnostik, ROC, regresi, Kaplan-Meier, peta. Bahasa Indonesia & English.') + '\n  <meta name="generator" content="ARsitu Stats ' + version + '">';
+const head = shared.head('stats', 'ARsitu Stats', 'ARsitu Stats: analisis data kuantitatif untuk penelitian kesehatan dan sosial: uji t, ANOVA, chi-square, OR/RR, uji diagnostik, ROC, regresi, Kaplan-Meier, peta. Bahasa Indonesia & English.') + '\n  <meta name="generator" content="ARsitu Stats ' + version + '">';
 html = html.replace('<base target="_top">', head);
 html = html.replace('</style>', shared.CSS + '</style>');
 
 const backend = fs.readFileSync(path.join(__dirname, 'backend-web.js'), 'utf8');
 const inject = shared.bridge('stats', version) + '<script>\n' + backend + '\n</script>\n';
 html = html.replace('<script>document.getElementById', inject + '<script>document.getElementById');
-html = '<!-- Built by web/build-web.js from src/ — edit the sources, then run: npm run build:web -->\n' + html;
+html = '<!-- Built by web/build-web.js from src/; edit the sources, then run: npm run build:web -->\n' + html;
 return html;
 }
 module.exports = { build, OUT };

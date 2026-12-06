@@ -1,5 +1,5 @@
 /*
- * ARsitu Stats — backend for the stand-alone website (GitHub Pages etc.).
+ * ARsitu Stats: backend for the stand-alone website (GitHub Pages etc.).
  *
  * Provides the same functions as the Apps Script server (src/Code.js):
  *   api_bootstrap, api_listDatasets, api_createDataset, api_appendRows, api_finishDataset,
@@ -29,7 +29,7 @@
   function cleanRow(r, n) { var o = new Array(n); for (var j = 0; j < n; j++) { var v = r && r[j] !== undefined && r[j] !== null ? String(r[j]) : ''; o[j] = v.length > 5000 ? v.substring(0, 5000) : v; } return o; }
 
   // =====================================================================
-  // LocalStore — IndexedDB key/value (falls back to memory)
+  // LocalStore: IndexedDB key/value (falls back to memory)
   // =====================================================================
   function KV() {
     var mem = {}, dbp = null;
@@ -124,7 +124,7 @@
   }
 
   // =====================================================================
-  // GoogleStore — Google Sheets in the user's Drive (REST API)
+  // GoogleStore: Google Sheets in the user's Drive (REST API)
   // =====================================================================
   var SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets', DRIVE = 'https://www.googleapis.com/drive/v3/files';
   var JSON_COLS = 60, JSON_CHUNK = 45000;

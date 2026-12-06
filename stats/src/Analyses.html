@@ -361,7 +361,7 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
       var r = S.tTestPaired(x, y);
       if (o.student) rows.push({ test: t('lbl.pairedT'), stat: r.t, df: r.df, p: r.p, md: r.meanDiff, ci: [r.ciLow, r.ciHigh], es: o.effectSize ? r.cohenD : null });
       if (o.wilcoxon) { var w = S.wilcoxonSigned(x, y); if (w) rows.push({ test: t('lbl.wilcoxon'), stat: w.v, df: null, p: w.p, md: S.median(x.map(function (v, i) { return v - y[i]; })), es: o.effectSize ? w.r : null }); }
-      var res = { title: t('an.ttestPaired'), tables: [{ title: o.var1 + ' – ' + o.var2,
+      var res = { title: t('an.ttestPaired'), tables: [{ title: o.var1 + ' & ' + o.var2,
         cols: [col('test', t('col.test'), 'txt'), col('stat', t('col.statistic')), col('df', t('col.df'), 'int'), col('p', 'p', 'p'), col('md', t('col.meanDiff')), col('ci', t('col.ci95diff'), 'ci'), col('es', t('col.effectSize'))],
         rows: rows, notes: [t('note.paired', { n: rr.length })] }], charts: [], warnings: [] };
       if (o.normality) { var sw = S.shapiroWilk(x.map(function (v, i) { return v - y[i]; })); if (sw) res.tables.push({ title: t('tbl.normalityDiff'), cols: [col('w', 'W'), col('p', 'p', 'p')], rows: [{ w: sw.w, p: sw.p }], notes: [t('note.shapiro')] }); }
@@ -717,8 +717,8 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
         var a = o.vars[i], b = o.vars[j], rr = complete(ds, [{ name: a, num: true }, { name: b, num: true }]);
         need(rr.length >= 4, 'err.tooFew');
         var x = numsAt(ds, a, rr), y = numsAt(ds, b, rr);
-        if (o.pearson) { var p = S.pearson(x, y); rows.push({ pair: a + ' – ' + b, method: 'Pearson r', r: p.r, ci: o.ci ? [p.ciLow, p.ciHigh] : null, df: p.df, p: p.p, n: p.n }); corrIp(a, b, 'Pearson r', p.r, p.p, p.n, p.df, true); }
-        if (o.spearman) { var s = S.spearman(x, y); rows.push({ pair: a + ' – ' + b, method: "Spearman ρ", r: s.rho, df: s.df, p: s.p, n: s.n }); corrIp(a, b, 'Spearman ρ', s.rho, s.p, s.n, s.df, false); }
+        if (o.pearson) { var p = S.pearson(x, y); rows.push({ pair: a + ' & ' + b, method: 'Pearson r', r: p.r, ci: o.ci ? [p.ciLow, p.ciHigh] : null, df: p.df, p: p.p, n: p.n }); corrIp(a, b, 'Pearson r', p.r, p.p, p.n, p.df, true); }
+        if (o.spearman) { var s = S.spearman(x, y); rows.push({ pair: a + ' & ' + b, method: "Spearman ρ", r: s.rho, df: s.df, p: s.p, n: s.n }); corrIp(a, b, 'Spearman ρ', s.rho, s.p, s.n, s.df, false); }
         if (o.scatter && o.vars.length <= 4) {
           var lr = S.linearRegression(x.map(function (v) { return [1, v]; }), y, ['', '']);
           res.charts.push({ type: 'scatter', title: a + ' × ' + b, xLabel: a, yLabel: b, points: x.map(function (v, k) { return [v, y[k]]; }), line: lr.error ? null : { a: lr.coefs[0].b, b: lr.coefs[1].b }, r2: lr.error ? undefined : lr.r2 });
@@ -729,7 +729,7 @@ var PJS = (typeof PJS !== 'undefined') ? PJS : {};
         ip.text(sg ? 'ip.corr.sig' : 'ip.corr.ns', { a: a, b: b, method: method, r: n3(r), p: pTxt(p), n: n, str: t(strength(r)), dir: t(r >= 0 ? 'dir.pos' : 'dir.neg'), hl: t(r >= 0 ? 'w.higher2' : 'w.lower2') });
         if (sg && isPearson) ip.text('ip.corr.r2', { r2: n3(r * r), pct: F.pct(r * r) });
         nSig += sg ? 1 : 0; nTot++;
-        ip.apa(a + ' – ' + b + ': ' + (isPearson ? 'r' : 'rₛ') + '(' + df + ') = ' + lz(n3(r)) + ', ' + apaP(p));
+        ip.apa(a + ' & ' + b + ': ' + (isPearson ? 'r' : 'rₛ') + '(' + df + ') = ' + lz(n3(r)) + ', ' + apaP(p));
       }
       if (nTot > 1) ip.raw('conclusion', t('ip.corr.concl', { k: nSig, n: nTot }));
       else if (nTot === 1) ip.h0(nSig === 1, nSig ? 'w.assocYes' : 'w.assocNo', { a: o.vars[0], b: o.vars[1] });
