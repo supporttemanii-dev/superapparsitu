@@ -74,4 +74,4 @@
 .ars-switch-menu a:hover { background: var(--ars-tint-2); }
 .ars-switch-menu a small { display: block; color: var(--ars-muted); font-weight: 400; font-size: 12px; }
 .ars-dot { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; font: 700 12px var(--ars-head); flex: none; }
-.ars-dot.collect { background: var(--ars-teal); } .ars-dot.stats { background: var(--ars-deep); } .ars-dot.q { background: var(--ars-gold); } .ars-dot.home { background: var(--ars-ink); }
+.ars-dot.collect { background: var(--ars-teal); } .ars-dot.stats { background: var(--ars-deep); } .ars-dot.q { background: var(--ars-gold); } .ars-dot.meta { background: #6A4C93; } .ars-dot.home { background: var(--ars-ink); }

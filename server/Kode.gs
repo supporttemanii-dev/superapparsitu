@@ -1,19 +1,22 @@
 /**
- * ARsitu — Server Pusat (Google Apps Script + Google Spreadsheet)
- * ARsitu — Central server: single sign-on, subscriptions, Mayar.id payments, ARsitu Collect project registry.
+ * ARsitu: Server Pusat (Google Apps Script + Google Spreadsheet)
+ * ARsitu: central server for single sign-on, subscriptions, Mayar.id payments, and the ARsitu Collect and ARsitu Meta project registry.
  *
  * Yang disimpan server ini / What this server stores:
  *   - akun pengguna (email, nama, foto, metode masuk, hash kata sandi), masa aktif langganan per modul
  *   - riwayat aktivitas, transaksi Mayar, paket & harga
- *   - daftar proyek ARsitu Collect (nama, pemilik, URL konektor) dan keanggotaannya (email + peran)
+ *   - daftar proyek ARsitu Collect dan ARsitu Meta (nama, pemilik, URL konektor) dan keanggotaannya (email + peran)
  * Yang TIDAK pernah disimpan / never stored here:
- *   - data penelitian: dataset ARsitu Stats, proyek ARsitu Q, formulir, jawaban responden, foto, tugas proyek.
- *     Semuanya tersimpan di Google Drive / browser milik pengguna sendiri (Collect: lewat Konektor Data di Drive pemilik proyek).
+ *   - data penelitian: dataset ARsitu Stats, proyek ARsitu Q, formulir, jawaban responden, foto, tugas proyek,
+ *     referensi, keputusan skrining, ekstraksi data, dan penilaian risiko bias ARsitu Meta.
+ *     Semuanya tersimpan di Google Drive / browser milik pengguna sendiri (Collect dan Meta: lewat Konektor Data di Drive pemilik proyek).
  *
  * Pemasangan singkat (rincian: PEDOMAN-SERVER.md):
  *   1. Buat Google Spreadsheet baru "ARsitu Server" > Ekstensi > Apps Script.
  *   2. Tempel berkas ini sebagai Kode.gs dan appsscript.json (Setelan project > tampilkan file manifes).
  *   3. Isi CLIENT_ID dan ADMIN_EMAILS di bawah. Jalankan fungsi setup() sekali, izinkan akses.
+ *      Setelah memperbarui kode ini (mis. versi 1.2.0 dengan ARsitu Meta), jalankan setup() sekali lagi: kolom, pengaturan, dan paket
+ *      baru ditambahkan tanpa mengubah data yang sudah ada. Lalu Terapkan > Kelola deployment > edit > Versi baru (URL /exec tetap sama).
  *   4. Terapkan > Deployment baru > Aplikasi web: Jalankan sebagai "Saya", Akses "Siapa saja". Salin URL /exec ke config.js.
  *
  * Copyright (c) 2026 Anom Harjana & Rita Primayuni. ARsitu.
@@ -26,21 +29,24 @@ var APP_URL = '';              // alamat website, mis. 'https://arsitu.id/' (unt
 // =========================================================================================================
 
 var APP_NAME = 'ARsitu';
-var VERSION = '1.0.0';
+var VERSION = '1.2.0';
 var SESSION_DAYS = 30;
-var MODULES = ['collect', 'stats', 'q'];
-var MODULE_NAMES = { collect: 'ARsitu Collect', stats: 'ARsitu Stats', q: 'ARsitu Q' };
-var ROLES = { owner: 1, manager: 1, enumerator: 1, viewer: 1 };
+var MODULES = ['collect', 'stats', 'q', 'meta'];
+var MODULE_NAMES = { collect: 'ARsitu Collect', stats: 'ARsitu Stats', q: 'ARsitu Q', meta: 'ARsitu Meta' };
+var ROLES = { owner: 1, manager: 1, enumerator: 1, viewer: 1, reviewer: 1 };
+// roles a project owner may give, per module (Collect: field team; Meta: review team)
+var MODULE_ROLES = { collect: ['manager', 'enumerator', 'viewer'], meta: ['manager', 'reviewer', 'viewer'] };
+var PROJECT_MODULES = ['collect', 'meta'];
 var TYPES = { visit: 1, share: 1, cite: 1 };
-var LOG_TYPES = { upload: 1, analysis: 1, export: 1, sample: 1, project: 1, rexport: 1, upgrade_click: 1, form: 1, submit: 1, import: 1, report: 1, ai: 1, transcribe: 1, query: 1, code: 1 };
+var LOG_TYPES = { upload: 1, analysis: 1, export: 1, sample: 1, project: 1, rexport: 1, upgrade_click: 1, form: 1, submit: 1, import: 1, report: 1, ai: 1, transcribe: 1, query: 1, code: 1, screen: 1, extract: 1, rob: 1, meta: 1, search: 1, dedupe: 1 };
 var SH = { users: 'pengguna', act: 'aktivitas', pay: 'pembayaran', plans: 'paket', proj: 'proyek', mem: 'anggota', set: 'pengaturan',
   events: 'events', totals: 'totals', visitors: 'visitors', dash: 'dasbor' };
 var USER_COLS = ['email', 'google_id', 'nama', 'foto', 'metode', 'hash_sandi', 'garam', 'terdaftar', 'terakhir_masuk', 'jumlah_masuk',
-  'collect_sampai', 'stats_sampai', 'q_sampai', 'status', 'versi_sesi', 'catatan'];
+  'collect_sampai', 'stats_sampai', 'q_sampai', 'status', 'versi_sesi', 'catatan', 'meta_sampai'];   // new columns are always appended at the end
 var U = {}; USER_COLS.forEach(function (c, i) { U[c] = i; });
 var PAY_COLS = ['waktu', 'id_transaksi', 'email', 'nama', 'jumlah', 'id_produk', 'nama_produk', 'kode_paket', 'modul', 'bulan', 'status', 'diperiksa_api', 'aktif_sampai', 'catatan'];
 var PLAN_COLS = ['kode', 'nama_id', 'nama_en', 'modul', 'bulan', 'harga', 'harga_coret', 'tautan_mayar', 'id_produk_mayar', 'aktif', 'unggulan'];
-var PROJ_COLS = ['id', 'pemilik', 'nama', 'deskripsi', 'url_konektor', 'dibuat', 'diubah', 'status', 'isi_publik'];
+var PROJ_COLS = ['id', 'pemilik', 'nama', 'deskripsi', 'url_konektor', 'dibuat', 'diubah', 'status', 'isi_publik', 'modul'];   // modul: collect (kosong) | meta
 var MEM_COLS = ['id_proyek', 'email', 'peran', 'ditambah_oleh', 'waktu'];
 var DEFAULT_SETTINGS = [
   ['free_collect_projects', 1, 'Paket gratis Collect: jumlah proyek'],
@@ -49,6 +55,12 @@ var DEFAULT_SETTINGS = [
   ['pro_collect_projects', 50, 'Premium Collect: jumlah proyek'],
   ['pro_collect_forms', 200, 'Premium Collect: jumlah formulir per proyek'],
   ['pro_collect_members', 2000, 'Premium Collect: jumlah anggota per proyek'],
+  ['free_meta_projects', 1, 'Paket gratis Meta: jumlah proyek review'],
+  ['free_meta_records', 300, 'Paket gratis Meta: jumlah referensi per proyek'],
+  ['free_meta_members', 2, 'Paket gratis Meta: jumlah anggota (reviewer) per proyek'],
+  ['pro_meta_projects', 50, 'Premium Meta: jumlah proyek review'],
+  ['pro_meta_records', 50000, 'Premium Meta: jumlah referensi per proyek'],
+  ['pro_meta_members', 50, 'Premium Meta: jumlah anggota per proyek'],
   ['wajib_verifikasi_email', 'ya', 'Pendaftaran email + kata sandi wajib kode verifikasi (ya/tidak)']
 ];
 
@@ -65,15 +77,22 @@ function setup() {
   if (tot.getLastRow() < 2) tot.getRange(2, 1, 5, 2).setValues([['visits', 0], ['visitors', 0], ['shares', 0], ['cites', 0], ['since', new Date()]]);
   sheet(SH.visitors, ['id_browser', 'pertama_kali']);
   var us = sheet(SH.users, USER_COLS);
-  try { us.getRange('K:M').setNumberFormat('yyyy-mm-dd hh:mm'); us.hideColumns(U.hash_sandi + 1, 2); } catch (x) { /* optional */ }
+  ensureHeader(us, USER_COLS);
+  try { us.getRange('K:M').setNumberFormat('yyyy-mm-dd hh:mm'); us.getRange('Q:Q').setNumberFormat('yyyy-mm-dd hh:mm'); us.hideColumns(U.hash_sandi + 1, 2); } catch (x) { /* optional */ }
   sheet(SH.act, ['waktu', 'email', 'jenis', 'keterangan', 'modul']);
   sheet(SH.pay, PAY_COLS);
   var pl = sheet(SH.plans, PLAN_COLS);
   if (pl.getLastRow() < 2) { var rows = defaultPlans(); pl.getRange(2, 1, rows.length, PLAN_COLS.length).setValues(rows); }
-  sheet(SH.proj, PROJ_COLS);
+  else addMissingPlans(pl);
+  ensureHeader(sheet(SH.proj, PROJ_COLS), PROJ_COLS);
   sheet(SH.mem, MEM_COLS);
   var st = sheet(SH.set, ['kunci', 'nilai', 'keterangan']);
   if (st.getLastRow() < 2) st.getRange(2, 1, DEFAULT_SETTINGS.length, 3).setValues(DEFAULT_SETTINGS);
+  else {
+    var have = {}; st.getRange(2, 1, st.getLastRow() - 1, 1).getValues().forEach(function (r) { have[String(r[0])] = 1; });
+    DEFAULT_SETTINGS.forEach(function (r) { if (!have[r[0]]) st.appendRow(r); });
+  }
+  CacheService.getScriptCache().remove('plans');
   if (!props.getProperty('SESSION_SECRET')) props.setProperty('SESSION_SECRET', Utilities.getUuid() + Utilities.getUuid());
   if (!props.getProperty('PASSWORD_PEPPER')) props.setProperty('PASSWORD_PEPPER', Utilities.getUuid() + Utilities.getUuid());
   if (!props.getProperty('WEBHOOK_KEY')) props.setProperty('WEBHOOK_KEY', Utilities.getUuid().replace(/-/g, ''));
@@ -84,7 +103,22 @@ function setup() {
   return 'OK';
 }
 
-// Paket bawaan. Harga mudah diubah di lembar "paket". Kolom modul: collect, stats, q, gabungan dua modul (collect+stats) atau all.
+// Header cells for columns added in later versions (data rows are never moved)
+function ensureHeader(sh, cols) {
+  var have = sh.getLastColumn ? sh.getLastColumn() : cols.length;
+  if (have >= cols.length) return;
+  var head = sh.getRange(1, 1, 1, cols.length).getValues()[0];
+  cols.forEach(function (c, i) { if (!head[i]) sh.getRange(1, i + 1).setValue(c); });
+  try { sh.getRange(1, 1, 1, cols.length).setFontWeight('bold').setBackground('#E6F3F2'); } catch (x) { /* optional */ }
+}
+// Adds the plans of newer modules (e.g. ARsitu Meta) to an existing "paket" sheet without touching the rows already there
+function addMissingPlans(sh) {
+  var last = sh.getLastRow(), codes = {};
+  if (last > 1) sh.getRange(2, 1, last - 1, 1).getValues().forEach(function (r) { codes[String(r[0])] = 1; });
+  defaultPlans().forEach(function (r) { if (!codes[r[0]]) sh.appendRow(r); });
+}
+// Paket bawaan. Harga mudah diubah di lembar "paket". Kolom modul: collect, stats, q, meta, gabungan dua modul (mis. stats+meta) atau all.
+// Paket "all" (All-in) selalu mencakup semua modul, termasuk ARsitu Meta.
 function defaultPlans() {
   var T = [1, 3, 6, 12], out = [];
   var single = { 1: [30000, ''], 3: [79000, 90000], 6: [149000, 180000], 12: [249000, 360000] };
@@ -99,6 +133,8 @@ function defaultPlans() {
   add('cs', 'collect+stats', 'ARsitu Bundling Collect + Stats', 'ARsitu Bundle Collect + Stats', duo);
   add('cq', 'collect+q', 'ARsitu Bundling Collect + Q', 'ARsitu Bundle Collect + Q', duo);
   add('sq', 'stats+q', 'ARsitu Bundling Stats + Q', 'ARsitu Bundle Stats + Q', duo);
+  add('meta', 'meta', 'ARsitu Meta', 'ARsitu Meta', single);
+  add('sm', 'stats+meta', 'ARsitu Bundling Stats + Meta', 'ARsitu Bundle Stats + Meta', duo);
   add('all', 'all', 'ARsitu All-in', 'ARsitu All-in', all);
   return out;
 }
@@ -108,13 +144,15 @@ function buildDashboard(ss) {
   d.clear();
   d.getRange('A1').setValue('ARsitu: dasbor admin').setFontWeight('bold').setFontSize(14);
   d.getRange('A3').setValue('Ringkasan').setFontWeight('bold');
-  d.getRange('A4:B15').setFormulas([
+  d.getRange('A4:B17').setFormulas([
     ['="Kunjungan"', '=totals!B2'], ['="Pengunjung unik"', '=totals!B3'],
     ['="Pengguna terdaftar"', '=MAX(0,COUNTA(pengguna!A:A)-1)'],
     ['="Collect aktif"', '=COUNTIF(pengguna!K:K,">"&NOW())'],
     ['="Stats aktif"', '=COUNTIF(pengguna!L:L,">"&NOW())'],
     ['="Q aktif"', '=COUNTIF(pengguna!M:M,">"&NOW())'],
-    ['="Proyek Collect"', '=COUNTIF(proyek!H:H,"aktif")'],
+    ['="Meta aktif"', '=COUNTIF(pengguna!Q:Q,">"&NOW())'],
+    ['="Proyek Collect"', '=COUNTIFS(proyek!H:H,"aktif",proyek!J:J,"<>meta")'],
+    ['="Proyek Meta"', '=COUNTIFS(proyek!H:H,"aktif",proyek!J:J,"meta")'],
     ['="Anggota proyek"', '=MAX(0,COUNTA(anggota!A:A)-1)'],
     ['="Pembayaran berhasil"', '=COUNTIF(pembayaran!K:K,"diterapkan")'],
     ['="Pendapatan total (Rp)"', '=SUMIF(pembayaran!K:K,"diterapkan",pembayaran!E:E)'],
@@ -178,7 +216,7 @@ var ACTIONS = {
   history: function (b) { return history(b); },
   log: function (b) { return logActivity(b); },
   plans: function () { return plans(); },
-  // ARsitu Collect
+  // ARsitu Collect & ARsitu Meta (body.app = 'meta' for Meta projects)
   projects: function (b) { return listProjects(b); },
   projectCreate: function (b) { return createProject(b); },
   projectUpdate: function (b) { return updateProject(b); },
@@ -285,6 +323,14 @@ function modulesOf(v) {
   var m = {}, now = Date.now();
   MODULES.forEach(function (k) {
     var d = asDate(v[U[k + '_sampai']]);
+    // All-in bought before ARsitu Meta existed: whoever holds Collect, Stats and Q also gets Meta until the earliest of the three
+    if (k === 'meta') {
+      var ds = ['collect', 'stats', 'q'].map(function (x) { return asDate(v[U[x + '_sampai']]); });
+      if (ds.every(function (x) { return x && x.getTime() > now; })) {
+        var lo = ds.reduce(function (a, b) { return a.getTime() <= b.getTime() ? a : b; });
+        if (!d || lo.getTime() > d.getTime()) d = lo;
+      }
+    }
     m[k] = { active: !!(d && d.getTime() > now), until: d ? d.toISOString() : '' };
   });
   return m;
@@ -532,7 +578,7 @@ function extendModules(email, name, mods, months) {
   });
   return last;
 }
-// Admin helper (run from the editor): beriAkses('nama@gmail.com', 'stats', 1) · modul: collect | stats | q | collect+stats | all
+// Admin helper (run from the editor): beriAkses('nama@gmail.com', 'stats', 1) · modul: collect | stats | q | meta | stats+meta | all
 function beriAkses(email, modul, bulan) {
   return withLock(function () {
     var e = String(email).toLowerCase(), mods = modsOfPlan(modul || 'all');
@@ -581,13 +627,21 @@ function cekWebhook() {
   else Logger.log('Server menjawab dengan benar.');
 }
 
-// ------------------------------------------------------------------------------------------- ARsitu Collect: projects & members
-// Only the project registry (name, owner, connector URL) and membership (email + role) live here.
-// Forms, responses, files and tasks live in the owner's own Google Drive, behind the owner's Konektor Data.
+// ------------------------------------------------------------------------------------------- ARsitu Collect & Meta: projects & members
+// Only the project registry (name, owner, connector URL, module) and membership (email + role) live here.
+// Collect forms, responses, files and tasks, and Meta references, screening decisions, extraction and risk of bias,
+// live in the owner's own Google Drive, behind the owner's Konektor Data.
 function collectLimits(ownerEmail) {
   var u = findUser(ownerEmail), active = !!(u && modulesOf(u.v).collect.active), k = active ? 'pro' : 'free';
   return { premium: active, projects: Number(setting(k + '_collect_projects')), forms: Number(setting(k + '_collect_forms')), members: Number(setting(k + '_collect_members')) };
 }
+function metaLimits(ownerEmail) {
+  var u = findUser(ownerEmail), active = !!(u && modulesOf(u.v).meta.active), k = active ? 'pro' : 'free';
+  return { premium: active, projects: Number(setting(k + '_meta_projects')), records: Number(setting(k + '_meta_records')), members: Number(setting(k + '_meta_members')) };
+}
+function projModule(v) { return String(v[9] || '') === 'meta' ? 'meta' : 'collect'; }
+function appModule(body) { return String(body.app || '') === 'meta' ? 'meta' : 'collect'; }
+function limitsFor(mod, ownerEmail) { return mod === 'meta' ? metaLimits(ownerEmail) : collectLimits(ownerEmail); }
 function projRows() {
   var sh = ss_().getSheetByName(SH.proj), last = sh.getLastRow();
   return last > 1 ? sh.getRange(2, 1, last - 1, PROJ_COLS.length).getValues().map(function (r, i) { return { row: i + 2, v: r }; }) : [];
@@ -611,29 +665,29 @@ function roleIn(p, email) {
 }
 function projOut(p, role) {
   return { id: p.v[0], owner: p.v[1], name: p.v[2], description: p.v[3], connector: p.v[4], created: iso(p.v[5]), updated: iso(p.v[6]), role: role,
-    publicFill: /^(ya|yes|1|true)$/i.test(String(p.v[8])) };
+    publicFill: /^(ya|yes|1|true)$/i.test(String(p.v[8])), module: projModule(p.v) };
 }
 function listProjects(body) {
-  var x = sessionUser(body.session), e = x.email, mine = {}, list = [];
+  var x = sessionUser(body.session), e = x.email, mine = {}, list = [], mod = appModule(body);
   memRows().forEach(function (m) { if (String(m.v[1]).toLowerCase() === e) mine[m.v[0]] = String(m.v[2]); });
   var counts = {};
   memRows().forEach(function (m) { counts[m.v[0]] = (counts[m.v[0]] || 0) + 1; });
   projRows().forEach(function (p) {
-    if (String(p.v[7]) === 'dihapus') return;
+    if (String(p.v[7]) === 'dihapus' || projModule(p.v) !== mod) return;
     var role = String(p.v[1]).toLowerCase() === e ? 'owner' : mine[p.v[0]];
     if (role) { var o = projOut(p, role); o.members = (counts[p.v[0]] || 0) + 1; list.push(o); }
   });
-  return { ok: true, projects: list, limits: collectLimits(e) };
+  return { ok: true, projects: list, limits: limitsFor(mod, e) };
 }
 function createProject(body) {
-  var x = sessionUser(body.session), e = x.email, name = String(body.name || '').trim().slice(0, 120);
+  var x = sessionUser(body.session), e = x.email, name = String(body.name || '').trim().slice(0, 120), mod = appModule(body);
   if (!name) throw new Error('NAME_EMPTY');
   return withLock(function () {
-    var lim = collectLimits(e), own = projRows().filter(function (p) { return String(p.v[1]).toLowerCase() === e && String(p.v[7]) !== 'dihapus'; }).length;
+    var lim = limitsFor(mod, e), own = projRows().filter(function (p) { return String(p.v[1]).toLowerCase() === e && String(p.v[7]) !== 'dihapus' && projModule(p.v) === mod; }).length;
     if (own >= lim.projects) throw new Error('LIMIT_PROJECTS');
-    var id = 'p' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), now = new Date();
-    ss_().getSheetByName(SH.proj).appendRow([id, e, name, String(body.description || '').slice(0, 500), '', now, now, 'aktif', 'tidak']);
-    act(e, 'project', 'buat ' + name, 'collect');
+    var id = (mod === 'meta' ? 'm' : 'p') + Utilities.getUuid().replace(/-/g, '').slice(0, 12), now = new Date();
+    ss_().getSheetByName(SH.proj).appendRow([id, e, name, String(body.description || '').slice(0, 500), '', now, now, 'aktif', 'tidak', mod === 'meta' ? 'meta' : '']);
+    act(e, 'project', 'buat ' + name, mod);
     return { ok: true, project: projOut(findProject(id), 'owner') };
   });
 }
@@ -650,7 +704,7 @@ function updateProject(body) {
       if (c && !/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(c) && !/^http:\/\/localhost(:\d+)?\//.test(c)) throw new Error('CONNECTOR_URL');
       v[4] = c;
     }
-    if (body.publicFill !== undefined) v[8] = body.publicFill ? 'ya' : 'tidak';
+    if (body.publicFill !== undefined && projModule(v) === 'collect') v[8] = body.publicFill ? 'ya' : 'tidak';
     v[6] = new Date();
     sh.getRange(p.row, 1, 1, PROJ_COLS.length).setValues([v]);
     return { ok: true, project: projOut({ row: p.row, v: v }, 'owner') };
@@ -664,7 +718,7 @@ function deleteProject(body) {
     ss_().getSheetByName(SH.proj).getRange(p.row, 8).setValue('dihapus');
     var sh = ss_().getSheetByName(SH.mem);
     memRows().filter(function (m) { return String(m.v[0]) === String(p.v[0]); }).reverse().forEach(function (m) { sh.deleteRow(m.row); });
-    act(x.email, 'project', 'hapus ' + p.v[2], 'collect');
+    act(x.email, 'project', 'hapus ' + p.v[2], projModule(p.v));
     return { ok: true };
   });
 }
@@ -679,25 +733,27 @@ function listMembers(body) {
   var us = ss_().getSheetByName(SH.users), last = us.getLastRow();
   if (last > 1) us.getRange(2, 1, last - 1, 3).getValues().forEach(function (r) { emails[String(r[0]).toLowerCase()] = String(r[2] || ''); });
   list.forEach(function (m) { m.registered = emails.hasOwnProperty(m.email); m.name = emails[m.email] || ''; });
-  return { ok: true, members: list, role: role, limits: collectLimits(String(p.v[1]).toLowerCase()) };
+  return { ok: true, members: list, role: role, limits: limitsFor(projModule(p.v), String(p.v[1]).toLowerCase()) };
 }
 function addMember(body) {
-  var x = sessionUser(body.session), p = findProject(body.id), email = normEmail(body.email), role = String(body.role || 'enumerator');
+  var x = sessionUser(body.session), p = findProject(body.id), email = normEmail(body.email);
   if (!p) throw new Error('NOT_FOUND');
+  var mod = projModule(p.v), role = String(body.role || (mod === 'meta' ? 'reviewer' : 'enumerator'));
   if (roleIn(p, x.email) !== 'owner') throw new Error('FORBIDDEN');
   if (!email) throw new Error('EMAIL_INVALID');
-  if (!ROLES[role] || role === 'owner') throw new Error('ROLE');
+  if (MODULE_ROLES[mod].indexOf(role) < 0) throw new Error('ROLE');
   return withLock(function () {
     if (roleIn(p, email)) throw new Error('MEMBER_EXISTS');
-    var lim = collectLimits(String(p.v[1]).toLowerCase()), n = memRows().filter(function (m) { return String(m.v[0]) === String(p.v[0]); }).length;
+    var lim = limitsFor(mod, String(p.v[1]).toLowerCase()), n = memRows().filter(function (m) { return String(m.v[0]) === String(p.v[0]); }).length;
     if (n >= lim.members) throw new Error('LIMIT_MEMBERS');
     ss_().getSheetByName(SH.mem).appendRow([p.v[0], email, role, x.email, new Date()]);
-    act(x.email, 'project', 'tambah anggota ' + email + ' (' + role + ')', 'collect');
+    act(x.email, 'project', 'tambah anggota ' + email + ' (' + role + ')', mod);
     if (body.notify) {
+      var mname = MODULE_NAMES[mod], path = mod === 'meta' ? 'meta/' : 'collect/';
       try {
-        sendMail(email, 'Undangan proyek ARsitu: ' + p.v[2], 'Halo,\n\n' + x.email + ' menambahkan Anda ke proyek <b>' + p.v[2] + '</b> di ARsitu Collect sebagai <b>' + role + '</b>.\n' +
-          'Masuk dengan email ini (Google atau email + kata sandi) di ' + (APP_URL ? '<a href="' + APP_URL + 'collect/">' + APP_URL + 'collect/</a>' : 'ARsitu Collect') + ' untuk mulai.\n\n' +
-          'You have been added to the ARsitu Collect project "' + p.v[2] + '". Sign in with this email address to start.');
+        sendMail(email, 'Undangan proyek ARsitu: ' + p.v[2], 'Halo,\n\n' + x.email + ' menambahkan Anda ke proyek <b>' + p.v[2] + '</b> di ' + mname + ' sebagai <b>' + role + '</b>.\n' +
+          'Masuk dengan email ini (Google atau email + kata sandi) di ' + (APP_URL ? '<a href="' + APP_URL + path + '">' + APP_URL + path + '</a>' : mname) + ' untuk mulai.\n\n' +
+          'You have been added to the ' + mname + ' project "' + p.v[2] + '". Sign in with this email address to start.');
       } catch (z) { /* mail quota: the member can still sign in */ }
     }
     return { ok: true };
@@ -711,7 +767,7 @@ function removeMember(body) {
   return withLock(function () {
     var sh = ss_().getSheetByName(SH.mem), done = false;
     memRows().reverse().forEach(function (m) { if (!done && String(m.v[0]) === String(p.v[0]) && String(m.v[1]).toLowerCase() === email) { sh.deleteRow(m.row); done = true; } });
-    if (done) act(x.email, 'project', 'hapus anggota ' + email, 'collect');
+    if (done) act(x.email, 'project', 'hapus anggota ' + email, projModule(p.v));
     CacheService.getScriptCache().remove('acc_' + p.v[0] + '_' + email);
     return { ok: true, removed: done };
   });
@@ -720,7 +776,7 @@ function setMemberRole(body) {
   var x = sessionUser(body.session), p = findProject(body.id), email = normEmail(body.email), role = String(body.role || '');
   if (!p) throw new Error('NOT_FOUND');
   if (roleIn(p, x.email) !== 'owner') throw new Error('FORBIDDEN');
-  if (!ROLES[role] || role === 'owner') throw new Error('ROLE');
+  if (MODULE_ROLES[projModule(p.v)].indexOf(role) < 0) throw new Error('ROLE');
   return withLock(function () {
     var sh = ss_().getSheetByName(SH.mem), done = false;
     memRows().forEach(function (m) { if (String(m.v[0]) === String(p.v[0]) && String(m.v[1]).toLowerCase() === email) { sh.getRange(m.row, 3).setValue(role); done = true; } });
@@ -731,7 +787,7 @@ function setMemberRole(body) {
 // Public form links: only the project name, the connector URL and whether public filling is on
 function publicProject(body) {
   var p = findProject(body.id);
-  if (!p) return { ok: false, error: 'NOT_FOUND' };
+  if (!p || projModule(p.v) !== 'collect') return { ok: false, error: 'NOT_FOUND' };
   var pub = /^(ya|yes|1|true)$/i.test(String(p.v[8]));
   return { ok: true, id: p.v[0], name: p.v[2], connector: pub ? p.v[4] : '', publicFill: pub };
 }
@@ -739,8 +795,8 @@ function publicProject(body) {
 function access(body) {
   var p = findProject(body.project);
   if (!p) return { ok: false, error: 'NOT_FOUND' };
-  var owner = String(p.v[1]).toLowerCase(), lim = collectLimits(owner);
-  var res = { ok: true, project: p.v[0], name: p.v[2], owner: owner, publicFill: /^(ya|yes|1|true)$/i.test(String(p.v[8])), limits: lim, connector: p.v[4] };
+  var owner = String(p.v[1]).toLowerCase(), mod = projModule(p.v), lim = limitsFor(mod, owner);
+  var res = { ok: true, project: p.v[0], name: p.v[2], owner: owner, module: mod, publicFill: mod === 'collect' && /^(ya|yes|1|true)$/i.test(String(p.v[8])), limits: lim, connector: p.v[4] };
   if (!body.session) { res.email = ''; res.role = null; return res; }
   var x = sessionUser(body.session);
   res.email = x.email; res.name = String(x.u.v[U.nama] || ''); res.role = roleIn(p, x.email);

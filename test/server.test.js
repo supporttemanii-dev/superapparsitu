@@ -30,7 +30,7 @@ test('accounts: Google login, register with verification code, password login, m
   const { central } = world();
   const g = central.post({ a: 'login', accessToken: 'good', app: 'stats' });
   assert.ok(g.ok && g.user.email === 'owner@gmail.com' && g.user.admin && g.user.plan === 'free');
-  assert.deepStrictEqual(Object.keys(g.user.modules), ['collect', 'stats', 'q']);
+  assert.deepStrictEqual(Object.keys(g.user.modules), ['collect', 'stats', 'q', 'meta']);
   assert.strictEqual(central.post({ a: 'register', email: 'eny@x.id', password: 'short' }).error, 'PASSWORD_WEAK');
   const r = central.post({ a: 'register', email: 'Eny@X.id', password: 'rahasia123', name: 'Eny' });
   assert.ok(r.ok && r.verify);
@@ -70,7 +70,8 @@ test('payments: bundle product extends two modules; unknown product needs checki
   assert.strictEqual(pay('T3', 'ARsitu All-in 1 bulan', 70000).status, 'diterapkan');
   const m2 = central.ctx.modulesOf(central.ctx.findUser('rita@gmail.com').v);
   assert.ok(m2.q.active && new Date(m2.stats.until) > until);
-  assert.ok(central.post({ a: 'plans' }).plans.length === 28);
+  assert.ok(m2.meta.active, 'All-in includes ARsitu Meta');
+  assert.ok(central.post({ a: 'plans' }).plans.length === 36);
   assert.strictEqual(central.post({ event: 'testing', data: {} }, { a: 'mayar', key }).test, true);
 });
 
@@ -145,4 +146,57 @@ test('collect: projects, members, limits and the connector round trip', () => {
   assert.strictEqual(konektor.post({ a: 'responses', session: viewer, project: pid, formId: fid }).error, 'FORBIDDEN');
   // a connector bound to one project refuses another
   assert.strictEqual(konektor.post({ a: 'bind', project: 'pOTHER', session: owner }).error, 'ALREADY_BOUND');
+});
+
+test('meta: plans, All-in bought before Meta, separate project list, reviewer role and limits', () => {
+  const { central } = world();
+  const key = central.props.WEBHOOK_KEY;
+  const plans = central.post({ a: 'plans' }).plans;
+  assert.ok(plans.some(p => p.code === 'meta6' && p.modules.join() === 'meta'));
+  assert.ok(plans.some(p => p.code === 'sm1' && p.modules.join() === 'stats,meta'));
+  assert.deepStrictEqual(plans.find(p => p.code === 'all1').modules, ['collect', 'stats', 'q', 'meta']);
+  // a user who holds Collect, Stats and Q (old All-in) gets Meta until the earliest of the three
+  const C = central.ctx;
+  C.beriAkses('lama@x.id', 'collect+stats', 2); C.beriAkses('lama@x.id', 'q', 1);
+  let m = C.modulesOf(C.findUser('lama@x.id').v);
+  assert.ok(m.meta.active && m.meta.until === m.q.until);
+  C.beriAkses('dua@x.id', 'stats+q', 1);
+  assert.ok(!C.modulesOf(C.findUser('dua@x.id').v).meta.active);
+  // single Meta purchase
+  const pay = central.post({ event: 'payment.received', data: { id: 'M1', customerEmail: 'reviewer@x.id', amount: 30000, productName: 'ARsitu Meta 1 bulan' } }, { a: 'mayar', key });
+  assert.strictEqual(pay.status, 'diterapkan');
+  m = C.modulesOf(C.findUser('reviewer@x.id').v);
+  assert.ok(m.meta.active && !m.stats.active);
+  // projects: Meta and Collect lists are separate; limits per module
+  const owner = central.post({ a: 'login', accessToken: 'good' }).session;
+  const cp = central.post({ a: 'projectCreate', session: owner, name: 'Survei' });
+  const mp = central.post({ a: 'projectCreate', session: owner, name: 'Review hipertensi', app: 'meta' });
+  assert.ok(cp.ok && mp.ok && mp.project.module === 'meta' && cp.project.module === 'collect' && /^m/.test(mp.project.id));
+  assert.strictEqual(central.post({ a: 'projectCreate', session: owner, name: 'Review 2', app: 'meta' }).error, 'LIMIT_PROJECTS');
+  const lm = central.post({ a: 'projects', session: owner, app: 'meta' });
+  assert.deepStrictEqual(lm.projects.map(p => p.name), ['Review hipertensi']);
+  assert.strictEqual(lm.limits.records, 300);
+  assert.deepStrictEqual(central.post({ a: 'projects', session: owner }).projects.map(p => p.name), ['Survei']);
+  assert.strictEqual(central.post({ a: 'memberAdd', session: owner, id: mp.project.id, email: 'a@x.id', role: 'enumerator' }).error, 'ROLE');
+  assert.ok(central.post({ a: 'memberAdd', session: owner, id: mp.project.id, email: 'a@x.id', role: 'reviewer' }).ok);
+  assert.ok(central.post({ a: 'memberAdd', session: owner, id: mp.project.id, email: 'b@x.id', role: 'reviewer' }).ok);
+  assert.strictEqual(central.post({ a: 'memberAdd', session: owner, id: mp.project.id, email: 'c@x.id', role: 'reviewer' }).error, 'LIMIT_MEMBERS');
+  assert.strictEqual(central.post({ a: 'memberAdd', session: owner, id: cp.project.id, email: 'a@x.id', role: 'reviewer' }).error, 'ROLE');
+  const acc = central.post({ a: 'access', project: mp.project.id, session: owner });
+  assert.ok(acc.ok && acc.module === 'meta' && acc.role === 'owner' && acc.limits.records === 300);
+  assert.strictEqual(central.post({ a: 'publicProject', id: mp.project.id }).error, 'NOT_FOUND');
+});
+
+test('setup() upgrades an older server sheet: new user column, settings and Meta plans are added, data rows kept', () => {
+  const { central } = world();
+  const ss = central.ss, users = ss.getSheetByName('pengguna'), plans = ss.getSheetByName('paket'), set = ss.getSheetByName('pengaturan');
+  // simulate a 1.0 sheet: no meta column header, no Meta plans or settings
+  users._data[0].length = 16; plans._data.splice(1, plans._data.length, ...plans._data.slice(1).filter(r => !/meta/.test(r[3])));
+  set._data.splice(1, set._data.length, ...set._data.slice(1).filter(r => !/meta/.test(r[0])));
+  central.ctx.beriAkses('x@x.id', 'stats', 1);
+  central.ctx.setup();
+  assert.strictEqual(users._data[0][16], 'meta_sampai');
+  assert.ok(plans._data.some(r => r[0] === 'meta1') && plans._data.filter(r => r[0] === 'stats1').length === 1);
+  assert.ok(set._data.some(r => r[0] === 'free_meta_records'));
+  assert.ok(central.ctx.modulesOf(central.ctx.findUser('x@x.id').v).stats.active);
 });

@@ -15,15 +15,17 @@
     'hero.eyebrow': 'In situ · research from the field', 'hero.title': 'From the field to findings, <em>in one place</em>.',
     'hero.lead': 'ARsitu brings together a form builder for field data collection, monitoring dashboards and project management, and quantitative and qualitative data analysis. One account, and your data stays yours.',
     'hero.cta1': 'Start free', 'hero.cta2': 'See plans', 'trust.1': 'Data stays in your Drive', 'trust.2': 'Installable on every device', 'trust.3': 'Offline data entry',
-    'mini.c': 'Forms · dashboards · Kanban · team', 'mini.s': 'Statistical tests · regression · maps · reports', 'mini.q': 'Coding · queries · matrices · transcription',
+    'mini.c': 'Forms · dashboards · Kanban · team', 'mini.s': 'Statistical tests · regression · maps · reports', 'mini.q': 'Coding · queries · matrices · transcription', 'mini.m': 'Screening · extraction · risk of bias · meta-analysis',
     'flow.1': 'Design forms', 'flow.2': 'Collect', 'flow.3': 'Monitor', 'flow.4': 'Analyse',
-    'mod.kicker': 'Three modules, one account', 'mod.title': 'Every stage of research, connected', 'mod.sub': 'Use one module or all of them. Data from Collect forms opens straight in Stats for analysis.',
+    'mod.kicker': 'Four modules, one account', 'mod.title': 'Every stage of research, connected', 'mod.sub': 'Use one module or all of them. Data from Collect forms opens straight in Stats for analysis.',
     'mod.c.like': 'Data collection & project management', 'mod.c.1': 'Form builder: 20+ question types, skip logic, calculations, validation', 'mod.c.2': 'GPS, photos, signatures; offline data entry for enumerators',
     'mod.c.3': 'Interactive dashboards: charts per question, maps, progress per enumerator', 'mod.c.4': 'Kanban task board, members & roles per project', 'mod.c.5': 'Public links & QR codes, CSV/Excel export',
     'mod.s.like': 'Quantitative data analysis', 'mod.s.1': 'Descriptives, t-tests, ANOVA, chi-square, non-parametric tests', 'mod.s.2': 'Linear, logistic, Poisson regression; Kaplan-Meier & Cox',
     'mod.s.3': 'Diagnostic tests, ROC, OR/RR, epidemiology & health economics', 'mod.s.4': 'Indonesian maps, publication-ready charts, Word reports', 'mod.s.5': 'Reproducible R script export',
     'mod.q.like': 'Qualitative data analysis', 'mod.q.1': 'Coding of text, audio & video; memos and cases', 'mod.q.2': 'Queries, matrices, word frequencies, co-occurrence', 'mod.q.3': 'Inter-coder reliability (kappa)',
-    'mod.q.4': 'Visualisations, COREQ reports, REFI-QDA export', 'mod.q.5': 'Transcription & AI help with your own key', 'mod.open': 'Open module',
+    'mod.q.4': 'Visualisations, COREQ reports, REFI-QDA export', 'mod.q.5': 'Transcription & AI help with your own key',
+    'mod.m.like': 'Systematic review & meta-analysis', 'mod.m.1': 'Import RIS, BibTeX, PubMed, CSV; search PubMed & Europe PMC; deduplication', 'mod.m.2': 'Blind two-reviewer screening, conflict resolution, exclusion reasons, PRISMA 2020',
+    'mod.m.3': 'Extraction forms, RoB 2, ROBINS-I, QUADAS-2, NOS, JBI', 'mod.m.4': 'FE/RE meta-analysis, subgroups, meta-regression, publication bias, DTA & network', 'mod.m.5': 'GRADE tables, PRISMA checklist, Word report & R script', 'mod.open': 'Open module',
     'how.kicker': 'How it works', 'how.title': 'Get started in minutes', 'how.1t': 'Create an account', 'how.1d': 'Sign in with Google or email. One account works for every module.',
     'how.2t': 'Connect your Drive', 'how.2d': 'Collect projects use a spreadsheet in your own Google Drive to hold the data.', 'how.3t': 'Collect & monitor', 'how.3d': 'Invite enumerators, share forms, follow progress on dashboards and task boards.',
     'how.4t': 'Analyse', 'how.4d': 'Open the data in ARsitu Stats or ARsitu Q, then download your report.',
@@ -33,7 +35,7 @@
     'price.kicker': 'Pricing', 'price.title': 'Subscribe per module, as a bundle, or all-in', 'price.sub': 'Start free. Upgrade any time; new time is added to what is left of your subscription.',
     'price.single': 'Per module', 'price.duo': '2-module bundle', 'price.all': 'All-in', 'price.m1': '1 month', 'price.m3': '3 months', 'price.m6': '6 months', 'price.m12': '12 months',
     'free.title': 'Collect Free plan', 'free.c': '1 project, 1 form, up to 50 enumerators.', 'free.s.t': 'Stats Free plan', 'free.s': 'Every test & map for datasets up to 30 rows and all sample data.',
-    'free.q.t': 'Q Free plan', 'free.q': '1 project, 3 sources, 10,000 words, 10 minutes of media.',
+    'free.q.t': 'Q Free plan', 'free.q': '1 project, 3 sources, 10,000 words, 10 minutes of media.', 'free.m.t': 'Meta Free plan', 'free.m': '1 team review (300 references, 2 members) and 1 local review on your device.',
     'price.note': 'Prices in Indonesian Rupiah. Payments are processed by Mayar.id (QRIS, bank transfer, e-wallet, card). Subscriptions start automatically after payment.',
     'faq.title': 'Frequently asked questions', 'faq.1q': 'Does one account work for every module?', 'faq.1a': 'Yes. Sign in once, then open Collect, Stats or Q without signing in again. Each module\'s subscription is recorded on the same account.',
     'faq.2q': 'Where is Collect form data stored?', 'faq.2a': 'In the project owner\'s Google Drive spreadsheet and folder, through a Data Connector you set up once per project (about 3 minutes). ARsitu never receives the responses.',
@@ -120,7 +122,9 @@
     function add(code, mods, nid, nen, p) { T.forEach(function (m) { out.push({ code: code + m, modules: mods, months: m, price: p[m][0], was: p[m][1], link: '', best: m === 6, name: { id: nid + ' ' + m + ' bulan', en: nen + ' ' + m + (m > 1 ? ' months' : ' month') } }); }); }
     add('collect', ['collect'], 'ARsitu Collect', 'ARsitu Collect', single); add('stats', ['stats'], 'ARsitu Stats', 'ARsitu Stats', single); add('q', ['q'], 'ARsitu Q', 'ARsitu Q', single);
     add('cs', ['collect', 'stats'], 'ARsitu Bundling Collect + Stats', 'ARsitu Bundle Collect + Stats', duo); add('cq', ['collect', 'q'], 'ARsitu Bundling Collect + Q', 'ARsitu Bundle Collect + Q', duo);
-    add('sq', ['stats', 'q'], 'ARsitu Bundling Stats + Q', 'ARsitu Bundle Stats + Q', duo); add('all', ['collect', 'stats', 'q'], 'ARsitu All-in', 'ARsitu All-in', all);
+    add('sq', ['stats', 'q'], 'ARsitu Bundling Stats + Q', 'ARsitu Bundle Stats + Q', duo);
+    add('meta', ['meta'], 'ARsitu Meta', 'ARsitu Meta', single); add('sm', ['stats', 'meta'], 'ARsitu Bundling Stats + Meta', 'ARsitu Bundle Stats + Meta', duo);
+    add('all', ['collect', 'stats', 'q', 'meta'], 'ARsitu All-in', 'ARsitu All-in', all);
     return out;
   }
   var PLANS = defaultPlans(), kind = 'single', months = 6;
@@ -129,13 +133,14 @@
   var FEAT = {
     collect: [['Proyek, formulir & anggota lebih banyak', 'More projects, forms & members'], ['Dasbor, peta & ekspor lengkap', 'Full dashboards, maps & export'], ['Papan Kanban & tugas tim', 'Kanban & team tasks']],
     stats: [['Semua analisis tanpa batas baris', 'Every analysis without a row limit'], ['Laporan Word & skrip R', 'Word reports & R scripts'], ['Peta & grafik siap publikasi', 'Publication-ready maps & charts']],
-    q: [['Proyek, sumber & kata tanpa batas', 'Unlimited projects, sources & words'], ['Media & transkripsi tanpa batas', 'Unlimited media & transcription'], ['Laporan COREQ & REFI-QDA', 'COREQ reports & REFI-QDA']]
+    q: [['Proyek, sumber & kata tanpa batas', 'Unlimited projects, sources & words'], ['Media & transkripsi tanpa batas', 'Unlimited media & transcription'], ['Laporan COREQ & REFI-QDA', 'COREQ reports & REFI-QDA']],
+    meta: [['Review tim & referensi lebih banyak', 'More team reviews & references'], ['Meta-analisis lengkap, DTA & network', 'Full meta-analysis, DTA & network'], ['Laporan Word, GRADE & skrip R', 'Word report, GRADE & R script']]
   };
   function priceCard(p) {
     var en = A.lang() === 'en', per = Math.round(p.price / p.months), save = p.was > p.price ? Math.round((1 - p.price / p.was) * 100) : 0;
     var title = p.modules.length >= 3 ? 'All-in' : p.modules.map(function (m) { return A.modules[m].name.replace('ARsitu ', ''); }).join(' + ');
     var c = document.createElement('div'); c.className = 'plan' + (kind === 'all' || (p.best && kind !== 'single' && false) ? ' best' : '');
-    var feats = []; p.modules.forEach(function (m) { feats = feats.concat(FEAT[m].slice(0, p.modules.length > 1 ? 2 : 3)); });
+    var feats = []; p.modules.forEach(function (m) { if (FEAT[m]) feats = feats.concat(FEAT[m].slice(0, p.modules.length > 3 ? 1 : p.modules.length > 1 ? 2 : 3)); });
     c.innerHTML = (kind === 'all' ? '<span class="tag">' + L('Paling hemat', 'Best value') + '</span>' : '') +
       '<div class="mods-mini">' + p.modules.map(function (m) { return '<span class="ars-dot ' + m + '">' + A.modules[m].short + '</span>'; }).join('') + '</div>' +
       '<h3>' + esc(kind === 'single' ? A.modules[p.modules[0]].name : 'ARsitu ' + title) + '</h3>' +

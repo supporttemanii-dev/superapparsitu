@@ -11,13 +11,14 @@ Perkiraan waktu: 60–90 menit untuk pemasangan pertama.
 |---|---|
 | `server/Kode.gs`, `server/appsscript.json` | **Server pusat ARsitu**: login tunggal (Google + email/kata sandi), langganan per modul, webhook Mayar, daftar proyek Collect & anggota |
 | `konektor/Konektor.gs`, `konektor/appsscript.json` | **Konektor Data ARsitu Collect**: skrip kecil yang berjalan di Drive pemilik proyek. **Dipasang otomatis oleh aplikasi** (salinan berkas yang sama ada di repo `server/` dan dibaca aplikasi). Berkas di paket ini dipakai untuk template cara manual (cadangan) |
+| `server/KonektorMeta.gs` | **Konektor Data ARsitu Meta**: sama seperti Konektor Collect, tetapi untuk review sistematis (referensi, suara skrining, full-text, ekstraksi, risiko bias). Dipasang otomatis oleh aplikasi Meta |
 | `daftar-produk-mayar.csv` | Daftar 28 produk yang dibuat di Mayar (nama harus sama persis) |
 | `PEDOMAN-SERVER.md` | Dokumen ini |
 
 ## 0. Gambaran sistem
 
 ```
-Pengguna (browser) ──► website GitHub Pages (index.html, collect/, stats/, q/, config.js)
+Pengguna (browser) ──► website GitHub Pages (index.html, collect/, stats/, q/, meta/, config.js)
      │
      ├─► Server pusat ARsitu  (Apps Script + Spreadsheet "ARsitu Server", milik admin)
      │      lembar: pengguna, aktivitas, pembayaran, paket, proyek, anggota, pengaturan, dasbor
@@ -26,6 +27,10 @@ Pengguna (browser) ──► website GitHub Pages (index.html, collect/, stats/,
      ├─► Konektor Data proyek Collect (Apps Script di Drive PEMILIK PROYEK, satu per proyek)
      │      formulir, jawaban (lembar data_<id>), foto (folder Drive), tugas, log
      │      └─ hanya bertanya ke server pusat: "sesi ini milik siapa & apa perannya?"
+     │
+     ├─► Konektor Data review Meta (KonektorMeta.gs di Drive PEMILIK REVIEW, satu per review)
+     │      referensi, suara skrining, full-text (folder Drive), ekstraksi, risiko bias, log
+     │      └─ sama: hanya bertanya peran (pemilik, reviewer utama, reviewer, pengamat)
      │
      └─► Google Drive pengguna (dataset ARsitu Stats, proyek ARsitu Q; izin drive.file)
 ```
@@ -52,7 +57,7 @@ Yang Anda perlukan:
    var APP_URL = 'https://USERNAME.github.io/arsitu/';   // alamat website, diakhiri garis miring
    ```
 6. Simpan (Ctrl+S). Pilih fungsi **setup** di daftar fungsi > **Jalankan** > izinkan akses (Tinjau izin > pilih akun admin > Lanjutan > Buka ... > Izinkan).
-   `setup()` membuat lembar `pengguna, aktivitas, pembayaran, paket (28 paket bawaan), proyek, anggota, pengaturan, events, totals, visitors, dasbor`,
+   `setup()` membuat lembar `pengguna, aktivitas, pembayaran, paket (36 paket bawaan), proyek, anggota, pengaturan, events, totals, visitors, dasbor`,
    serta kunci rahasia sesi, *pepper* kata sandi, dan kunci webhook. Buka **Log eksekusi** dan catat **URL webhook Mayar**.
 7. **Terapkan > Deployment baru** > jenis **Aplikasi web** (ikon roda gigi):
    * Deskripsi: `ARsitu 1.0.0`
@@ -63,6 +68,16 @@ Yang Anda perlukan:
 
 > **Memperbarui kode server nanti:** tempel kode baru, simpan, lalu **Terapkan > Kelola deployment > ✏️ Edit > Versi: Versi baru > Terapkan**.
 > URL `/exec` tetap sama. Jangan membuat "Deployment baru" lagi karena URL akan berubah.
+
+> **Pembaruan ke 1.2.0 (ARsitu Meta), sekali saja untuk server yang sudah berjalan:**
+> 1. Ganti seluruh isi `Kode.gs` dengan `server/Kode.gs` versi 1.2.0. Isian di bagian atas (`CLIENT_ID`, `ADMIN_EMAILS`, `APP_URL`) salin kembali dari kode lama.
+> 2. Simpan, pilih fungsi **setup** > **Jalankan**. Fungsi ini aman dijalankan ulang: menambah kolom `meta_sampai` di lembar **pengguna**,
+>    kolom `modul` di lembar **proyek**, 8 paket baru (Meta dan Bundling Stats + Meta) di lembar **paket**, serta kunci batas Meta di
+>    lembar **pengaturan**. Data, harga, dan tautan Mayar yang sudah ada tidak diubah.
+> 3. **Terapkan > Kelola deployment > Edit > Versi baru > Terapkan**. Buka URL `/exec`: harus tampil `"version":"1.2.0"`.
+>
+> `serverUrl`, Client ID, dan `config.js` tidak perlu diubah. Pemegang All-in (termasuk pengguna kupon) otomatis mendapat Meta sampai
+> tanggal berakhir All-in mereka.
 
 > **Jangan** menghapus atau mengganti nama lembar, dan jangan mengubah urutan kolom. Kolom `hash_sandi` dan `garam` sengaja disembunyikan.
 > Jangan membagikan spreadsheet ini kepada siapa pun selain admin.
@@ -196,10 +211,25 @@ Dipakai bila pemasangan otomatis tidak tersedia (tanpa Client ID, atau Apps Scri
 Pemilik proyek lalu mengikuti 4 langkah di aplikasi (bagian *Cara manual*): salin template > menu ARsitu > Siapkan konektor >
 Terapkan sebagai Aplikasi web (Saya / Siapa saja) > tempel URL `/exec` > Hubungkan. Satu salinan untuk satu proyek.
 
+## 5A. Konektor Data ARsitu Meta
+
+Review tim di ARsitu Meta memakai cara yang sama dengan Collect: aplikasi memasang `server/KonektorMeta.gs` di Drive **pemilik review**
+(folder `ARsitu Meta / <nama review>` berisi spreadsheet dan folder full-text). Langkahnya di Meta > review > **Pengaturan > Penyimpanan**:
+aktifkan Apps Script API, **Pasang konektor otomatis**, lalu **Izinkan konektor**. Cara manual juga tersedia di layar yang sama
+(tombol **Salin kode konektor**: buat spreadsheet baru, Ekstensi > Apps Script, tempel kode, isi `CENTRAL_URL`, terapkan sebagai
+Aplikasi web *Saya / Siapa saja*, tempel URL `/exec`). Admin tidak perlu membuat template untuk Meta.
+
+Peran anggota review: **Reviewer utama** (impor, pengaturan, resolusi konflik, konsensus ekstraksi), **Reviewer** (skrining blind,
+ekstraksi, risiko bias), **Pengamat** (melihat). Suara reviewer lain tidak dikirim ke reviewer sampai keputusan final, sehingga skrining tetap blind.
+
+Review **lokal** (tanpa konektor) tersimpan di browser dan dapat dicadangkan ke berkas. Paket Gratis Meta: 1 review tim (300 referensi,
+2 anggota) dan 1 review lokal. Batasnya diatur di lembar **pengaturan**: `free_meta_projects`, `free_meta_records`, `free_meta_members`
+dan versi `pro_meta_...`.
+
 ## 6. Mayar.id (pembayaran)
 
 ### 6.1 Membuat produk
-Buat **28 produk** sesuai `daftar-produk-mayar.csv` (Produk Digital / Payment Link). **Nama produk harus sama persis** dengan kolom
+Buat **36 produk**: 28 sesuai `daftar-produk-mayar.csv` ditambah 8 produk Meta baru (`ARsitu Meta 1 bulan`, `3 bulan`, `6 bulan`, `12 bulan`, dan `ARsitu Bundling Stats + Meta 1/3/6/12 bulan`) (Produk Digital / Payment Link). **Nama produk harus sama persis** dengan kolom
 `nama_id` di lembar **paket** (mis. `ARsitu Bundling Collect + Stats 3 bulan`), karena server mencocokkan pembayaran dengan:
 1. `id_produk_mayar` (bila diisi), lalu
 2. nama produk yang sama persis dengan `nama_id`/`nama_en`, lalu
@@ -214,7 +244,7 @@ Kolom lain di lembar **paket**:
 | Kolom | Arti |
 |---|---|
 | `kode` | kode unik paket (jangan diubah setelah ada transaksi) |
-| `modul` | `collect`, `stats`, `q`, gabungan `collect+stats`, `collect+q`, `stats+q`, atau `all` |
+| `modul` | `collect`, `stats`, `q`, `meta`, gabungan `collect+stats`, `collect+q`, `stats+q`, `stats+meta`, atau `all` (keempat modul) |
 | `bulan` | lama aktif (1, 3, 6, 12) |
 | `harga`, `harga_coret` | harga jual & harga sebelum diskon (opsional) |
 | `aktif` | `tidak` untuk menyembunyikan paket |
@@ -226,9 +256,9 @@ Harga bawaan (silakan ubah):
 
 | Paket | 1 bulan | 3 bulan | 6 bulan | 12 bulan |
 |---|---|---|---|---|
-| Satu modul (Collect / Stats / Q) | 30.000 | 79.000 | 149.000 | 249.000 |
+| Satu modul (Collect / Stats / Q / Meta) | 30.000 | 79.000 | 149.000 | 249.000 |
 | Bundling 2 modul | 50.000 | 135.000 | 249.000 | 419.000 |
-| All-in (3 modul) | 70.000 | 189.000 | 349.000 | 579.000 |
+| All-in (4 modul) | 70.000 | 189.000 | 349.000 | 579.000 |
 
 ### 6.2 Webhook
 1. Mayar > **Integrasi > Webhook** > tempel URL webhook dari log `setup()`:
@@ -266,8 +296,9 @@ Cara cepat menjalankan fungsi berargumen: tambahkan sementara di bawah kode
 Lembar yang berguna:
 * **dasbor**: kunjungan, pengguna, langganan aktif per modul, proyek, pendapatan per bulan & per paket, aktivitas per modul.
 * **pengaturan**: batas paket Collect (`free_collect_projects`, `free_collect_forms`, `free_collect_members`, versi `pro_...`) dan `wajib_verifikasi_email`.
-* **pengguna**: kolom `collect_sampai`, `stats_sampai`, `q_sampai` boleh diedit langsung bila perlu (format tanggal).
-* **proyek / anggota**: daftar proyek Collect dan anggotanya (tanpa data penelitian).
+* **pengaturan** (Meta): `free_meta_projects`, `free_meta_records`, `free_meta_members`, `pro_meta_projects`, `pro_meta_records`, `pro_meta_members`.
+* **pengguna**: kolom `collect_sampai`, `stats_sampai`, `q_sampai`, `meta_sampai` boleh diedit langsung bila perlu (format tanggal).
+* **proyek / anggota**: daftar proyek Collect dan review Meta (kolom `modul`) beserta anggotanya (tanpa data penelitian).
 
 ---
 
@@ -276,7 +307,7 @@ Lembar yang berguna:
 - [ ] `.../exec` menampilkan `{"ok":true,"app":"ARsitu server"...}`
 - [ ] Website terbuka; tombol **Masuk** > daftar dengan email > kode verifikasi diterima di email > masuk
 - [ ] **Lanjutkan dengan Google** berhasil (Client ID & origins benar)
-- [ ] Area Member menampilkan 3 modul berstatus Gratis
+- [ ] Area Member menampilkan 4 modul berstatus Gratis
 - [ ] Buka `/stats/` dan `/q/`: sudah masuk otomatis (login tunggal); akun Google menyimpan ke Drive
 - [ ] Collect: buat proyek > Pengaturan > aktifkan Apps Script API > **Pasang konektor otomatis** > **Izinkan konektor** > muncul "Terhubung"; folder `ARsitu Collect / <proyek>` ada di Drive
 - [ ] Buat formulir dari templat > Aktif > isi sebagai koordinator > respons muncul di lembar `data_<id>` spreadsheet salinan
@@ -285,6 +316,7 @@ Lembar yang berguna:
 - [ ] Dasbor, Data (ekspor CSV/Excel), **Analisis di Stats**, papan **Tugas** berfungsi
 - [ ] Mayar: Test webhook OK > beli paket termurah dengan email akun > modul aktif otomatis > tercatat di lembar pembayaran
 - [ ] Paket gratis Collect membatasi: proyek ke-2 dan formulir ke-2 ditolak dengan ajakan upgrade
+- [ ] Meta: buat review tim > Pengaturan > pasang konektor > impor berkas RIS > undang reviewer > dua akun memberi suara berbeda > konflik muncul untuk reviewer utama > PRISMA dan analisis tampil
 
 ---
 

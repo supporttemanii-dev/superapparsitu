@@ -17,7 +17,8 @@
   var MODULES = {
     collect: { name: 'ARsitu Collect', path: 'collect/', short: 'C', id: 'Formulir, pengumpulan data lapangan, dasbor & manajemen proyek', en: 'Forms, field data collection, dashboards & project management' },
     stats: { name: 'ARsitu Stats', path: 'stats/', short: 'S', id: 'Analisis data kuantitatif', en: 'Quantitative data analysis' },
-    q: { name: 'ARsitu Q', path: 'q/', short: 'Q', id: 'Analisis data kualitatif', en: 'Qualitative data analysis' }
+    q: { name: 'ARsitu Q', path: 'q/', short: 'Q', id: 'Analisis data kualitatif', en: 'Qualitative data analysis' },
+    meta: { name: 'ARsitu Meta', path: 'meta/', short: 'M', id: 'Systematic review & meta-analisis', en: 'Systematic review & meta-analysis' }
   };
 
   // site root (folder that holds config.js), worked out from this script's own URL
@@ -212,7 +213,16 @@
     SESSION_EXPIRED: ['Sesi berakhir. Silakan masuk lagi.', 'Session expired. Please sign in again.'],
     SESSION_INVALID: ['Sesi tidak valid. Silakan masuk lagi.', 'Invalid session. Please sign in again.'],
     SESSION_REVOKED: ['Anda telah keluar dari semua perangkat. Silakan masuk lagi.', 'You were signed out everywhere. Please sign in again.'],
-    LIMIT_PROJECTS: ['Batas jumlah proyek pada paket Anda tercapai. Upgrade ARsitu Collect untuk menambah proyek.', 'Project limit of your plan reached. Upgrade ARsitu Collect for more projects.'],
+    LIMIT_RECORDS: ['Batas jumlah referensi pada paket ini tercapai. Upgrade ARsitu Meta (atau All-in) untuk menambah referensi.', 'Reference limit of this plan reached. Upgrade ARsitu Meta (or All-in) for more references.'],
+    REASON_REQUIRED: ['Pilih alasan eksklusi.', 'Choose an exclusion reason.'],
+    STAGE_CLOSED: ['Referensi ini sudah diputuskan pada tahap ini. Muat ulang untuk melihat status terbaru.', 'This record was already decided at this stage. Reload to see its current status.'],
+    BACKUP_INVALID: ['Berkas ini bukan cadangan ARsitu Meta.', 'This file is not an ARsitu Meta backup.'],
+    AI_NO_KEY: ['Isi API key di Pengaturan > Bantuan skrining (AI).', 'Enter an API key in Settings > Screening assistance (AI).'],
+    AI_FORMAT: ['Jawaban AI tidak terbaca. Coba lagi atau ganti model.', 'The AI answer could not be read. Try again or change the model.'],
+    TOO_BIG: ['Data terlalu besar untuk satu entri.', 'The data are too large for one entry.'],
+    FILE_TOO_BIG: ['Berkas terlalu besar (maksimal 25 MB).', 'The file is too large (25 MB at most).'],
+    SESSION_MISSING: ['Silakan masuk untuk membuka review tim.', 'Please sign in to open the team review.'],
+    LIMIT_PROJECTS: ['Batas jumlah proyek pada paket Anda tercapai. Upgrade modul ini (atau All-in) untuk menambah proyek.', 'Project limit of your plan reached. Upgrade this module (or All-in) for more projects.'],
     LIMIT_FORMS: ['Batas jumlah formulir pada paket ini tercapai. Upgrade ARsitu Collect untuk menambah formulir.', 'Form limit of this plan reached. Upgrade ARsitu Collect for more forms.'],
     LIMIT_MEMBERS: ['Batas jumlah anggota/enumerator pada paket ini tercapai.', 'Member/enumerator limit of this plan reached.'],
     FORBIDDEN: ['Anda tidak memiliki akses untuk tindakan ini.', 'You do not have access to do this.'],

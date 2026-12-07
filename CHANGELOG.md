@@ -1,5 +1,33 @@
 # Catatan perubahan ARsitu
 
+## 1.2.0 (Desember 2026) · ARsitu Meta 1.0.0 (modul keempat)
+
+**ARsitu Meta: systematic review dan meta-analisis** di `/meta/`, satu akun dengan modul lain.
+
+**Alur review (seperti Covidence):**
+- Impor RIS, PubMed/MEDLINE, Web of Science, BibTeX, dan CSV (termasuk ekspor Scopus); pencarian PubMed dan Europe PMC langsung dari aplikasi.
+- Deduplikasi otomatis (DOI, PMID, judul identik, dan judul mirip dalam tahun yang sama) dengan konfirmasi manual.
+- Skrining judul/abstrak dan full-text dengan 1 atau 2 reviewer per referensi, blind, pintasan papan ketik (Y/M/N), sorotan kata kunci, alasan eksklusi wajib di full-text, serta resolusi konflik oleh reviewer utama.
+- Unggah dan baca full-text (PDF) di Drive pemilik review.
+- Formulir ekstraksi yang dapat dirancang, ekstraksi ganda dengan konsensus, hasil (outcome) biner, kontinu, generik, proporsi, korelasi, rerata, DTA, dan network.
+- Risiko bias: RoB 2, ROBINS-I, QUADAS-2, Newcastle-Ottawa (kohort dan kasus-kontrol), JBI (potong lintang, prevalensi, kohort), plot traffic-light dan ringkasan.
+- Urutan relevansi lokal (TF-IDF dan regresi logistik yang belajar dari keputusan, tanpa mengirim data) serta saran AI opsional dengan kunci API sendiri.
+- Diagram PRISMA 2020 otomatis, tabel karakteristik studi, Summary of Findings GRADE, daftar periksa PRISMA 2020 (42 butir), laporan Word, dan skrip R (metafor, mada, netmeta).
+
+**Meta-analisis:** OR, RR, RD, Peto OR, MD, SMD (Hedges g), ROM, HR/efek generik, proporsi (logit, Freeman-Tukey, mentah), korelasi (Fisher z), rerata; efek tetap (inverse variance, Mantel-Haenszel) dan efek acak (DL, REML, ML, PM, HE) dengan Hartung-Knapp; Q, I², H², τ² dengan IK Q-profile, interval prediksi; forest plot; subgrup; meta-regresi; funnel plot berkontur, uji Egger dan Begg, trim-and-fill, leave-one-out, kumulatif, plot Baujat; model bivariat DTA (REML) dengan SROC; network meta-analysis (teori graf, Rücker) dengan plot jaringan, tabel liga, P-score, dan uji inkonsistensi. Konverter median/IQR/rentang ke rerata/SD dan SE/IK ke efek.
+
+**Validasi:** mesin dibandingkan dengan SciPy, statsmodels, PyMARE, dan kode NumPy independen (`meta/test/make_reference_meta.py`); data vaksin BCG cocok dengan keluaran metafor yang dipublikasikan (REML -0,7145; SE 0,1798; τ² 0,3132; I² 92,22%). Selisih relatif terbesar 1,75e-7.
+
+**Kolaborasi:** review tim tersimpan di Google Spreadsheet dan folder Drive pemilik review melalui Konektor Data Meta (`server/KonektorMeta.gs`), dipasang otomatis seperti Konektor Collect. Peran: pemilik, reviewer utama, reviewer, pengamat. Review lokal di browser dapat dicadangkan dan dipulihkan. Tersedia contoh review untuk latihan.
+
+**Paket:** ARsitu Meta dan Bundling Stats + Meta (8 paket baru, 36 paket total). All-in kini berisi empat modul; pemegang All-in yang dibeli sebelum Meta tersedia (termasuk pengguna kupon) otomatis mendapat Meta sampai masa All-in berakhir. Paket Gratis Meta: 1 review tim (300 referensi, 2 anggota) dan 1 review lokal; batas diatur di lembar **pengaturan**.
+
+**Server pusat 1.2.0 (`server/Kode.gs`):** modul `meta`, peran `reviewer`, kolom `meta_sampai` dan `modul`, batas Meta, baris dasbor Meta. **Admin perlu menempel `Kode.gs` baru, menjalankan `setup()` sekali, lalu Kelola deployment > Versi baru** (URL tetap sama). Lihat PEDOMAN-SERVER.md bagian 1 dan 5A.
+
+**Portal:** kartu ARsitu Meta, menu dan footer, harga dan paket gratis Meta, kebijakan privasi dan syarat penggunaan diperbarui.
+
+Konfigurasi koneksi tidak berubah: `config.js`, `server/Konektor.gs`, `server/appsscript.json`, dan `CNAME` tidak disentuh.
+
 ## 1.1.0 (Desember 2026) · ARsitu Stats 4.4.0 · ARsitu Q 1.1.0
 
 **DOI Zenodo:** [10.5281/zenodo.24861373](https://doi.org/10.5281/zenodo.24861373). DOI dan tautan Zenodo diisi di `config.js` (kunci baru `doi` dan `zenodoUrl`; kunci lain tidak diubah) lalu tampil di dialog Kutip dan Tentang ARsitu Stats dan ARsitu Q (APA, Vancouver, Harvard, IEEE, BibTeX, RIS memakai DOI dan penerbit Zenodo) serta di kaki portal.

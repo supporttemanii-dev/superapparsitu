@@ -1,17 +1,18 @@
 # ARsitu, aplikasi riset terpadu
 
 **ARsitu** = *AR* (Anom Harjana & Rita Primayuni) + *in situ* (riset langsung di lapangan).
-Satu aplikasi web, satu akun, tiga modul:
+Satu aplikasi web, satu akun, empat modul:
 
 | Modul | Fungsi | Setara dengan |
 |---|---|---|
 | **ARsitu Collect** (`/collect/`) | Form builder (20+ jenis pertanyaan, skip logic, kolom hitung, validasi, GPS, foto, tanda tangan), pengisian offline (PWA), tautan & QR publik, dasbor interaktif, papan Kanban tugas, anggota & peran | KoBoToolbox, Clappia, Asana/Trello |
 | **ARsitu Stats** (`/stats/`) | Analisis kuantitatif: deskriptif, uji beda, regresi, survival, diagnostik, epidemiologi, ekonomi kesehatan, peta; **SEM Builder visual** untuk CFA, CB-SEM, analisis jalur, dan PLS-SEM; uji lanjutan (SE robust/klaster, diagnostik regresi, model campuran, data panel, IV/2SLS, DiD, PSM/IPW, regresi kuantil, Tobit, probit, post-hoc, uji normalitas); laporan Word, skrip R | SPSS, STATA, AMOS, SmartPLS |
 | **ARsitu Q** (`/q/`) | Analisis kualitatif: coding teks/audio/video, kueri, matriks, reliabilitas antar-coder, visualisasi interaktif (peta proyek, jaringan, peta konsep/pikiran dapat diatur dengan kursor; semua grafik dapat ditata ulang), COREQ, REFI-QDA | NVivo |
+| **ARsitu Meta** (`/meta/`) | Systematic review & meta-analisis: impor RIS/BibTeX/PubMed/CSV, pencarian PubMed & Europe PMC, deduplikasi, skrining blind 2 reviewer (judul/abstrak & full-text) dengan resolusi konflik, PRISMA 2020, formulir ekstraksi, RoB 2/ROBINS-I/QUADAS-2/NOS/JBI, meta-analisis FE/RE (DL, REML, HKSJ), subgrup, meta-regresi, bias publikasi, DTA bivariat (SROC), network meta-analysis, GRADE, laporan Word & skrip R | Covidence, RevMan, metafor |
 
 **Data penelitian tidak pernah dikirim ke server ARsitu.** Collect menyimpan formulir, jawaban, foto, dan tugas di
 Google Spreadsheet & folder Drive milik pemilik proyek (lewat *Konektor Data* yang **dipasang otomatis** oleh aplikasi di Drive
-pemilik: cukup tekan tombol dan izinkan akses Google); Stats & Q menyimpan di Google Drive pengguna atau di browser. Server ARsitu (Google Apps Script + Spreadsheet) hanya menyimpan akun, langganan, transaksi,
+pemilik: cukup tekan tombol dan izinkan akses Google); Meta menyimpan review tim di Spreadsheet & Drive pemilik review lewat *Konektor Data Meta* (juga dipasang otomatis); review lokal tersimpan di browser. Stats & Q menyimpan di Google Drive pengguna atau di browser. Server ARsitu (Google Apps Script + Spreadsheet) hanya menyimpan akun, langganan, transaksi,
 keanggotaan proyek, dan riwayat aktivitas.
 
 ## Arsitektur
@@ -24,8 +25,10 @@ Browser (GitHub Pages)                           Google Apps Script
 │ /collect/  ARsitu Collect     │                   └──────────────┬──────────────┘
 │ /stats/    ARsitu Stats       │                     "siapa & apa perannya?"
 │ /q/        ARsitu Q           │   formulir, jawaban, tugas        │
+│ /meta/     ARsitu Meta        │   referensi, skrining, ekstraksi  │
 │ assets/js/arsitu.js  (SSO)    │ ────────────────▶ ┌──────────────┴──────────────┐
-└──────────────┬───────────────┘                   │ Konektor Data (Konektor.gs)  │
+└──────────────┬───────────────┘                   │ Konektor Data (Konektor.gs / │
+               │                                   │ KonektorMeta.gs)             │
                │ Google Drive API (drive.file)     │ di Drive PEMILIK PROYEK      │
                ▼                                   └─────────────────────────────┘
       Drive pengguna (dataset Stats, proyek Q)
@@ -33,7 +36,7 @@ Browser (GitHub Pages)                           Google Apps Script
 
 * **Login tunggal**: `assets/js/arsitu.js` menyimpan satu sesi bertanda tangan (`localStorage: arsitu.session`) untuk semua modul.
   Masuk dengan **Google** (disarankan; Stats/Q menyimpan ke Drive) atau **email + kata sandi** (dengan kode verifikasi email; cocok untuk enumerator).
-* **Langganan per modul**: Collect, Stats, Q, bundling 2 modul, atau All-in. Harga dan tautan Mayar diatur di lembar `paket` spreadsheet server.
+* **Langganan per modul**: Collect, Stats, Q, Meta, bundling 2 modul, atau All-in (keempat modul). Harga dan tautan Mayar diatur di lembar `paket` spreadsheet server.
 
 ## Struktur repositori
 
@@ -41,10 +44,11 @@ Browser (GitHub Pages)                           Google Apps Script
 index.html, assets/        Portal (beranda, harga, Area Member), logo, CSS & klien SSO
 config.js                  SATU-SATUNYA berkas yang perlu diisi (Client ID Google, URL server, template konektor)
 collect/                   ARsitu Collect (PWA: index.html, js/, css/, sw.js, manifest.json)
+meta/                      ARsitu Meta (index.html, js/: engine.js mesin meta-analisis, refs.js, screen.js, analysis.js, report.js, dst.; test/)
 stats/, q/                 Hasil build ARsitu Stats & ARsitu Q (index.html satu berkas + contoh-data)
 modules/stats, modules/q   Kode sumber Stats & Q (src/, web/build-web.js, test/)
 modules/shared/diagram.js  Kanvas diagram interaktif bersama (SEM Builder, peta Q); disalin ke src/ kedua modul saat build
-server/                    Kode.gs (server pusat) & Konektor.gs. Konektor.gs + appsscript.json DIBACA aplikasi untuk pemasangan otomatis, jangan dihapus
+server/                    Kode.gs (server pusat), Konektor.gs (Collect) & KonektorMeta.gs (Meta). Konektor*.gs + appsscript.json DIBACA aplikasi untuk pemasangan otomatis, jangan dihapus
 dev/                       Server pengembangan lokal (meniru Apps Script di Node), tanpa akun Google
 test/                      Uji server, konektor, dan mesin formulir Collect
 privasi.html, syarat.html, LICENSE.txt, NOTICE.txt
@@ -75,12 +79,14 @@ npm run dev          # http://localhost:8080, server pusat & konektor tiruan ber
 ```
 Daftar dengan email apa saja; kode verifikasi tercetak di terminal. Langganan uji: buka
 `http://localhost:8080/mock-grant?email=<email>&mod=all&months=1`. Saat menghubungkan proyek Collect, pakai URL
-konektor `http://localhost:8080/mock/konektor/1`.
+konektor `http://localhost:8080/mock/konektor/1`; untuk review tim Meta pakai `http://localhost:8080/mock/meta/1`. Meta juga bisa dicoba tanpa masuk: tombol **Contoh review** membuat review lokal berisi data latihan.
 
 ## Uji & build
 
 ```bash
-npm test             # 104 uji: server pusat, konektor, mesin formulir, ARsitu Stats (validasi statistik, termasuk SEM & uji lanjutan), ARsitu Q
+npm test             # 121 uji: server pusat, konektor Collect & Meta, mesin formulir, ARsitu Meta (mesin meta-analisis divalidasi
+                     # terhadap SciPy/statsmodels/PyMARE dan metafor, parser referensi, deduplikasi), ARsitu Stats, ARsitu Q
+npm run test:meta    # hanya uji ARsitu Meta
 npm run build        # bangun ulang stats/index.html dan q/index.html setelah mengubah modules/*/src atau modules/shared
 ```
 Uji berjalan otomatis di GitHub Actions (`.github/workflows/test.yml`).

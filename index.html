@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ARsitu: Aplikasi riset terpadu (Collect, Stats, Q)</title>
-<meta name="description" content="ARsitu: pembuat formulir pengumpulan data lapangan, dasbor & manajemen proyek, analisis data kuantitatif dan kualitatif dalam satu aplikasi web untuk penelitian kesehatan dan sosial.">
+<title>ARsitu: Aplikasi riset terpadu (Collect, Stats, Q, Meta)</title>
+<meta name="description" content="ARsitu: pembuat formulir pengumpulan data lapangan, dasbor & manajemen proyek, analisis data kuantitatif dan kualitatif, serta systematic review dan meta-analisis dalam satu aplikasi web untuk penelitian kesehatan dan sosial.">
 <meta property="og:title" content="ARsitu: aplikasi riset terpadu">
 <meta property="og:description" content="Kumpulkan data di lapangan, pantau proyek, analisis kuantitatif & kualitatif. Satu akun, data tetap milik Anda.">
 <meta property="og:image" content="assets/img/logo-utama.png">
@@ -62,6 +62,7 @@
             <a class="mini" href="collect/" style="text-decoration:none;color:inherit"><span class="ars-dot collect">C</span><div><b>ARsitu Collect</b><small data-i="mini.c">Formulir · dasbor · Kanban proyek · tim</small></div></a>
             <a class="mini" href="stats/" style="text-decoration:none;color:inherit"><span class="ars-dot stats">S</span><div><b>ARsitu Stats</b><small data-i="mini.s">Uji statistik · regresi · peta · laporan</small></div></a>
             <a class="mini" href="q/" style="text-decoration:none;color:inherit"><span class="ars-dot q">Q</span><div><b>ARsitu Q</b><small data-i="mini.q">Coding · kueri · matriks · transkripsi</small></div></a>
+            <a class="mini" href="meta/" style="text-decoration:none;color:inherit"><span class="ars-dot meta">M</span><div><b>ARsitu Meta</b><small data-i="mini.m">Skrining · ekstraksi · risiko bias · meta-analisis</small></div></a>
           </div>
           <div class="flow"><span data-i="flow.1">Rancang formulir</span><i class="sep" aria-hidden="true"></i><span data-i="flow.2">Kumpulkan</span><i class="sep" aria-hidden="true"></i><span data-i="flow.3">Pantau</span><i class="sep" aria-hidden="true"></i><span data-i="flow.4">Analisis</span></div>
         </div>
@@ -72,7 +73,7 @@
 
   <section id="modul">
     <div class="wrap">
-      <div class="sec-head"><span class="kicker" data-i="mod.kicker">Tiga modul, satu akun</span><h2 data-i="mod.title">Semua tahap riset, terhubung</h2><p data-i="mod.sub">Pakai satu modul saja atau semuanya. Data dari formulir Collect bisa langsung dibuka di Stats untuk dianalisis.</p></div>
+      <div class="sec-head"><span class="kicker" data-i="mod.kicker">Empat modul, satu akun</span><h2 data-i="mod.title">Semua tahap riset, terhubung</h2><p data-i="mod.sub">Pakai satu modul saja atau semuanya. Data dari formulir Collect bisa langsung dibuka di Stats untuk dianalisis.</p></div>
       <div class="mods">
         <article class="mod">
           <span class="ars-dot collect">C</span><h3>ARsitu Collect</h3><div class="like" data-i="mod.c.like">Pengumpulan data & manajemen proyek</div>
@@ -106,6 +107,17 @@
             <li data-i="mod.q.5">Transkripsi & bantuan AI dengan kunci Anda sendiri</li>
           </ul>
           <a class="ars-btn line go" href="q/" data-i="mod.open">Buka modul</a>
+        </article>
+        <article class="mod">
+          <span class="ars-dot meta">M</span><h3>ARsitu Meta</h3><div class="like" data-i="mod.m.like">Systematic review & meta-analisis</div>
+          <ul>
+            <li data-i="mod.m.1">Impor RIS, BibTeX, PubMed, CSV; cari PubMed & Europe PMC; deduplikasi</li>
+            <li data-i="mod.m.2">Skrining blind 2 reviewer, resolusi konflik, alasan eksklusi, PRISMA 2020</li>
+            <li data-i="mod.m.3">Formulir ekstraksi, RoB 2, ROBINS-I, QUADAS-2, NOS, JBI</li>
+            <li data-i="mod.m.4">Meta-analisis FE/RE, subgrup, meta-regresi, bias publikasi, DTA & network</li>
+            <li data-i="mod.m.5">Tabel GRADE, daftar periksa PRISMA, laporan Word & skrip R</li>
+          </ul>
+          <a class="ars-btn line go" href="meta/" data-i="mod.open">Buka modul</a>
         </article>
       </div>
     </div>
@@ -172,6 +184,7 @@
         <div><b data-i="free.title">Paket Gratis Collect</b><span data-i="free.c">1 proyek, 1 formulir, sampai 50 enumerator.</span></div>
         <div><b data-i="free.s.t">Paket Gratis Stats</b><span data-i="free.s">Semua uji & peta untuk dataset sampai 30 baris dan semua data contoh.</span></div>
         <div><b data-i="free.q.t">Paket Gratis Q</b><span data-i="free.q">1 proyek, 3 sumber, 10.000 kata, 10 menit media.</span></div>
+        <div><b data-i="free.m.t">Paket Gratis Meta</b><span data-i="free.m">1 review tim (300 referensi, 2 anggota) dan 1 review lokal di perangkat.</span></div>
       </div>
       <p class="muted small" style="margin-top:14px" data-i="price.note">Harga dalam Rupiah. Pembayaran diproses oleh Mayar.id (QRIS, transfer bank, e-wallet, kartu). Langganan aktif otomatis setelah pembayaran berhasil.</p>
     </div>
@@ -199,7 +212,7 @@
   <div class="wrap">
     <div class="cols">
       <div><img src="assets/img/logo-utama-putih.png" alt="ARsitu"><p style="margin-top:14px;max-width:320px" data-i="foot.about">Aplikasi riset terpadu untuk penelitian kesehatan dan sosial: formulir lapangan, dasbor, serta analisis kuantitatif dan kualitatif.</p></div>
-      <div><h4 data-i="foot.mod">Modul</h4><a href="collect/">ARsitu Collect</a><a href="stats/">ARsitu Stats</a><a href="q/">ARsitu Q</a><a href="#tutorial" data-i="foot.tut" data-tut>Video tutorial</a></div>
+      <div><h4 data-i="foot.mod">Modul</h4><a href="collect/">ARsitu Collect</a><a href="stats/">ARsitu Stats</a><a href="q/">ARsitu Q</a><a href="meta/">ARsitu Meta</a><a href="#tutorial" data-i="foot.tut" data-tut>Video tutorial</a></div>
       <div><h4 data-i="foot.acc">Akun</h4><a href="#/akun" data-i="foot.member">Area Member</a><a href="#harga" data-i="nav.price">Harga</a><a href="#faq">FAQ</a></div>
       <div><h4 data-i="foot.legal">Legal</h4><a href="privasi.html" data-i="foot.priv">Kebijakan privasi</a><a href="syarat.html" data-i="foot.terms">Syarat penggunaan</a><a href="LICENSE.txt" data-i="foot.lic">Lisensi</a></div>
     </div>

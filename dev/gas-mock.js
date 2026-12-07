@@ -1,5 +1,5 @@
 // In-memory stand-ins for the Google Apps Script services, enough to run server/Kode.gs (central server)
-// and server/Konektor.gs (Collect data connector) under Node for tests and for the local dev server.
+// server/Konektor.gs (Collect data connector) and server/KonektorMeta.gs (Meta data connector) under Node for tests and for the local dev server.
 'use strict';
 const fs = require('fs');
 const crypto = require('crypto');
@@ -75,7 +75,7 @@ function loadScript(file, opts) {
   const ss = opts.spreadsheet || makeSpreadsheet(opts.name || 'ARsitu');
   const props = {}, cache = {}, mails = opts.mails || [], files = [];
   const blob = (bytes, mime, nm) => ({ getDataAsString: () => Buffer.from(bytes).toString('utf8'), getBytes: () => bytes, mime, name: nm });
-  const folder = (fid) => ({ getId: () => fid, createFile: (b) => { const f = { id: 'file_' + files.length, name: b.name, mime: b.mime, size: (b.getBytes() || []).length }; files.push(f); return { getUrl: () => 'https://drive.google.com/file/d/' + f.id, getId: () => f.id }; }, createFolder: (n) => folder('fold_' + n.length + '_' + files.length) });
+  const folder = (fid) => ({ getId: () => fid, createFile: (b) => { const f = { id: 'file_' + files.length, name: b.name, mime: b.mime, size: (b.getBytes() || []).length, bytes: b.getBytes() }; files.push(f); return { getUrl: () => 'https://drive.google.com/file/d/' + f.id, getId: () => f.id }; }, createFolder: (n) => folder('fold_' + n.length + '_' + files.length) });
   const ctx = {
     SpreadsheetApp: { getActiveSpreadsheet: () => ss, getUi: () => { throw new Error('no UI'); } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: (k) => { delete props[k]; } }) },
@@ -88,13 +88,18 @@ function loadScript(file, opts) {
       base64EncodeWebSafe: (s) => Buffer.from(typeof s === 'string' ? Buffer.from(s, 'utf8') : Buffer.from(s.map((b) => b & 255))).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       base64DecodeWebSafe: (s) => [...Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64')],
       base64Decode: (s) => [...Buffer.from(s, 'base64')],
+      base64Encode: (b) => Buffer.from((b || []).map((x) => x & 255)).toString('base64'),
       newBlob: blob,
       computeHmacSha256Signature: (v, k) => [...crypto.createHmac('sha256', k).update(v).digest()].map((b) => (b > 127 ? b - 256 : b))
     },
     UrlFetchApp: { fetch: (url, o) => opts.urlFetch(url, o || {}) },
     MailApp: { sendEmail: (m) => { mails.push(m); if (opts.onMail) opts.onMail(m); } },
     DriveApp: {
-      getFileById: () => ({ getParents: () => ({ hasNext: () => false }) }),
+      getFileById: (id) => {
+        const f = files.find((x) => x.id === id);
+        return { getParents: () => ({ hasNext: () => false }), getName: () => (f ? f.name : ''), getId: () => id,
+          getBlob: () => ({ getBytes: () => (f ? f.bytes : []), getContentType: () => (f ? f.mime : 'application/octet-stream') }) };
+      },
       createFolder: (n) => folder('fold_root'), getFolderById: (fid) => folder(fid)
     },
     ContentService: { MimeType: { JSON: 'json', JAVASCRIPT: 'js' }, createTextOutput: (s) => ({ s, setMimeType() { return this; } }) },

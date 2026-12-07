@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Local development server: serves the website and runs server/Kode.gs (central) and server/Konektor.gs
-// (one data connector per /mock/konektor/<n>) in memory, so the whole app can be tried without Google.
+// Local development server: serves the website and runs server/Kode.gs (central), server/Konektor.gs
+// (one Collect data connector per /mock/konektor/<n>) and server/KonektorMeta.gs (one Meta connector per /mock/meta/<n>)
+// in memory, so the whole app can be tried without Google.
 //   node dev/server.js            -> http://localhost:8080  (config: dev/config.dev.js is injected automatically)
 // Email codes (registration, password reset) are printed in this terminal instead of being emailed.
 // Google sign-in is not available locally; use email + password.
@@ -35,6 +36,19 @@ function konektor(n) {
   return konektors[n];
 }
 
+const metas = {};
+function meta(n) {
+  if (!metas[n]) {
+    metas[n] = loadScript(path.join(ROOT, 'server', 'KonektorMeta.gs'), {
+      name: 'meta' + n,
+      replace: [["var CENTRAL_URL = '';", "var CENTRAL_URL = '" + ORIGIN + "/mock/central';"]],
+      selfUrl: ORIGIN + '/mock/meta/' + n,
+      urlFetch: (url, o) => resp(200, JSON.stringify(central.post(JSON.parse(o.payload))))
+    });
+  }
+  return metas[n];
+}
+
 function send(res, code, body, type) { res.writeHead(code, { 'Content-Type': type || 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }); res.end(body); }
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, ORIGIN);
@@ -48,6 +62,7 @@ const server = http.createServer((req, res) => {
         let target;
         if (u.pathname === '/mock/central') target = central;
         else if (/^\/mock\/konektor\/\w+$/.test(u.pathname)) target = konektor(u.pathname.split('/').pop());
+        else if (/^\/mock\/meta\/\w+$/.test(u.pathname)) target = meta(u.pathname.split('/').pop());
         else return send(res, 404, '{"ok":false}');
         const r = req.method === 'POST' ? target.ctx.doPost({ parameter: params, postData: { contents: body } }) : target.ctx.doGet({ parameter: params });
         send(res, 200, r.s);
@@ -69,6 +84,7 @@ server.listen(PORT, () => {
   console.log('ARsitu dev server: ' + ORIGIN);
   console.log('  Server pusat tiruan : ' + ORIGIN + '/mock/central');
   console.log('  Konektor tiruan     : ' + ORIGIN + '/mock/konektor/1  (ganti angka untuk proyek lain)');
+  console.log('  Konektor Meta       : ' + ORIGIN + '/mock/meta/1  (ganti angka untuk review lain)');
   console.log('  Beri langganan      : ' + ORIGIN + '/mock-grant?email=<email>&mod=all&months=1');
 });
-module.exports = { central, konektor };
+module.exports = { central, konektor, meta };
