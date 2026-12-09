@@ -83,6 +83,7 @@ const App = (() => {
       <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn lg" id="wIn">${esc(L('Masuk / Daftar', 'Sign in / Register'))}</button><a class="btn line lg" href="../#harga">${esc(L('Lihat paket', 'See plans'))}</a></div></div>
       <div class="feat-grid mt2">${[['build', L('Form builder', 'Form builder'), L('20+ jenis pertanyaan, skip logic, kolom hitung, validasi', '20+ question types, skip logic, calculations, validation')], ['wifi0', L('Offline', 'Offline'), L('Isi tanpa sinyal, terkirim otomatis saat online', 'Fill in without signal, sent automatically when online')], ['chart', L('Dasbor', 'Dashboards'), L('Grafik per pertanyaan, peta GPS, progres enumerator', 'Charts per question, GPS map, enumerator progress')], ['kanban', 'Kanban', L('Tugas tim dengan PIC, tenggat, target', 'Team tasks with owners, due dates, targets')]].map(f => `<div class="feat">${I(f[0])}<b>${esc(f[1])}</b><span class="small muted">${esc(f[2])}</span></div>`).join('')}</div></div>`;
     $('#wIn').onclick = login;
+    const tc = ARSITU.tutorialCard && ARSITU.tutorialCard('collect'), fg = $('.feat-grid', app()); if (tc && fg) fg.parentNode.insertBefore(tc, fg);
   }
   async function home() {
     app().innerHTML = UI.topbar(L('Proyek saya', 'My projects'), { noBack: true }) + `<div class="wrap mt" id="hBody">${UI.loader()}</div>`;
@@ -99,6 +100,7 @@ const App = (() => {
           ${p.description ? `<div class="small muted">${esc(p.description)}</div>` : ''}
           <div class="row small muted">${I('users')} ${p.members || 1} · ${p.connector ? `<span>${I('check')} ${esc(L('terhubung', 'connected'))}</span>` : `<span style="color:var(--warn)">${esc(L('konektor belum diatur', 'connector not set'))}</span>`}</div></div>`).join('') || UI.empty(L('Belum ada proyek. Buat proyek baru, atau minta koordinator menambahkan email Anda.', 'No projects yet. Create one, or ask a coordinator to add your email.'), 'folder')}</div>`;
     $$('.pj-card', body).forEach(c => { c.onclick = () => go('#/p/' + c.dataset.id); c.onkeydown = e => { if (e.key === 'Enter') c.click(); }; });
+    const tc = ARSITU.tutorialCard && ARSITU.tutorialCard('collect'); if (tc) body.insertBefore(tc, body.firstChild);
     $('#hNew').onclick = async () => {
       const name = await UI.prompt(L('Proyek baru', 'New project'), L('Nama proyek', 'Project name'), '', { ok: L('Buat proyek', 'Create project') });
       if (!name) return;

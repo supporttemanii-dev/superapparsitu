@@ -1,5 +1,25 @@
 # Catatan perubahan ARsitu
 
+## 1.3.0 (Desember 2026) · Video tutorial per modul dan Ajak Teman
+
+**Video tutorial per modul.** Video lama diganti empat video baru: Collect (`KUmnmntO6Ec`), Stats (`JaLDVrdnCjU`), Q (`OGgHb2bAzHk`), dan Meta (`K21I-p-t-HI`).
+- Beranda: bagian Video tutorial kini memakai tab Collect, Stats, Q, Meta di atas satu pemutar.
+- Setiap modul: tombol **Tutorial** di menu atas (membuka jendela video kapan saja) dan kartu video di halaman awal yang dapat disembunyikan.
+- YouTube (youtube-nocookie.com) baru dimuat setelah tombol putar ditekan. ID video diatur di `config.js` (kunci `tutorial` kini berisi `collect`, `stats`, `q`, `meta`, dan `en` untuk versi bahasa Inggris); hanya kunci ini yang berubah di `config.js`.
+
+**Ajak Teman (afiliasi).**
+- Setiap pengguna mendapat link ajakan (`https://arsitu.com/?ref=KODE`) di Area Member > Ajak Teman, dengan tombol salin, WhatsApp, Telegram, dan Bagikan. Link diingat browser selama 30 hari dan mengikat akun baru ke pengajak.
+- Selama 12 bulan sejak teman mendaftar, setiap transaksi teman memberi pengajak bonus sesuai pilihannya: **bonus uang 5%** ke saldo, atau **tambahan masa aktif** 10% dari lama paket teman (minimal 3 hari) untuk modul yang sama, langsung tanpa produk Mayar baru.
+- Saldo dapat ditarik mulai Rp100.000 ke rekening bank atau e-wallet. Admin menerima email, mentransfer manual, lalu menandai "Sudah ditransfer" atau "Tolak" (saldo kembali) di tab **Admin** Area Member; pengguna menerima email.
+- Dasbor pengguna: teman terdaftar, transaksi teman, hari bonus, saldo, riwayat transaksi dan penarikan. Dasbor admin: penarikan menunggu, sudah ditransfer, bonus tercatat, pengajak teratas, transaksi lewat Ajak Teman, unduh CSV. Ringkasan juga di lembar **dasbor**.
+- Mengajak diri sendiri dan akun yang sudah pernah masuk atau membayar tidak dihitung; webhook ganda tidak menggandakan bonus.
+- Semua angka dapat diubah di lembar **pengaturan**: `ref_aktif`, `ref_persen`, `ref_min_tarik`, `ref_bulan`, `ref_hari_persen`, `ref_hari_min`.
+
+**Server pusat 1.3.0 (`server/Kode.gs`):** lembar baru `referal` dan `penarikan`, kolom pengguna `kode_referal`, `diajak_oleh`, `diajak_tgl`, `hadiah_referal`. **Admin perlu menempel `Kode.gs` baru, menjalankan `setup()` sekali, lalu Kelola deployment > Versi baru** (URL tetap sama).
+
+**Lainnya:** kebijakan privasi dan syarat penggunaan (bagian Ajak Teman) diperbarui; FAQ dan ajakan di bagian Harga; server pengembangan punya `/mock-pay` untuk mencoba pembayaran tiruan.
+
+
 ## 1.2.0 (Desember 2026) · ARsitu Meta 1.0.0 (modul keempat)
 
 **ARsitu Meta: systematic review dan meta-analisis** di `/meta/`, satu akun dengan modul lain.

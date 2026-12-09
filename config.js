@@ -1,5 +1,5 @@
 // ARsitu: pengaturan website / website settings.
-// Ubah berkas ini langsung di GitHub (ikon pensil), lalu Commit. Satu berkas ini dipakai oleh portal, Collect, Stats, dan Q.
+// Ubah berkas ini langsung di GitHub (ikon pensil), lalu Commit. Satu berkas ini dipakai oleh portal, Collect, Stats, Q, dan Meta.
 window.ARSITU_CONFIG = {
   // 1) OAuth Client ID Google untuk "Lanjutkan dengan Google" (lihat PEDOMAN-SERVER.md bagian 3).
   //    Contoh: '1234567890-abcdefg.apps.googleusercontent.com'. Bila kosong: hanya email + kata sandi.
@@ -33,9 +33,16 @@ window.ARSITU_CONFIG = {
   doi: '10.5281/zenodo.24861373',
   zenodoUrl: 'https://zenodo.org/records/24861373',
 
-  // 8) Video tutorial YouTube di portal (bagian Cara kerja). Isi ID video, yaitu bagian setelah youtu.be/ atau watch?v=.
-  //    en: ID video versi bahasa Inggris. Bila kosong, tampilan English memakai video bahasa Indonesia. Kosongkan id untuk menyembunyikan video.
-  tutorial: { id: 'mVPrG1Nlv-M', en: '' }
+  // 8) Video tutorial YouTube per modul: tampil di beranda (tab per modul), tombol "Tutorial" di menu atas setiap modul,
+  //    dan kartu video di halaman awal modul. Isi ID video, yaitu bagian setelah youtu.be/ atau watch?v=.
+  //    Kosongkan ('') untuk menyembunyikan video modul itu. en: ID video versi bahasa Inggris (bila kosong, memakai video Indonesia).
+  tutorial: {
+    collect: 'KUmnmntO6Ec',
+    stats: 'JaLDVrdnCjU',
+    q: 'OGgHb2bAzHk',
+    meta: 'K21I-p-t-HI',
+    en: { collect: '', stats: '', q: '', meta: '' }
+  }
 
   // Harga dan tautan pembayaran Mayar diatur di lembar "paket" pada spreadsheet server (bukan di sini).
 };

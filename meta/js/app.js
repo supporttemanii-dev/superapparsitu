@@ -105,6 +105,7 @@ const Meta = (() => {
       <h3 class="sec mt2">${I('tablet')} ${esc(L('Review lokal (di browser ini)', 'Local reviews (in this browser)'))}</h3>
       <div class="pj-grid">${local.map(cardHtml).join('') || `<div class="small muted">${esc(L('Review lokal disimpan di browser ini saja, untuk satu pengguna. Cocok untuk mencoba atau review mandiri. Buat cadangan secara berkala.', 'Local reviews stay in this browser only, for one user. Good for trying out or solo reviews. Back them up regularly.'))}</div>`}</div>`;
     $$('.pj-card', body).forEach(c => { c.onclick = () => go('#/p/' + c.dataset.id); c.onkeydown = e => { if (e.key === 'Enter') c.click(); }; });
+    const tc = ARSITU.tutorialCard && ARSITU.tutorialCard('meta'); if (tc) body.insertBefore(tc, body.firstChild);
     const hi = $('#hIn', body); if (hi) hi.onclick = login;
     $('#hNew', body).onclick = () => newProject(signed, lim, team);
     $('#hSample', body).onclick = async () => {

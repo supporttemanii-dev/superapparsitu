@@ -135,8 +135,10 @@
       <div class="tutorial" id="tutorial" hidden>
         <div class="tut-text">
           <span class="kicker" data-i="tut.kicker">Video tutorial</span>
-          <h3 data-i="tut.title">Tutorial lengkap ARsitu</h3>
-          <p data-i="tut.sub">Riset dari lapangan sampai laporan dalam satu aplikasi: membuat formulir dan mengumpulkan data di Collect, menganalisis di Stats dan Q, lalu mengunduh laporan.</p>
+          <h3 data-i="tut.title">Pelajari setiap modul</h3>
+          <div class="tut-tabs" id="tutTabs" role="tablist" aria-label="Video tutorial per modul"></div>
+          <h4 class="tut-name" id="tutName"></h4>
+          <p id="tutSub"></p>
           <p class="tut-note" id="tutNote" hidden data-i="tut.note">Video ini berbahasa Indonesia. Aktifkan teks terjemahan otomatis di YouTube (ikon CC lalu Setelan, Subtitle, Terjemahkan otomatis).</p>
           <a class="tut-yt" id="tutYt" href="#" target="_blank" rel="noopener" data-i="tut.yt">Tonton di YouTube</a>
         </div>
@@ -186,6 +188,7 @@
         <div><b data-i="free.q.t">Paket Gratis Q</b><span data-i="free.q">1 proyek, 3 sumber, 10.000 kata, 10 menit media.</span></div>
         <div><b data-i="free.m.t">Paket Gratis Meta</b><span data-i="free.m">1 review tim (300 referensi, 2 anggota) dan 1 review lokal di perangkat.</span></div>
       </div>
+      <div class="ref-band"><p data-i="ref.band" data-html><b>Ajak Teman.</b> Bagikan link ajakan Anda. Dari setiap transaksi teman selama 12 bulan, pilih bonus uang 5% atau tambahan masa aktif.</p><a class="ars-btn gold" href="#/akun/ajak" data-i="ref.cta">Dapatkan link ajakan</a></div>
       <p class="muted small" style="margin-top:14px" data-i="price.note">Harga dalam Rupiah. Pembayaran diproses oleh Mayar.id (QRIS, transfer bank, e-wallet, kartu). Langganan aktif otomatis setelah pembayaran berhasil.</p>
     </div>
   </section>
@@ -199,6 +202,7 @@
         <details><summary data-i="faq.3q">Apakah enumerator harus punya akun Google?</summary><p data-i="faq.3a">Tidak. Enumerator dapat mendaftar dengan email dan kata sandi. Pemilik proyek menambahkan email mereka sebagai anggota.</p></details>
         <details><summary data-i="faq.4q">Bisakah mengisi formulir tanpa internet?</summary><p data-i="faq.4a">Bisa. Buka formulir sekali saat online; jawaban disimpan di perangkat dan dikirim otomatis saat koneksi kembali.</p></details>
         <details><summary data-i="faq.5q">Bagaimana jika langganan berakhir?</summary><p data-i="faq.5a">Data Anda tetap aman di Drive Anda. Akun kembali ke paket gratis; Anda bisa memperpanjang kapan saja.</p></details>
+        <details><summary data-i="faq.7q">Bagaimana cara kerja Ajak Teman?</summary><p data-i="faq.7a">Buka Area Member, tab Ajak Teman, lalu bagikan link Anda. Teman yang mendaftar lewat link itu tercatat sebagai ajakan Anda. Selama 12 bulan, setiap transaksi teman memberi Anda bonus uang 5% (dapat ditarik mulai Rp100.000, ditransfer manual oleh admin) atau tambahan masa aktif, sesuai pilihan Anda.</p></details>
         <details><summary data-i="faq.6q">Bagaimana cara membayar?</summary><p data-i="faq.6a">Pilih paket, lalu bayar di halaman Mayar.id dengan email akun ARsitu Anda. Setelah pembayaran berhasil, modul aktif otomatis. Tekan "Periksa status" di Area Member bila belum terlihat.</p></details>
       </div>
     </div>
@@ -213,7 +217,7 @@
     <div class="cols">
       <div><img src="assets/img/logo-utama-putih.png" alt="ARsitu"><p style="margin-top:14px;max-width:320px" data-i="foot.about">Aplikasi riset terpadu untuk penelitian kesehatan dan sosial: formulir lapangan, dasbor, serta analisis kuantitatif dan kualitatif.</p></div>
       <div><h4 data-i="foot.mod">Modul</h4><a href="collect/">ARsitu Collect</a><a href="stats/">ARsitu Stats</a><a href="q/">ARsitu Q</a><a href="meta/">ARsitu Meta</a><a href="#tutorial" data-i="foot.tut" data-tut>Video tutorial</a></div>
-      <div><h4 data-i="foot.acc">Akun</h4><a href="#/akun" data-i="foot.member">Area Member</a><a href="#harga" data-i="nav.price">Harga</a><a href="#faq">FAQ</a></div>
+      <div><h4 data-i="foot.acc">Akun</h4><a href="#/akun" data-i="foot.member">Area Member</a><a href="#/akun/ajak" data-i="foot.ref">Ajak Teman</a><a href="#harga" data-i="nav.price">Harga</a><a href="#faq">FAQ</a></div>
       <div><h4 data-i="foot.legal">Legal</h4><a href="privasi.html" data-i="foot.priv">Kebijakan privasi</a><a href="syarat.html" data-i="foot.terms">Syarat penggunaan</a><a href="LICENSE.txt" data-i="foot.lic">Lisensi</a></div>
     </div>
     <div class="cite-line" id="footCite" hidden><span data-i="foot.cite">Cara mengutip:</span> Harjana, N. P. A., &amp; Primayuni, N. L. P. R. (2026). <i>ARsitu</i> (v1.1.0) [Software]. Zenodo. <a id="footDoi" href="#" target="_blank" rel="noopener"></a></div>

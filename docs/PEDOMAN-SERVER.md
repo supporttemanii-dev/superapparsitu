@@ -69,6 +69,10 @@ Yang Anda perlukan:
 > **Memperbarui kode server nanti:** tempel kode baru, simpan, lalu **Terapkan > Kelola deployment > ✏️ Edit > Versi: Versi baru > Terapkan**.
 > URL `/exec` tetap sama. Jangan membuat "Deployment baru" lagi karena URL akan berubah.
 
+> **Pembaruan ke 1.3.0 (Ajak Teman):** sama seperti di bawah: tempel `Kode.gs` baru (salin kembali `CLIENT_ID`, `ADMIN_EMAILS`, `APP_URL`),
+> jalankan **setup()**, lalu **Kelola deployment > Edit > Versi baru**. `setup()` menambah lembar `referal` dan `penarikan`, empat kolom
+> pengguna, dan enam kunci `ref_...` di lembar **pengaturan**. `"version"` di URL `/exec` menjadi `1.3.0`.
+
 > **Pembaruan ke 1.2.0 (ARsitu Meta), sekali saja untuk server yang sudah berjalan:**
 > 1. Ganti seluruh isi `Kode.gs` dengan `server/Kode.gs` versi 1.2.0. Isian di bagian atas (`CLIENT_ID`, `ADMIN_EMAILS`, `APP_URL`) salin kembali dari kode lama.
 > 2. Simpan, pilih fungsi **setup** > **Jalankan**. Fungsi ini aman dijalankan ulang: menambah kolom `meta_sampai` di lembar **pengguna**,
@@ -296,6 +300,9 @@ Cara cepat menjalankan fungsi berargumen: tambahkan sementara di bawah kode
 Lembar yang berguna:
 * **dasbor**: kunjungan, pengguna, langganan aktif per modul, proyek, pendapatan per bulan & per paket, aktivitas per modul.
 * **pengaturan**: batas paket Collect (`free_collect_projects`, `free_collect_forms`, `free_collect_members`, versi `pro_...`) dan `wajib_verifikasi_email`.
+* **referal**: satu baris per transaksi teman yang menghasilkan bonus (pengajak, teman, paket, jumlah, `uang`/`masa`, komisi, hari). Ubah `status` menjadi `dibatalkan` untuk membatalkan bonus uang (misalnya transaksi direfund); bonus masa aktif yang sudah diberikan perlu dikurangi manual di kolom `..._sampai`.
+* **penarikan**: permintaan penarikan saldo. Proses lewat website: Area Member > tab **Admin** (hanya email di `ADMIN_EMAILS`) > transfer manual > **Sudah ditransfer** (isi nomor referensi) atau **Tolak** (wajib alasan, saldo kembali). Pengguna dan admin menerima email.
+* **pengaturan** (Ajak Teman): `ref_aktif` (ya/tidak), `ref_persen` (5), `ref_min_tarik` (100000), `ref_bulan` (12), `ref_hari_persen` (10), `ref_hari_min` (3). Perubahan berlaku untuk transaksi berikutnya (cache ±5 menit).
 * **pengaturan** (Meta): `free_meta_projects`, `free_meta_records`, `free_meta_members`, `pro_meta_projects`, `pro_meta_records`, `pro_meta_members`.
 * **pengguna**: kolom `collect_sampai`, `stats_sampai`, `q_sampai`, `meta_sampai` boleh diedit langsung bila perlu (format tanggal).
 * **proyek / anggota**: daftar proyek Collect dan review Meta (kolom `modul`) beserta anggotanya (tanpa data penelitian).
@@ -316,6 +323,7 @@ Lembar yang berguna:
 - [ ] Dasbor, Data (ekspor CSV/Excel), **Analisis di Stats**, papan **Tugas** berfungsi
 - [ ] Mayar: Test webhook OK > beli paket termurah dengan email akun > modul aktif otomatis > tercatat di lembar pembayaran
 - [ ] Paket gratis Collect membatasi: proyek ke-2 dan formulir ke-2 ditolak dengan ajakan upgrade
+- [ ] Ajak Teman: akun A membuka Area Member > Ajak Teman > salin link > akun B mendaftar lewat link itu di jendela samaran > B membeli paket > A melihat bonus > pilih Bonus uang > setelah saldo cukup, ajukan penarikan > admin menandai Sudah ditransfer di tab Admin
 - [ ] Meta: buat review tim > Pengaturan > pasang konektor > impor berkas RIS > undang reviewer > dua akun memberi suara berbeda > konflik muncul untuk reviewer utama > PRISMA dan analisis tampil
 
 ---
