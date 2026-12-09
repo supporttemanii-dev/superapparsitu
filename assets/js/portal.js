@@ -44,6 +44,9 @@
     'faq.5q': 'What happens when a subscription ends?', 'faq.5a': 'Your data stays safe in your Drive. The account returns to the free plan; you can renew any time.',
     'faq.7q': 'How does Invite Friends work?', 'faq.7a': 'Open the Member Area, Invite Friends tab, and share your link. Friends who sign up through it are linked to you. For 12 months, each of their purchases earns you either a 5% cash bonus (withdraw from Rp100,000, transferred by hand by the admin) or extra subscription time, as you choose.',
     'ref.band': '<b>Invite Friends.</b> Share your invite link. For 12 months, every purchase by a friend earns you a 5% cash bonus or extra subscription time, your choice.', 'ref.cta': 'Get your invite link', 'foot.ref': 'Invite Friends',
+    'org.kicker': 'Institution plans', 'org.title': 'For universities, faculties, hospitals and research institutes', 'org.sub': 'ARsitu All-in for many accounts on one bill. Institution managers hand out seats by e-mail list, redeem code or the institution\'s e-mail domain, follow usage and download receipts.',
+    'org.f1': 'Every module (Collect, Stats, Q, Meta) for each account', 'org.f2': 'Seats can be moved: remove one e-mail, add another', 'org.f3': 'Several managers, bulk e-mail import, usage report', 'org.f4': 'PDF receipt in the institution\'s name, with tax ID',
+    'faq.8q': 'How do institution plans work?', 'faq.8a': 'An institution manager buys a seat pack (for example 30 accounts, 12 months) in Pricing, then opens the Member Area, Institution tab. Seats are handed out by adding members\' e-mails, sharing a redeem code, or turning on the institution\'s e-mail domain (for example @university.ac.id). Seats can be moved at any time. Members who already have a personal subscription keep whichever date is later. For more than 100 accounts, ask for a custom quote.', 'foot.org': 'Institution plans',
     'faq.6q': 'How do I pay?', 'faq.6a': 'Choose a plan, then pay on the Mayar.id page with your ARsitu account email. The module turns on automatically after payment. Press "Check status" in the Member Area if it does not show yet.',
     'foot.about': 'An integrated research application for health and social research: field forms, dashboards, and quantitative and qualitative analysis.',
     'foot.mod': 'Modules', 'foot.acc': 'Account', 'foot.member': 'Member Area', 'foot.legal': 'Legal', 'foot.priv': 'Privacy policy', 'foot.terms': 'Terms of use', 'foot.lic': 'License', 'foot.tag': 'AR + in situ: research straight from the field.', 'foot.cite': 'How to cite:'
@@ -151,12 +154,81 @@
     return c;
   }
   function renderPlans() {
+    renderOrgPlans();
     var host = $('#plans'); if (!host) return; host.innerHTML = '';
     PLANS.filter(function (p) { return planKind(p) === kind && p.months === months; }).forEach(function (p) { host.appendChild(priceCard(p)); });
     if (!host.children.length) host.innerHTML = '<p class="muted">' + L('Paket ini belum tersedia.', 'This plan is not available yet.') + '</p>';
   }
   $$('#kindSeg button').forEach(function (b) { b.addEventListener('click', function () { kind = b.dataset.kind; $$('#kindSeg button').forEach(function (x) { x.classList.toggle('on', x === b); }); renderPlans(); }); });
   $$('#monthSeg button').forEach(function (b) { b.addEventListener('click', function () { months = Number(b.dataset.m); $$('#monthSeg button').forEach(function (x) { x.classList.toggle('on', x === b); }); renderPlans(); }); });
+
+  // ------------------------------------------------------------------ Langganan Institusi (server "paket" rows with kuota_akun)
+  function defaultOrgPlans() {
+    var all = { 6: 349000, 12: 579000 }, out = [];
+    [[10, 20], [30, 30], [50, 35], [100, 40]].forEach(function (t) { [6, 12].forEach(function (m) {
+      var full = t[0] * all[m]; out.push({ code: 'lbg' + t[0] + '-' + m, seats: t[0], months: m, price: Math.round(full * (100 - t[1]) / 100 / 1000) * 1000, was: full, link: '', best: t[0] === 30 && m === 12, modules: ['collect', 'stats', 'q', 'meta'],
+        name: { id: 'ARsitu Lembaga ' + t[0] + ' akun ' + m + ' bulan', en: 'ARsitu Institution ' + t[0] + ' accounts ' + m + ' months' } });
+    }); });
+    return out;
+  }
+  var ORG_PLANS = defaultOrgPlans(), orgMonths = 12;
+  if (A.enabled()) A.plans().then(function (j) { if (j.orgPlans && j.orgPlans.length) { ORG_PLANS = j.orgPlans; renderOrgPlans(); } }).catch(function () {});
+  function renderOrgPlans() {
+    var host = $('#orgPlans'); if (!host) return;
+    var list = ORG_PLANS.filter(function (p) { return p.months === orgMonths; }).sort(function (a, b) { return a.seats - b.seats; });
+    host.innerHTML = list.map(function (p) {
+      var save = p.was > p.price ? Math.round((1 - p.price / p.was) * 100) : 0, per = Math.round(p.price / p.seats / p.months);
+      return '<div class="org-plan' + (p.best ? ' best' : '') + '">' + (p.best ? '<span class="tag">' + L('Paling banyak dipilih', 'Most popular') + '</span>' : '') +
+        '<div class="seats"><b>' + p.seats + '</b> ' + L('akun', 'accounts') + '</div><div class="price">' + A.rupiah(p.price) + '</div><div class="per">' + L('≈ ', '≈ ') + A.rupiah(per) + L(' per akun per bulan', ' per account per month') + '</div>' +
+        (save ? '<div><span class="was">' + A.rupiah(p.was) + '</span> <span class="save">' + L('hemat ', 'save ') + save + '%</span></div>' : '') +
+        '<button type="button" class="ars-btn' + (p.best ? ' gold' : '') + '" data-org-buy="' + esc(p.code) + '">' + L('Pesan sekarang', 'Order now') + '</button></div>';
+    }).join('') + '<div class="org-plan custom"><div class="seats"><b>100+</b> ' + L('akun', 'accounts') + '</div><div class="per" style="margin:6px 0 12px">' + L('Kebutuhan khusus, seluruh universitas, invoice dan pembayaran transfer.', 'Custom needs, whole universities, invoice and bank transfer.') + '</div>' +
+      '<button type="button" class="ars-btn line" id="orgQuoteBtn">' + L('Minta penawaran', 'Ask for a quote') + '</button></div>';
+    $$('[data-org-buy]', host).forEach(function (b) { b.onclick = function () { buyOrg(ORG_PLANS.filter(function (p) { return p.code === b.dataset.orgBuy; })[0], 'new'); }; });
+    $('#orgQuoteBtn').onclick = quoteDialog;
+  }
+  $$('#orgMonthSeg button').forEach(function (b) { b.addEventListener('click', function () { orgMonths = Number(b.dataset.m); $$('#orgMonthSeg button').forEach(function (x) { x.classList.toggle('on', x === b); }); renderOrgPlans(); }); });
+  function needLogin(why) { return A.signedIn() ? Promise.resolve(true) : A.loginDialog({ why: why }); }
+  // kind: new (a new institution), renew (start after the current term), add (more seats from today); org: the institution id
+  function buyOrg(p, kind, org) {
+    if (!p) return;
+    needLogin(L('Masuk dulu agar pembayaran lembaga tercatat di akun pengelola.', 'Sign in first so the institution payment is linked to the manager account.')).then(function (ok) {
+      if (!ok) return;
+      var start = kind === 'new' ? ask(L('Nama lembaga', 'Institution name'), L('Nama lembaga (dapat diubah nanti)', 'Institution name (can be changed later)'), { required: true, ok: L('Lanjut ke pembayaran', 'Continue to payment'), text: p.name[A.lang() === 'en' ? 'en' : 'id'] + ' · ' + A.rupiah(p.price) }) : Promise.resolve('');
+      start.then(function (name) {
+        if (name === null) return;
+        var w = window.open('about:blank', '_blank');
+        A.post({ a: 'orgIntent', session: true, kind: kind, org: org || '', plan: p.code, name: name }).then(function () {
+          var url = A.payUrl(p);
+          if (!url) { if (w) w.close(); toast(L('Tautan pembayaran paket ini belum diatur oleh admin.', 'The payment link for this plan is not set up yet.'), 'err'); return; }
+          A.log('upgrade_click', p.code, 'billing');
+          if (w) w.location = url; else window.open(url, '_blank', 'noopener');
+          toast(L('Halaman pembayaran Mayar dibuka. Pakai email ', 'Mayar payment page opened. Pay with ') + A.email() + L('. Lembaga aktif otomatis setelah pembayaran berhasil.', '. The institution starts as soon as the payment succeeds.'), 'ok');
+          location.hash = '#/akun/lembaga';
+        }, function (e) { if (w) w.close(); toast(A.errText(e), 'err'); });
+      });
+    });
+  }
+  function quoteDialog() {
+    needLogin(L('Masuk dulu agar kami dapat membalas permintaan Anda.', 'Sign in first so we can reply to your request.')).then(function (ok) {
+      if (!ok) return;
+      var ov = document.createElement('div'); ov.className = 'ars-overlay';
+      ov.innerHTML = '<div class="ars-dialog"><h2 style="margin-top:0">' + L('Minta penawaran lembaga', 'Ask for an institution quote') + '</h2><p class="ars-help">' + L('Untuk lebih dari 100 akun, durasi khusus, atau pembayaran dengan invoice. Kami membalas ke ', 'For more than 100 accounts, custom terms or invoice payment. We reply to ') + esc(A.email()) + '.</p>' +
+        '<label class="ars-label">' + L('Nama lembaga', 'Institution') + '</label><input class="ars-input" id="qO" maxlength="120">' +
+        '<div class="form-row"><div><label class="ars-label">' + L('Jumlah akun', 'Accounts') + '</label><input class="ars-input" id="qN" type="number" min="1" value="150"></div><div><label class="ars-label">' + L('Durasi', 'Term') + '</label><select class="ars-input" id="qM"><option value="12">12 ' + L('bulan', 'months') + '</option><option value="6">6 ' + L('bulan', 'months') + '</option><option value="24">24 ' + L('bulan', 'months') + '</option></select></div></div>' +
+        '<label class="ars-label">' + L('Telepon/WhatsApp (opsional)', 'Phone/WhatsApp (optional)') + '</label><input class="ars-input" id="qP" maxlength="20">' +
+        '<label class="ars-label">' + L('Kebutuhan', 'Needs') + '</label><textarea class="ars-input" id="qT" rows="3" maxlength="1000"></textarea><div class="ars-err" id="qE" hidden></div>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button type="button" class="ars-btn line" id="qX">' + L('Batal', 'Cancel') + '</button><button type="button" class="ars-btn" id="qS">' + L('Kirim', 'Send') + '</button></div></div>';
+      document.body.appendChild(ov);
+      ov.querySelector('#qX').onclick = function () { ov.remove(); };
+      ov.querySelector('#qS').onclick = function () {
+        var btn = this, e = ov.querySelector('#qE'); btn.disabled = true;
+        A.post({ a: 'orgQuote', session: true, org: ov.querySelector('#qO').value, seats: ov.querySelector('#qN').value, months: ov.querySelector('#qM').value, phone: ov.querySelector('#qP').value, message: ov.querySelector('#qT').value }).then(function () {
+          ov.remove(); toast(L('Permintaan terkirim. Kami akan membalas lewat email.', 'Request sent. We will reply by e-mail.'), 'ok');
+        }, function (er) { btn.disabled = false; e.textContent = A.errText(er); e.hidden = false; });
+      };
+    });
+  }
 
   function buy(p) {
     var go = function () {
@@ -189,7 +261,7 @@
   function renderMember() {
     var s = A.session(); if (!s) return;
     var host = $('#member');
-    var tabs = [['subs', L('Langganan', 'Subscriptions')], ['ajak', L('Ajak Teman', 'Invite Friends')], ['pay', L('Pembayaran', 'Payments')], ['act', L('Aktivitas', 'Activity')], ['profile', L('Profil & keamanan', 'Profile & security')]];
+    var tabs = [['subs', L('Langganan', 'Subscriptions')], ['lembaga', L('Lembaga', 'Institution')], ['ajak', L('Ajak Teman', 'Invite Friends')], ['pay', L('Pembayaran', 'Payments')], ['act', L('Aktivitas', 'Activity')], ['profile', L('Profil & keamanan', 'Profile & security')]];
     if (s.admin) tabs.push(['admin', 'Admin']);
     if (mtab === 'admin' && !s.admin) mtab = 'subs';
     host.innerHTML = '<div class="wrap"><div class="member-head" id="mHead"></div><div class="mtabs" role="tablist">' +
@@ -202,6 +274,7 @@
     var body = $('#mBody');
     if (mtab === 'subs') subsTab(body, s);
     else if (mtab === 'ajak') ajakTab(body, s);
+    else if (mtab === 'lembaga') orgTab(body, s);
     else if (mtab === 'admin') adminTab(body, s);
     else if (mtab === 'pay') histTab(body, 'pay');
     else if (mtab === 'act') histTab(body, 'act');
@@ -213,7 +286,7 @@
     Object.keys(A.modules).forEach(function (k) {
       var m = A.modules[k], on = A.active(k), u = A.until(k);
       html += '<div class="sub"><div class="h"><span class="ars-dot ' + k + '">' + m.short + '</span><b>' + m.name + '</b></div>' +
-        '<div>' + (on ? '<span class="badge on">Premium</span> <span class="muted small">' + L('aktif sampai ', 'active until ') + A.fmtDate(u) + ' (' + A.daysLeft(k) + L(' hari', ' days') + ')</span>' : '<span class="badge">' + L('Gratis', 'Free') + '</span>' + (u ? ' <span class="muted small">' + L('berakhir ', 'ended ') + A.fmtDate(u) + '</span>' : '')) + '</div>' +
+        '<div>' + (on ? '<span class="badge on">Premium</span> <span class="muted small">' + L('aktif sampai ', 'active until ') + A.fmtDate(u) + ' (' + A.daysLeft(k) + L(' hari', ' days') + ')' + (s.modules && s.modules[k] && s.modules[k].org ? '<br>' + L('dari Langganan Institusi ', 'from the institution plan of ') + esc(s.modules[k].org) : '') + '</span>' : '<span class="badge">' + L('Gratis', 'Free') + '</span>' + (u ? ' <span class="muted small">' + L('berakhir ', 'ended ') + A.fmtDate(u) + '</span>' : '')) + '</div>' +
         '<div class="muted small">' + esc(L(m.id, m.en)) + '</div>' +
         '<div class="actions"><a class="ars-btn" href="' + m.path + '">' + L('Buka', 'Open') + '</a><button type="button" class="ars-btn line" data-up="' + k + '">' + (on ? L('Perpanjang', 'Extend') : L('Upgrade', 'Upgrade')) + '</button></div></div>';
     });
@@ -241,6 +314,199 @@
       }
     }, function (e) { body.innerHTML = '<div class="card"><p class="notice">' + esc(A.errText(e)) + '</p></div>'; });
   }
+  // ------------------------------------------------------------------ Lembaga (institution) tab: member view + manager dashboard
+  // ?gabung=LBG-XXXXXX on any portal URL opens this tab with the redeem code filled in
+  (function () {
+    var m = /[?&]gabung=([A-Za-z0-9-]{6,20})/.exec(location.search);
+    if (!m) return;
+    try { localStorage.setItem('arsitu.orgcode', m[1].toUpperCase()); } catch (e) { /* ignore */ }
+    history.replaceState(null, '', location.pathname + '#/akun/lembaga');
+  })();
+  var orgSel = '', orgView = 'anggota';
+  function orgTab(body, s) {
+    body.innerHTML = '<div class="card"><p class="muted">' + L('Memuat', 'Loading') + '</p></div>';
+    A.post({ a: 'orgMine', session: true }).then(function (j) { drawOrgHome(body, s, j); }, function (e) { body.innerHTML = '<div class="card"><p class="notice">' + esc(A.errText(e)) + '</p></div>'; });
+  }
+  function drawOrgHome(body, s, j) {
+    if (!body.isConnected) return;
+    var pending = ''; try { pending = localStorage.getItem('arsitu.orgcode') || ''; } catch (e) { /* ignore */ }
+    var html = '';
+    (j.memberOf || []).forEach(function (m) {
+      html += '<div class="card org-member"><div class="org-badge">' + esc(m.name.charAt(0).toUpperCase()) + '</div><div style="flex:1;min-width:0"><span class="kicker">' + L('Anggota Langganan Institusi', 'Institution plan member') + '</span><h3 style="margin:4px 0">' + esc(m.name) + '</h3>' +
+        '<div class="muted small">' + (m.active ? L('ARsitu All-in aktif sampai ', 'ARsitu All-in active until ') + A.fmtDate(m.until) : L('Belum mendapat kursi aktif: kuota lembaga sedang penuh atau masa langganan lembaga berakhir.', 'No active seat: the institution is full or its term has ended.')) +
+        ' · ' + L({ email: 'ditambahkan pengelola', kode: 'lewat kode redeem', domain: 'lewat domain email' }[m.how] || m.how, { email: 'added by a manager', kode: 'by redeem code', domain: 'by e-mail domain' }[m.how] || m.how) + '</div>' +
+        '<p class="muted small" style="margin:8px 0 6px">' + L('Pengelola lembaga dapat melihat nama, waktu masuk terakhir, dan jumlah aktivitas per modul Anda. Langganan pribadi Anda tidak terpengaruh.', 'Institution managers can see your name, last sign-in and activity count per module. Your personal subscription is not affected.') + '</p>' +
+        '<button type="button" class="ars-link small" data-leave="' + esc(m.id) + '">' + L('Keluar dari lembaga', 'Leave this institution') + '</button></div></div>';
+    });
+    html += '<div class="card"><h3>' + L('Gabung dengan kode redeem lembaga', 'Join with an institution redeem code') + '</h3><p class="muted small" style="margin-top:0">' + L('Kode diberikan pengelola lembaga Anda, misalnya LBG-7KQ2M9. Setelah bergabung, Anda mendapat ARsitu All-in selama kuota dan masa langganan lembaga masih ada.', 'Your institution manager gives you the code, for example LBG-7KQ2M9. Once you join, you get ARsitu All-in while the institution has seats and time left.') + '</p>' +
+      '<form class="ref-link" id="rdF"><input class="ars-input" id="rdC" placeholder="LBG-XXXXXX" maxlength="20" value="' + esc(pending) + '" autocapitalize="characters" style="text-transform:uppercase"><button class="ars-btn" type="submit">' + L('Gabung', 'Join') + '</button></form>' +
+      '<p class="muted small">' + L('Dengan bergabung, Anda setuju pengelola lembaga melihat nama, waktu masuk terakhir, dan jumlah aktivitas per modul Anda.', 'By joining, you agree that the institution managers see your name, last sign-in and activity count per module.') + '</p></div>';
+    var man = j.manages || [];
+    if (man.length) {
+      if (!man.some(function (o) { return o.id === orgSel; })) orgSel = man[0].id;
+      html += '<div class="org-mgr-head"><h2>' + L('Lembaga yang Anda kelola', 'Institutions you manage') + '</h2>' + (man.length > 1 ? '<select class="ars-input" id="orgPick" style="max-width:320px">' + man.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === orgSel ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') + '</select>' : '') + '</div><div id="orgBox"><div class="card"><p class="muted">' + L('Memuat', 'Loading') + '</p></div></div>';
+    } else {
+      html += '<div class="card org-cta"><div><span class="kicker">' + L('Langganan Institusi', 'Institution plans') + '</span><h3 style="margin:6px 0">' + L('Kelola akses ARsitu untuk seluruh tim atau lembaga Anda', 'Manage ARsitu access for your whole team or institution') + '</h3><p class="muted small" style="margin:0">' + L('Paket 10, 30, 50, atau 100 akun All-in, atau penawaran khusus. Setelah membayar, dasbor pengelola muncul di sini.', 'Packs of 10, 30, 50 or 100 All-in accounts, or a custom quote. After paying, the manager dashboard appears here.') + '</p></div><a class="ars-btn gold" href="#lembaga">' + L('Lihat paket lembaga', 'See institution plans') + '</a></div>';
+    }
+    body.innerHTML = html;
+    $('#rdF').onsubmit = function (e) {
+      e.preventDefault(); var b = this.querySelector('button'); b.disabled = true;
+      A.post({ a: 'orgRedeem', session: true, code: $('#rdC').value.trim() }).then(function (r) {
+        try { localStorage.removeItem('arsitu.orgcode'); } catch (x) { /* ignore */ }
+        toast(r.already ? L('Anda sudah anggota ', 'You are already a member of ') + r.org + '.' : L('Berhasil bergabung dengan ', 'Joined ') + r.org + L('. ARsitu All-in aktif.', '. ARsitu All-in is on.'), 'ok');
+        A.refresh().then(function () { renderAcct(); }); orgTab(body, s);
+      }, function (er) { b.disabled = false; toast(A.errText(er), 'err'); });
+    };
+    $$('[data-leave]', body).forEach(function (b) { b.onclick = function () {
+      ask(L('Keluar dari lembaga?', 'Leave this institution?'), L('Ketik KELUAR untuk konfirmasi', 'Type LEAVE to confirm'), { required: true, danger: true, ok: L('Keluar', 'Leave'), text: L('Akses All-in dari lembaga berakhir. Langganan pribadi tetap.', 'All-in access from the institution ends. Personal subscriptions stay.') }).then(function (v) {
+        if (!v || !/^(keluar|leave)$/i.test(v)) return;
+        A.post({ a: 'orgLeave', session: true, org: b.dataset.leave }).then(function () { toast(L('Anda telah keluar dari lembaga.', 'You left the institution.')); A.refresh().then(function () { renderAcct(); }); orgTab(body, s); }, function (e) { toast(A.errText(e), 'err'); });
+      });
+    }; });
+    if (man.length) {
+      var pk = $('#orgPick'); if (pk) pk.onchange = function () { orgSel = pk.value; loadOrg(s); };
+      loadOrg(s);
+    }
+  }
+  function loadOrg(s) {
+    var box = $('#orgBox'); if (!box) return;
+    A.post({ a: 'orgGet', session: true, org: orgSel }).then(function (o) { drawOrg(box, s, o); }, function (e) { box.innerHTML = '<div class="card"><p class="notice">' + esc(A.errText(e)) + '</p></div>'; });
+  }
+  var MODN = { collect: 'Collect', stats: 'Stats', q: 'Q', meta: 'Meta' };
+  function drawOrg(box, s, o) {
+    if (!box.isConnected) return;
+    var pct = o.capacity ? Math.min(100, Math.round(o.used / o.capacity * 100)) : 0, days = o.until ? Math.ceil((new Date(o.until) - Date.now()) / 864e5) : 0;
+    var joinLink = (A.config.publicUrl || A.base) + '?gabung=' + encodeURIComponent(o.code);
+    var html = '<div class="kpis">' + kpi(L('Kursi terisi', 'Seats used'), o.used + ' / ' + o.capacity, '<span class="ref-bar" style="display:block;margin-top:6px"><span style="width:' + pct + '%"></span></span>') +
+      kpi(L('Status', 'Status'), o.active ? '<span class="badge on">' + L('Aktif', 'Active') + '</span>' : '<span class="badge">' + (o.status === 'nonaktif' ? L('Dinonaktifkan', 'Deactivated') : L('Berakhir', 'Ended')) + '</span>', o.until ? L('sampai ', 'until ') + A.fmtDate(o.until) + (days > 0 ? ' (' + days + L(' hari', ' days') + ')' : '') : '') +
+      kpi(L('Anggota sudah masuk', 'Members signed in'), o.members.filter(function (m) { return m.registered; }).length + ' / ' + o.used) +
+      kpi(L('Aktif 30 hari', 'Active in 30 days'), o.members.filter(function (m) { return m.actions30 > 0; }).length) + '</div>';
+    if (o.used > o.seats && o.active) html += '<p class="notice">' + L('Jumlah anggota melebihi kursi yang berjalan saat ini (' + o.seats + '). Anggota yang ditambahkan paling akhir belum mendapat akses. Hapus beberapa anggota atau tambah kuota.', 'There are more members than the seats running now (' + o.seats + '). The most recently added members have no access yet. Remove some members or add seats.') + '</p>';
+    if (days > 0 && days <= 30) html += '<p class="notice">' + L('Langganan lembaga berakhir dalam ' + days + ' hari. Perpanjang agar anggota tidak kehilangan akses.', 'The institution plan ends in ' + days + ' days. Renew so members keep access.') + '</p>';
+    var views = [['anggota', L('Anggota', 'Members')], ['akses', L('Kode & domain', 'Code & domain')], ['paket', L('Paket & kuitansi', 'Plans & receipts')], ['profil', L('Profil & pengelola', 'Profile & managers')]];
+    html += '<div class="org-tabs">' + views.map(function (v) { return '<button type="button" data-v="' + v[0] + '" class="' + (orgView === v[0] ? 'on' : '') + '">' + v[1] + '</button>'; }).join('') + '</div><div id="orgV"></div>';
+    box.innerHTML = html;
+    $$('.org-tabs button', box).forEach(function (b) { b.onclick = function () { orgView = b.dataset.v; drawOrg(box, s, o); }; });
+    var v = $('#orgV'), reload = function () { loadOrg(s); };
+    var me = A.session().email;
+    if (orgView === 'anggota') {
+      v.innerHTML = '<div class="card"><h3>' + L('Tambah anggota', 'Add members') + '</h3><p class="muted small" style="margin-top:0">' + L('Tempel email (pisahkan dengan koma, spasi, atau baris baru) atau unggah berkas CSV/TXT. Maksimal ' + o.bulkMax + ' email per kali. Sisa kursi: ', 'Paste e-mails (separated by commas, spaces or new lines) or upload a CSV/TXT file. At most ' + o.bulkMax + ' per batch. Seats left: ') + '<b>' + Math.max(0, o.capacity - o.used) + '</b>.</p>' +
+        '<textarea class="ars-input" id="omE" rows="4" placeholder="nama1@kampus.ac.id, nama2@gmail.com"></textarea>' +
+        '<div class="org-row"><label class="ars-btn line sm" style="cursor:pointer">' + L('Unggah CSV', 'Upload CSV') + '<input type="file" id="omF" accept=".csv,.txt,text/csv,text/plain" hidden></label><label class="small"><input type="checkbox" id="omN" checked> ' + L('Kirim email pemberitahuan', 'Send a notification e-mail') + '</label><span style="flex:1"></span>' +
+        (o.members.some(function (m) { return m.email === me; }) ? '' : '<button type="button" class="ars-link" id="omMe">' + L('Tambahkan saya', 'Add me') + '</button>') + '<button type="button" class="ars-btn" id="omAdd">' + L('Tambahkan', 'Add') + '</button></div><div id="omR"></div></div>' +
+        '<div class="card"><div class="adm-head"><h3 style="margin:0">' + L('Daftar anggota', 'Members') + ' (' + o.used + ')</h3><span style="flex:1"></span><input class="ars-input" id="omQ" placeholder="' + L('Cari email atau nama', 'Search e-mail or name') + '" style="max-width:240px"><button type="button" class="ars-btn line sm" id="omCsv">' + L('Unduh laporan CSV', 'Download CSV report') + '</button></div>' +
+        '<div class="tbl-wrap"><table class="tbl" id="omT"><thead><tr><th>' + L('Anggota', 'Member') + '</th><th>' + L('Cara', 'How') + '</th><th>' + L('Kursi', 'Seat') + '</th><th>' + L('Masuk terakhir', 'Last sign-in') + '</th><th>' + L('Aktivitas 30 hari', 'Activity, 30 days') + '</th><th></th></tr></thead><tbody></tbody></table></div>' +
+        '<p class="muted small">' + L('Urutan kursi mengikuti waktu ditambahkan. Bila kursi berkurang (misalnya paket tambahan berakhir), anggota yang paling akhir ditambahkan kehilangan akses lebih dulu.', 'Seats follow the order members were added. If seats go down (for example an add-on pack ends), the most recently added lose access first.') + '</p></div>';
+      var HOW = { email: L('email', 'e-mail'), kode: L('kode', 'code'), domain: 'domain' };
+      var draw = function (q) {
+        q = (q || '').toLowerCase();
+        $('#omT tbody').innerHTML = o.members.filter(function (m) { return !q || m.email.indexOf(q) >= 0 || (m.name || '').toLowerCase().indexOf(q) >= 0; }).map(function (m) {
+          var use = Object.keys(m.usage || {}).map(function (k) { return MODN[k] + ' ' + m.usage[k]; }).join(', ');
+          return '<tr><td>' + esc(m.name || '-') + '<div class="muted small">' + esc(m.email) + '</div></td><td>' + esc(HOW[m.how] || m.how) + '</td><td>' + (m.seat ? '<span class="badge on">' + L('aktif', 'active') + '</span>' : '<span class="badge gold">' + L('menunggu kursi', 'waiting') + '</span>') + '</td>' +
+            '<td>' + (m.registered ? A.fmtDate(m.lastLogin, true) : '<span class="muted">' + L('belum masuk', 'not yet') + '</span>') + '</td><td class="small">' + (use || '<span class="muted">-</span>') + '</td><td><button type="button" class="ars-link" data-rm="' + esc(m.email) + '">' + L('Hapus', 'Remove') + '</button></td></tr>';
+        }).join('') || '<tr><td colspan="6" class="muted">' + L('Belum ada anggota.', 'No members yet.') + '</td></tr>';
+        $$('[data-rm]', v).forEach(function (b) { b.onclick = function () {
+          if (!window.confirm(L('Hapus ', 'Remove ') + b.dataset.rm + L(' dari lembaga? Kursinya bisa diberikan ke orang lain.', ' from the institution? The seat can go to someone else.'))) return;
+          b.disabled = true; A.post({ a: 'orgMemberRemove', session: true, org: o.id, email: b.dataset.rm }).then(function () { toast(L('Anggota dihapus.', 'Member removed.')); reload(); }, function (e) { b.disabled = false; toast(A.errText(e), 'err'); });
+        }; });
+      };
+      draw('');
+      $('#omQ').oninput = function () { draw(this.value); };
+      $('#omF').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (t) { var found = t.match(/[^\s,;"'<>]+@[^\s,;"'<>]+\.[^\s,;"'<>]+/g) || []; $('#omE').value = ($('#omE').value ? $('#omE').value + '\n' : '') + found.join('\n'); toast(found.length + L(' email ditemukan di berkas.', ' e-mails found in the file.')); }); };
+      var add = function (list) {
+        var btn = $('#omAdd'); btn.disabled = true;
+        A.post({ a: 'orgMembersAdd', session: true, org: o.id, emails: list, notify: $('#omN').checked }).then(function (r) {
+          btn.disabled = false;
+          var parts = [L('Ditambahkan: ', 'Added: ') + r.added.length];
+          if (r.exists.length) parts.push(L('sudah ada: ', 'already there: ') + r.exists.length);
+          if (r.full.length) parts.push(L('tidak masuk karena kursi penuh: ', 'not added, seats full: ') + r.full.length);
+          if (r.invalid.length) parts.push(L('bukan email: ', 'not e-mails: ') + r.invalid.slice(0, 5).join(', '));
+          toast(parts.join(', '), r.full.length || r.invalid.length ? 'err' : 'ok');
+          if (r.added.length) reload(); else $('#omR').innerHTML = '<p class="muted small">' + esc(parts.join(', ')) + '</p>';
+        }, function (e) { btn.disabled = false; toast(A.errText(e), 'err'); });
+      };
+      $('#omAdd').onclick = function () { add($('#omE').value); };
+      var mb = $('#omMe'); if (mb) mb.onclick = function () { add(me); };
+      $('#omCsv').onclick = function () {
+        download('arsitu-lembaga-anggota.csv', csv([['email', 'nama', 'cara', 'ditambahkan', 'kursi_aktif', 'sudah_masuk', 'masuk_terakhir', 'jumlah_masuk', 'aktivitas_30_hari', 'collect', 'stats', 'q', 'meta', 'aktif_terakhir']].concat(o.members.map(function (m) {
+          var u = m.usage || {}; return [m.email, m.name, m.how, m.since, m.seat ? 'ya' : 'tidak', m.registered ? 'ya' : 'tidak', m.lastLogin, m.logins, m.actions30, u.collect || 0, u.stats || 0, u.q || 0, u.meta || 0, m.lastActive];
+        }))));
+      };
+    } else if (orgView === 'akses') {
+      v.innerHTML = '<div class="card"><h3>' + L('Kode redeem', 'Redeem code') + '</h3><p class="muted small" style="margin-top:0">' + L('Bagikan kode atau link ini. Siapa pun yang memasukkannya mendapat kursi selama masih ada sisa. Matikan atau ganti kode bila tersebar di luar lembaga.', 'Share this code or link. Anyone who enters it gets a seat while seats are left. Turn it off or replace it if it spreads outside the institution.') + '</p>' +
+        '<div class="org-code"><b>' + esc(o.code) + '</b><span class="badge ' + (o.codeOn ? 'on' : '') + '">' + (o.codeOn ? L('aktif', 'on') : L('nonaktif', 'off')) + '</span></div>' +
+        '<div class="ref-link" style="margin-top:10px"><input class="ars-input" readonly value="' + esc(joinLink) + '" id="ocL"><button type="button" class="ars-btn" id="ocCopy">' + L('Salin link', 'Copy link') + '</button></div>' +
+        '<div class="org-row" style="margin-top:10px"><button type="button" class="ars-btn line sm" id="ocToggle">' + (o.codeOn ? L('Matikan kode', 'Turn off') : L('Aktifkan kode', 'Turn on')) + '</button><button type="button" class="ars-btn line sm" id="ocRegen">' + L('Buat kode baru', 'New code') + '</button><button type="button" class="ars-link" id="ocCopyCode">' + L('Salin kode', 'Copy code') + '</button></div></div>' +
+        '<div class="card"><h3>' + L('Domain email lembaga', 'Institution e-mail domain') + '</h3><p class="muted small" style="margin-top:0">' + L('Akun dengan email di domain ini otomatis mendapat kursi saat masuk, selama masih ada sisa. Domain harus sama dengan domain email salah satu pengelola (misalnya pengelola memakai @fk.unud.ac.id, domain boleh fk.unud.ac.id atau unud.ac.id). Domain email umum seperti gmail.com tidak dapat dipakai.', 'Accounts with an e-mail on this domain get a seat automatically when they sign in, while seats are left. The domain must match a manager\'s e-mail domain. Public domains such as gmail.com cannot be used.') + '</p>' +
+        '<div class="ref-link"><input class="ars-input" id="odD" placeholder="kampus.ac.id" value="' + esc(o.domains.join(', ')) + '"><button type="button" class="ars-btn" id="odS">' + L('Simpan', 'Save') + '</button></div></div>';
+      $('#ocCopy').onclick = function () { copyText(joinLink, L('Link disalin.', 'Link copied.')); };
+      $('#ocCopyCode').onclick = function () { copyText(o.code, L('Kode disalin.', 'Code copied.')); };
+      $('#ocToggle').onclick = function () { A.post({ a: 'orgCode', session: true, org: o.id, op: o.codeOn ? 'off' : 'on' }).then(reload, function (e) { toast(A.errText(e), 'err'); }); };
+      $('#ocRegen').onclick = function () { if (!window.confirm(L('Kode lama tidak berlaku lagi. Anggota yang sudah bergabung tetap. Lanjutkan?', 'The old code stops working. Members who joined stay. Continue?'))) return; A.post({ a: 'orgCode', session: true, org: o.id, op: 'regen' }).then(function () { toast(L('Kode baru dibuat.', 'New code created.'), 'ok'); reload(); }, function (e) { toast(A.errText(e), 'err'); }); };
+      $('#odS').onclick = function () { A.post({ a: 'orgDomains', session: true, org: o.id, domains: $('#odD').value }).then(function () { toast(L('Domain disimpan.', 'Domain saved.'), 'ok'); reload(); }, function (e) { toast(A.errText(e), 'err'); }); };
+    } else if (orgView === 'paket') {
+      var plansHtml = function (k) { return (o.plans || []).filter(function (p) { return true; }).sort(function (a, b) { return a.months - b.months || a.seats - b.seats; }).map(function (p) { return '<option value="' + esc(p.code) + '">' + p.seats + L(' akun, ', ' accounts, ') + p.months + L(' bulan', ' months') + ' · ' + A.rupiah(p.price) + '</option>'; }).join(''); };
+      v.innerHTML = '<div class="card"><h3>' + L('Perpanjang atau tambah kuota', 'Renew or add seats') + '</h3><div class="form-row"><div><label class="ars-label">' + L('Jenis', 'Type') + '</label><select class="ars-input" id="opK"><option value="renew">' + L('Perpanjang (mulai setelah masa sekarang berakhir)', 'Renew (starts when the current term ends)') + '</option><option value="add">' + L('Tambah kuota (mulai hari ini)', 'Add seats (starts today)') + '</option></select></div>' +
+        '<div><label class="ars-label">' + L('Paket', 'Plan') + '</label><select class="ars-input" id="opP">' + plansHtml() + '</select></div></div>' +
+        '<p class="muted small">' + L('Perpanjangan: semua anggota ikut diperpanjang otomatis. Tambah kuota: kursi tambahan berlaku sesuai durasi paket yang dipilih, dihitung dari hari ini. Untuk jumlah atau durasi lain, ', 'Renewal: every member is extended automatically. Add seats: the extra seats last for the chosen plan length from today. For other sizes or terms, ') + '<button type="button" class="ars-link" id="opQ">' + L('minta penawaran', 'ask for a quote') + '</button>.</p>' +
+        '<button type="button" class="ars-btn gold" id="opBuy">' + L('Lanjut ke pembayaran', 'Continue to payment') + '</button></div>' +
+        '<div class="card"><h3>' + L('Riwayat paket & kuitansi', 'Plan history & receipts') + '</h3>' + (o.packs.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + L('Kuitansi', 'Receipt') + '</th><th>' + L('Paket', 'Plan') + '</th><th>' + L('Periode', 'Period') + '</th><th>' + L('Jumlah', 'Amount') + '</th><th></th></tr></thead><tbody>' +
+        o.packs.map(function (p, i) { return '<tr><td>' + esc(p.receipt) + '<div class="muted small">' + A.fmtDate(p.time) + '</div></td><td>' + p.seats + L(' akun', ' accounts') + ' · ' + esc({ baru: L('baru', 'new'), perpanjang: L('perpanjangan', 'renewal'), tambah: L('tambah kuota', 'add-on') }[p.kind] || p.kind) + (p.running ? ' <span class="badge on">' + L('berjalan', 'running') + '</span>' : '') + '</td><td>' + A.fmtDate(p.start) + ' - ' + A.fmtDate(p.end) + '</td><td>' + (p.amount ? A.rupiah(p.amount) : '-') + '</td><td><button type="button" class="ars-btn line sm" data-rc="' + i + '">' + L('Kuitansi PDF', 'PDF receipt') + '</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">' + L('Belum ada paket.', 'No plans yet.') + '</p>') +
+        '<p class="muted small">' + L('Kuitansi memakai nama, NPWP, dan alamat di tab Profil. Pilih "Simpan sebagai PDF" di jendela cetak.', 'Receipts use the name, tax ID and address in the Profile tab. Choose "Save as PDF" in the print window.') + '</p></div>';
+      $('#opQ').onclick = quoteDialog;
+      $('#opBuy').onclick = function () { var p = (o.plans || []).filter(function (x) { return x.code === $('#opP').value; })[0]; buyOrg(p, $('#opK').value, o.id); };
+      $$('[data-rc]', v).forEach(function (b) { b.onclick = function () { receipt(o, o.packs[Number(b.dataset.rc)]); }; });
+    } else {
+      v.innerHTML = '<div class="card"><h3>' + L('Profil lembaga (untuk kuitansi)', 'Institution profile (for receipts)') + '</h3><form id="opF"><div class="form-row"><div><label class="ars-label">' + L('Nama lembaga', 'Institution name') + '</label><input class="ars-input" id="opN" maxlength="120" value="' + esc(o.name) + '"></div>' +
+        '<div><label class="ars-label">NPWP</label><input class="ars-input" id="opT" maxlength="40" value="' + esc(o.npwp) + '"></div></div><label class="ars-label">' + L('Alamat', 'Address') + '</label><textarea class="ars-input" id="opA" rows="2" maxlength="300">' + esc(o.address) + '</textarea>' +
+        '<label class="ars-label">' + L('Email tagihan', 'Billing e-mail') + '</label><input class="ars-input" id="opB" value="' + esc(o.billingEmail) + '"><div style="margin-top:12px"><button class="ars-btn" type="submit">' + L('Simpan profil', 'Save profile') + '</button></div></form></div>' +
+        '<div class="card"><h3>' + L('Pengelola', 'Managers') + '</h3><p class="muted small" style="margin-top:0">' + L('Pengelola dapat menambah dan menghapus anggota, mengatur kode dan domain, membeli perpanjangan, dan mengunduh kuitansi. Pengelola tidak otomatis memakai kursi.', 'Managers can add and remove members, set the code and domain, buy renewals and download receipts. Managers do not use a seat automatically.') + '</p>' +
+        '<ul class="org-mgrs">' + o.managers.map(function (e) { return '<li>' + esc(e) + (e === o.owner ? ' <span class="badge">' + L('pemilik', 'owner') + '</span>' : ' <button type="button" class="ars-link" data-mrm="' + esc(e) + '">' + L('hapus', 'remove') + '</button>') + '</li>'; }).join('') + '</ul>' +
+        '<form class="ref-link" id="omgF"><input class="ars-input" id="omgE" type="email" placeholder="staf@kampus.ac.id"><button class="ars-btn" type="submit">' + L('Tambah pengelola', 'Add manager') + '</button></form></div>';
+      $('#opF').onsubmit = function (e) { e.preventDefault(); A.post({ a: 'orgUpdate', session: true, org: o.id, name: $('#opN').value, npwp: $('#opT').value, address: $('#opA').value, billingEmail: $('#opB').value }).then(function () { toast(L('Profil disimpan.', 'Profile saved.'), 'ok'); orgTab($('#mBody'), s); }, function (er) { toast(A.errText(er), 'err'); }); };
+      $('#omgF').onsubmit = function (e) { e.preventDefault(); A.post({ a: 'orgManagers', session: true, org: o.id, email: $('#omgE').value }).then(function () { toast(L('Pengelola ditambahkan.', 'Manager added.'), 'ok'); reload(); }, function (er) { toast(A.errText(er), 'err'); }); };
+      $$('[data-mrm]', v).forEach(function (b) { b.onclick = function () { A.post({ a: 'orgManagers', session: true, org: o.id, op: 'remove', email: b.dataset.mrm }).then(function () { if (b.dataset.mrm === me) orgTab($('#mBody'), s); else reload(); }, function (er) { toast(A.errText(er), 'err'); }); }; });
+    }
+  }
+  // Indonesian number words for the receipt ("terbilang")
+  function terbilang(n) {
+    var w = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+    n = Math.floor(n);
+    if (n < 12) return w[n];
+    if (n < 20) return terbilang(n - 10) + ' belas';
+    if (n < 100) return terbilang(Math.floor(n / 10)) + ' puluh' + (n % 10 ? ' ' + terbilang(n % 10) : '');
+    if (n < 200) return 'seratus' + (n > 100 ? ' ' + terbilang(n - 100) : '');
+    if (n < 1000) return terbilang(Math.floor(n / 100)) + ' ratus' + (n % 100 ? ' ' + terbilang(n % 100) : '');
+    if (n < 2000) return 'seribu' + (n > 1000 ? ' ' + terbilang(n - 1000) : '');
+    if (n < 1e6) return terbilang(Math.floor(n / 1000)) + ' ribu' + (n % 1000 ? ' ' + terbilang(n % 1000) : '');
+    if (n < 1e9) return terbilang(Math.floor(n / 1e6)) + ' juta' + (n % 1e6 ? ' ' + terbilang(n % 1e6) : '');
+    return terbilang(Math.floor(n / 1e9)) + ' miliar' + (n % 1e9 ? ' ' + terbilang(n % 1e9) : '');
+  }
+  function receipt(o, p) {
+    var S = o.seller || {}, en = A.lang() === 'en', d = function (x) { return A.fmtDate(x); };
+    var words = p.amount ? (en ? '' : terbilang(p.amount).replace(/^./, function (c) { return c.toUpperCase(); }) + ' rupiah') : '';
+    var item = L('Langganan ARsitu All-in (Collect, Stats, Q, Meta) untuk ', 'ARsitu All-in subscription (Collect, Stats, Q, Meta) for ') + p.seats + L(' akun', ' accounts') + ', ' + L('periode ', 'period ') + d(p.start) + ' - ' + d(p.end) +
+      ' (' + ({ baru: L('pembelian baru', 'new purchase'), perpanjang: L('perpanjangan', 'renewal'), tambah: L('tambah kuota', 'add-on seats') }[p.kind] || p.kind) + ')';
+    var h = '<!DOCTYPE html><html lang="' + (en ? 'en' : 'id') + '"><head><meta charset="utf-8"><title>' + esc(L('Kuitansi ', 'Receipt ') + p.receipt) + '</title><style>' +
+      '@page{size:A4;margin:18mm}body{font-family:Inter,Arial,sans-serif;color:#0B2A2C;font-size:12.5px;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0E8C86;padding-bottom:14px}' +
+      '.logo{font-size:26px}.logo b{color:#0E8C86}.logo span{font-weight:300}h1{font-size:22px;letter-spacing:2px;margin:0;color:#0B4F52;text-align:right}.muted{color:#5f7374}table{width:100%;border-collapse:collapse;margin-top:18px}' +
+      'td,th{padding:9px 10px;border-bottom:1px solid #dde7e6;text-align:left;vertical-align:top}th{background:#EEF6F5;font-size:11px;text-transform:uppercase;letter-spacing:.6px}.r{text-align:right}.tot td{font-weight:700;font-size:14px;border-bottom:2px solid #0B4F52}' +
+      '.grid{display:flex;gap:30px;margin-top:18px}.grid div{flex:1}.lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:#B8842F;font-weight:700;margin-bottom:4px}.paid{display:inline-block;border:2px solid #1E8E5A;color:#1E8E5A;font-weight:700;padding:4px 12px;border-radius:6px;letter-spacing:2px;margin-top:16px}' +
+      '.foot{margin-top:36px;font-size:11px;color:#5f7374;border-top:1px solid #dde7e6;padding-top:10px}@media screen{body{max-width:800px;margin:24px auto;padding:0 20px}}</style></head><body>' +
+      '<div class="top"><div><div class="logo"><b>AR</b><span>situ</span></div><div><b>' + esc(S.name || 'ARsitu') + '</b></div>' + (S.address ? '<div class="muted">' + esc(S.address) + '</div>' : '') + (S.npwp ? '<div class="muted">NPWP ' + esc(S.npwp) + '</div>' : '') + (S.contact ? '<div class="muted">' + esc(S.contact) + '</div>' : '') + '</div>' +
+      '<div><h1>' + L('KUITANSI', 'RECEIPT') + '</h1><div class="r muted">' + L('No. ', 'No. ') + esc(p.receipt) + '<br>' + L('Tanggal ', 'Date ') + d(p.time) + '</div></div></div>' +
+      '<div class="grid"><div><div class="lbl">' + L('Diterima dari', 'Received from') + '</div><b>' + esc(o.name) + '</b>' + (o.npwp ? '<div>NPWP ' + esc(o.npwp) + '</div>' : '') + (o.address ? '<div class="muted">' + esc(o.address).replace(/\n/g, '<br>') + '</div>' : '') + (o.billingEmail ? '<div class="muted">' + esc(o.billingEmail) + '</div>' : '') + '</div>' +
+      '<div><div class="lbl">' + L('Pembayaran', 'Payment') + '</div>' + (/^MANUAL/.test(p.trx) ? L('Transfer/manual', 'Transfer/manual') : 'Mayar.id') + '<div class="muted">' + L('ID transaksi ', 'Transaction ID ') + esc(p.trx) + '</div></div></div>' +
+      '<table><thead><tr><th>' + L('Uraian', 'Description') + '</th><th class="r">' + L('Kuantitas', 'Qty') + '</th><th class="r">' + L('Jumlah', 'Amount') + '</th></tr></thead><tbody><tr><td>' + esc(item) + '</td><td class="r">' + p.seats + '</td><td class="r">' + (p.amount ? A.rupiah(p.amount) : '-') + '</td></tr>' +
+      '<tr class="tot"><td colspan="2">' + L('Total', 'Total') + '</td><td class="r">' + (p.amount ? A.rupiah(p.amount) : '-') + '</td></tr></tbody></table>' +
+      (words ? '<p><i>' + L('Terbilang: ', '') + esc(words) + '</i></p>' : '') + (p.amount ? '<div class="paid">' + L('LUNAS', 'PAID') + '</div>' : '') +
+      '<div class="foot">' + L('Kuitansi ini dibuat oleh sistem ARsitu dari data transaksi yang tercatat. ', 'This receipt is generated by the ARsitu system from the recorded transaction.') + '</div>' +
+      '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>';
+    var w = window.open('', '_blank');
+    if (!w) { toast(L('Izinkan pop-up untuk membuka kuitansi.', 'Allow pop-ups to open the receipt.'), 'err'); return; }
+    w.document.open(); w.document.write(h); w.document.close();
+  }
+
   // ------------------------------------------------------------------ Ajak Teman (referral)
   var BANKS = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', 'Danamon', 'BTN', 'BPD Bali', 'Bank Jago', 'SeaBank', 'Lainnya'];
   var WALLETS = ['DANA', 'OVO', 'GoPay', 'ShopeePay', 'LinkAja'];
@@ -272,6 +538,7 @@
     A.referral().then(function (j) { drawAjak(body, s, j); }, function (e) { body.innerHTML = '<div class="card"><p class="notice">' + esc(A.errText(e)) + '</p></div>'; });
   }
   function drawAjak(body, s, j) {
+    if (!body.isConnected) return;
     var R = j.rules || {}, link = A.referralLink(j.code), money = j.choice === 'uang', min = R.minWithdraw || 100000;
     var share = L('Saya pakai ARsitu untuk riset: formulir & data lapangan, statistik, analisis kualitatif, dan meta-analisis dalam satu aplikasi. Coba lewat link ini: ', 'I use ARsitu for research: forms & field data, statistics, qualitative analysis and meta-analysis in one app. Try it with this link: ') + link;
     var lastWd = (j.withdrawals || [])[0] || {};
@@ -351,11 +618,12 @@
   var adminFilter = 'menunggu';
   function adminTab(body, s) {
     body.innerHTML = '<div class="card"><p class="muted">' + L('Memuat', 'Loading') + '</p></div>';
-    A.post({ a: 'adminReferral', session: true }).then(function (j) { drawAdmin(body, s, j); }, function (e) { body.innerHTML = '<div class="card"><p class="notice">' + esc(A.errText(e)) + '</p></div>'; });
+    Promise.all([A.post({ a: 'adminReferral', session: true }), A.post({ a: 'adminOrgs', session: true }).catch(function () { return { orgs: [], quotes: [] }; })]).then(function (r) { r[0].org = r[1]; drawAdmin(body, s, r[0]); }, function (e) { body.innerHTML = '<div class="card"><p class="notice">' + esc(A.errText(e)) + '</p></div>'; });
   }
   function csv(rows) { return rows.map(function (r) { return r.map(function (v) { v = String(v === undefined || v === null ? '' : v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n'); }
   function download(name, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
   function drawAdmin(body, s, j) {
+    if (!body.isConnected) return;
     var T = j.totals || {}, wl = (j.withdrawals || []).filter(function (w) { return adminFilter === 'semua' || w.status === adminFilter; });
     var html = '<div class="kpis">' + kpi(L('Penarikan menunggu', 'Waiting withdrawals'), T.pendingCount, A.rupiah(T.pendingSum)) + kpi(L('Sudah ditransfer', 'Transferred'), A.rupiah(T.paid)) +
       kpi(L('Bonus uang tercatat', 'Cash rewards'), A.rupiah(T.money)) + kpi(L('Bonus masa aktif', 'Bonus time'), T.days + L(' hari', ' days'), T.trx + L(' transaksi teman', ' friend purchases')) + kpi(L('Pengajak / teman', 'Referrers / friends'), T.referrers + ' / ' + T.friends) + '</div>';
@@ -378,7 +646,39 @@
     html += '<div class="card"><h3>' + L('Transaksi lewat Ajak Teman', 'Purchases through Invite Friends') + '</h3>' + (rc.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + L('Waktu', 'Time') + '</th><th>' + L('Pengajak', 'Referrer') + '</th><th>' + L('Teman', 'Friend') + '</th><th>' + L('Paket', 'Plan') + '</th><th>' + L('Transaksi', 'Amount') + '</th><th>' + L('Bonus', 'Reward') + '</th></tr></thead><tbody>' +
       rc.slice(0, 100).map(function (r) { return '<tr><td>' + A.fmtDate(r.time, true) + '<div class="muted small">' + esc(r.trx) + '</div></td><td>' + esc(r.referrer) + '</td><td>' + esc(r.friend) + '</td><td>' + esc(r.plan) + '</td><td>' + A.rupiah(r.amount) + '</td><td>' + (r.kind === 'uang' ? A.rupiah(r.commission) : r.days + L(' hari', ' days')) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">' + L('Belum ada transaksi.', 'No purchases yet.') + '</p>') +
       '<p class="muted small">' + L('Aturan saat ini (ubah di lembar "pengaturan" server): bonus uang ', 'Current rules (edit in the server "pengaturan" sheet): cash ') + j.rules.percent + '%, ' + L('minimal tarik ', 'minimum withdrawal ') + A.rupiah(j.rules.minWithdraw) + ', ' + j.rules.months + L(' bulan sejak teman mendaftar, masa aktif ', ' months from sign-up, time ') + j.rules.daysPercent + '% (min ' + j.rules.daysMin + L(' hari', ' days') + ').</p></div>';
+    // Langganan Institusi
+    var OG = j.org || { orgs: [], quotes: [] };
+    html += '<div class="card"><div class="adm-head"><h3 style="margin:0">' + L('Langganan Institusi', 'Institution plans') + ' (' + OG.orgs.length + ')</h3><span style="flex:1"></span><button type="button" class="ars-btn sm" id="aoNew">' + L('Buat lembaga (penawaran khusus)', 'Create institution (custom quote)') + '</button></div>' +
+      (OG.orgs.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + L('Lembaga', 'Institution') + '</th><th>' + L('Kursi', 'Seats') + '</th><th>' + L('Sampai', 'Until') + '</th><th>Status</th><th></th></tr></thead><tbody>' +
+        OG.orgs.map(function (o, i) { return '<tr><td><b>' + esc(o.name) + '</b><div class="muted small">' + esc(o.id) + ' · ' + esc(o.owner) + '</div></td><td>' + o.used + ' / ' + o.capacity + '</td><td>' + (o.until ? A.fmtDate(o.until) : '-') + '</td><td><span class="badge ' + (o.active ? 'on' : '') + '">' + (o.status === 'nonaktif' ? L('nonaktif', 'off') : o.active ? L('aktif', 'active') : L('berakhir', 'ended')) + '</span></td>' +
+          '<td style="white-space:nowrap"><button type="button" class="ars-btn line sm" data-aop="' + i + '">' + L('Tambah paket', 'Add plan') + '</button> <button type="button" class="ars-link" data-aot="' + i + '">' + (o.status === 'nonaktif' ? L('aktifkan', 'activate') : L('nonaktifkan', 'deactivate')) + '</button></td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<p class="muted">' + L('Belum ada lembaga.', 'No institutions yet.') + '</p>') + '<p class="muted small">' + L('Lembaga dari pembelian Mayar dibuat otomatis. Admin dapat membuka dasbor setiap lembaga di tab Lembaga.', 'Institutions bought on Mayar are created automatically. The admin can open every institution dashboard in the Institution tab.') + '</p></div>';
+    var qs = OG.quotes || [];
+    html += '<div class="card"><h3>' + L('Permintaan penawaran', 'Quote requests') + '</h3>' + (qs.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + L('Waktu', 'Time') + '</th><th>' + L('Lembaga', 'Institution') + '</th><th>' + L('Akun', 'Accounts') + '</th><th>' + L('Kontak', 'Contact') + '</th><th>' + L('Kebutuhan', 'Needs') + '</th><th>Status</th></tr></thead><tbody>' +
+      qs.map(function (q, i) { return '<tr><td>' + A.fmtDate(q.time, true) + '</td><td><b>' + esc(q.org) + '</b></td><td>' + q.seats + ' · ' + esc(q.months) + L(' bln', ' mo') + '</td><td>' + esc(q.name) + '<div class="muted small">' + esc(q.email) + (q.phone ? ' · ' + esc(q.phone) : '') + '</div></td><td class="small">' + esc(q.message) + '</td>' +
+        '<td><select class="ars-input" data-aq="' + i + '" style="min-width:120px">' + ['baru', 'dihubungi', 'diproses', 'selesai', 'batal'].map(function (x) { return '<option' + (x === q.status ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' + (q.note ? '<div class="muted small">' + esc(q.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">' + L('Belum ada permintaan.', 'No requests yet.') + '</p>') + '</div>';
     body.innerHTML = html;
+    var orgForm = function (o) {
+      var ov = document.createElement('div'); ov.className = 'ars-overlay';
+      ov.innerHTML = '<div class="ars-dialog"><h2 style="margin-top:0">' + (o ? L('Tambah paket: ', 'Add plan: ') + esc(o.name) : L('Buat lembaga', 'Create institution')) + '</h2>' +
+        (o ? '' : '<label class="ars-label">' + L('Nama lembaga', 'Institution') + '</label><input class="ars-input" id="aoN"><label class="ars-label">' + L('Email pemilik/pengelola', 'Owner e-mail') + '</label><input class="ars-input" id="aoO" type="email">') +
+        '<div class="form-row"><div><label class="ars-label">' + L('Jumlah akun', 'Accounts') + '</label><input class="ars-input" id="aoS" type="number" min="1" value="' + (o ? o.capacity || 10 : 100) + '"></div><div><label class="ars-label">' + L('Durasi (bulan)', 'Months') + '</label><input class="ars-input" id="aoM" type="number" min="1" value="12"></div></div>' +
+        '<div class="form-row"><div><label class="ars-label">' + L('Nilai (Rp, untuk kuitansi)', 'Amount (Rp, for the receipt)') + '</label><input class="ars-input" id="aoA" type="number" min="0" value="0"></div><div><label class="ars-label">' + L('ID transaksi/invoice', 'Transaction/invoice ID') + '</label><input class="ars-input" id="aoT" placeholder="INV-..."></div></div>' +
+        (o ? '<label class="small"><input type="checkbox" id="aoAfter" checked> ' + L('Mulai setelah masa sekarang berakhir (perpanjangan)', 'Start when the current term ends (renewal)') + '</label>' : '') +
+        '<div class="ars-err" id="aoE" hidden></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button type="button" class="ars-btn line" id="aoX">' + L('Batal', 'Cancel') + '</button><button type="button" class="ars-btn" id="aoK">' + L('Simpan', 'Save') + '</button></div></div>';
+      document.body.appendChild(ov);
+      ov.querySelector('#aoX').onclick = function () { ov.remove(); };
+      ov.querySelector('#aoK').onclick = function () {
+        var q = function (id) { var e = ov.querySelector(id); return e ? (e.type === 'checkbox' ? e.checked : e.value) : ''; };
+        A.post({ a: 'adminOrgSave', session: true, id: o ? o.id : '', name: q('#aoN'), owner: q('#aoO'), seats: q('#aoS'), months: q('#aoM'), amount: q('#aoA'), trx: q('#aoT'), after: !!q('#aoAfter') }).then(function (r) {
+          ov.remove(); toast(L('Tersimpan. Kuitansi ', 'Saved. Receipt ') + (r.receipt || '-'), 'ok'); adminTab(body, s);
+        }, function (e) { var x = ov.querySelector('#aoE'); x.textContent = A.errText(e); x.hidden = false; });
+      };
+    };
+    $('#aoNew').onclick = function () { orgForm(null); };
+    $$('[data-aop]', body).forEach(function (b) { b.onclick = function () { orgForm(OG.orgs[Number(b.dataset.aop)]); }; });
+    $$('[data-aot]', body).forEach(function (b) { b.onclick = function () { var o = OG.orgs[Number(b.dataset.aot)]; A.post({ a: 'adminOrgSave', session: true, id: o.id, status: o.status === 'nonaktif' ? 'aktif' : 'nonaktif' }).then(function () { adminTab(body, s); }, function (e) { toast(A.errText(e), 'err'); }); }; });
+    $$('[data-aq]', body).forEach(function (sel) { sel.onchange = function () { var q = qs[Number(sel.dataset.aq)]; A.post({ a: 'adminQuote', session: true, row: q.row, status: sel.value, note: q.note }).then(function () { toast(L('Status diperbarui.', 'Status updated.'), 'ok'); }, function (e) { toast(A.errText(e), 'err'); }); }; });
     $$('#admSeg button').forEach(function (b) { b.onclick = function () { adminFilter = b.dataset.f; drawAdmin(body, s, j); }; });
     $('#admRe').onclick = function () { adminTab(body, s); };
     $('#admCsv').onclick = function () {

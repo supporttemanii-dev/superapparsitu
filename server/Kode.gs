@@ -6,6 +6,7 @@
  *   - akun pengguna (email, nama, foto, metode masuk, hash kata sandi), masa aktif langganan per modul
  *   - riwayat aktivitas, transaksi Mayar, paket & harga
  *   - daftar proyek ARsitu Collect dan ARsitu Meta (nama, pemilik, URL konektor) dan keanggotaannya (email + peran)
+ *   - Langganan Institusi: lembaga, paket kursi, anggota (email), pengelola, kode redeem, domain, permintaan penawaran
  *   - Ajak Teman: kode ajakan, siapa mengajak siapa, komisi/bonus per transaksi, permintaan penarikan dan rekening tujuannya
  * Yang TIDAK pernah disimpan / never stored here:
  *   - data penelitian: dataset ARsitu Stats, proyek ARsitu Q, formulir, jawaban responden, foto, tugas proyek,
@@ -16,7 +17,7 @@
  *   1. Buat Google Spreadsheet baru "ARsitu Server" > Ekstensi > Apps Script.
  *   2. Tempel berkas ini sebagai Kode.gs dan appsscript.json (Setelan project > tampilkan file manifes).
  *   3. Isi CLIENT_ID dan ADMIN_EMAILS di bawah. Jalankan fungsi setup() sekali, izinkan akses.
- *      Setelah memperbarui kode ini (mis. versi 1.3.0 dengan Ajak Teman), jalankan setup() sekali lagi: kolom, pengaturan, dan paket
+ *      Setelah memperbarui kode ini (mis. versi 1.4.0 dengan Langganan Institusi), jalankan setup() sekali lagi: kolom, pengaturan, dan paket
  *      baru ditambahkan tanpa mengubah data yang sudah ada. Lalu Terapkan > Kelola deployment > edit > Versi baru (URL /exec tetap sama).
  *   4. Terapkan > Deployment baru > Aplikasi web: Jalankan sebagai "Saya", Akses "Siapa saja". Salin URL /exec ke config.js.
  *
@@ -30,7 +31,7 @@ var APP_URL = '';              // alamat website, mis. 'https://arsitu.id/' (unt
 // =========================================================================================================
 
 var APP_NAME = 'ARsitu';
-var VERSION = '1.3.0';
+var VERSION = '1.4.0';
 var SESSION_DAYS = 30;
 var MODULES = ['collect', 'stats', 'q', 'meta'];
 var MODULE_NAMES = { collect: 'ARsitu Collect', stats: 'ARsitu Stats', q: 'ARsitu Q', meta: 'ARsitu Meta' };
@@ -41,17 +42,24 @@ var PROJECT_MODULES = ['collect', 'meta'];
 var TYPES = { visit: 1, share: 1, cite: 1 };
 var LOG_TYPES = { upload: 1, analysis: 1, export: 1, sample: 1, project: 1, rexport: 1, upgrade_click: 1, form: 1, submit: 1, import: 1, report: 1, ai: 1, transcribe: 1, query: 1, code: 1, screen: 1, extract: 1, rob: 1, meta: 1, search: 1, dedupe: 1, tutorial: 1 };
 var SH = { users: 'pengguna', act: 'aktivitas', pay: 'pembayaran', plans: 'paket', proj: 'proyek', mem: 'anggota', set: 'pengaturan',
-  events: 'events', totals: 'totals', visitors: 'visitors', dash: 'dasbor', ref: 'referal', wd: 'penarikan' };
+  events: 'events', totals: 'totals', visitors: 'visitors', dash: 'dasbor', ref: 'referal', wd: 'penarikan',
+  org: 'lembaga', orgPack: 'lembaga_paket', orgMem: 'lembaga_anggota', quote: 'penawaran' };
 var USER_COLS = ['email', 'google_id', 'nama', 'foto', 'metode', 'hash_sandi', 'garam', 'terdaftar', 'terakhir_masuk', 'jumlah_masuk',
   'collect_sampai', 'stats_sampai', 'q_sampai', 'status', 'versi_sesi', 'catatan', 'meta_sampai',
   'kode_referal', 'diajak_oleh', 'diajak_tgl', 'hadiah_referal'];   // new columns are always appended at the end
 var U = {}; USER_COLS.forEach(function (c, i) { U[c] = i; });
 var PAY_COLS = ['waktu', 'id_transaksi', 'email', 'nama', 'jumlah', 'id_produk', 'nama_produk', 'kode_paket', 'modul', 'bulan', 'status', 'diperiksa_api', 'aktif_sampai', 'catatan'];
-var PLAN_COLS = ['kode', 'nama_id', 'nama_en', 'modul', 'bulan', 'harga', 'harga_coret', 'tautan_mayar', 'id_produk_mayar', 'aktif', 'unggulan'];
+var PLAN_COLS = ['kode', 'nama_id', 'nama_en', 'modul', 'bulan', 'harga', 'harga_coret', 'tautan_mayar', 'id_produk_mayar', 'aktif', 'unggulan', 'kuota_akun'];
+// kuota_akun > 0 marks a Langganan Institusi plan (number of accounts); empty for personal plans
 var PROJ_COLS = ['id', 'pemilik', 'nama', 'deskripsi', 'url_konektor', 'dibuat', 'diubah', 'status', 'isi_publik', 'modul'];   // modul: collect (kosong) | meta
 var MEM_COLS = ['id_proyek', 'email', 'peran', 'ditambah_oleh', 'waktu'];
 // Ajak Teman: one row per friend's transaction that earned something for the referrer, one row per withdrawal request
 var REF_COLS = ['waktu', 'id_transaksi', 'pengajak', 'teman', 'kode_paket', 'jumlah', 'hadiah', 'komisi', 'hari', 'modul', 'status', 'catatan'];
+// Langganan Institusi
+var ORG_COLS = ['id', 'nama', 'pemilik', 'pengelola', 'kode_redeem', 'kode_aktif', 'domain', 'npwp', 'alamat', 'email_tagihan', 'status', 'dibuat', 'catatan'];
+var ORGP_COLS = ['id_lembaga', 'id_transaksi', 'kode_paket', 'kuota', 'mulai', 'sampai', 'jumlah', 'jenis', 'waktu', 'no_kuitansi', 'catatan'];
+var ORGM_COLS = ['id_lembaga', 'email', 'cara', 'ditambah_oleh', 'waktu', 'status'];
+var QUOTE_COLS = ['waktu', 'email', 'nama', 'lembaga', 'jumlah_akun', 'durasi', 'telepon', 'pesan', 'status', 'catatan'];
 var WD_COLS = ['id', 'waktu', 'email', 'nama', 'jumlah', 'metode', 'penyedia', 'nomor', 'atas_nama', 'status', 'diproses', 'diproses_oleh', 'catatan'];
 var DEFAULT_SETTINGS = [
   ['free_collect_projects', 1, 'Paket gratis Collect: jumlah proyek'],
@@ -72,7 +80,12 @@ var DEFAULT_SETTINGS = [
   ['ref_min_tarik', 100000, 'Ajak Teman: saldo minimal untuk penarikan (Rp)'],
   ['ref_bulan', 12, 'Ajak Teman: transaksi teman dihitung selama sekian bulan sejak teman mendaftar'],
   ['ref_hari_persen', 10, 'Ajak Teman: tambahan masa aktif, persen dari lama paket teman (mis. 10% x 6 bulan = 18 hari)'],
-  ['ref_hari_min', 3, 'Ajak Teman: tambahan masa aktif minimal per transaksi (hari)']
+  ['ref_hari_min', 3, 'Ajak Teman: tambahan masa aktif minimal per transaksi (hari)'],
+  ['penjual_nama', 'ARsitu', 'Kuitansi lembaga: nama penjual'],
+  ['penjual_alamat', '', 'Kuitansi lembaga: alamat penjual'],
+  ['penjual_npwp', '', 'Kuitansi lembaga: NPWP penjual (opsional)'],
+  ['penjual_kontak', '', 'Kuitansi lembaga: email/telepon penjual'],
+  ['lembaga_maks_email_massal', 300, 'Langganan Institusi: maksimal email per impor massal']
 ];
 
 // ------------------------------------------------------------------------------------------- setup
@@ -94,11 +107,16 @@ function setup() {
   sheet(SH.pay, PAY_COLS);
   var pl = sheet(SH.plans, PLAN_COLS);
   if (pl.getLastRow() < 2) { var rows = defaultPlans(); pl.getRange(2, 1, rows.length, PLAN_COLS.length).setValues(rows); }
-  else addMissingPlans(pl);
+  else { ensureHeader(pl, PLAN_COLS); addMissingPlans(pl); }
   ensureHeader(sheet(SH.proj, PROJ_COLS), PROJ_COLS);
   sheet(SH.mem, MEM_COLS);
   sheet(SH.ref, REF_COLS);
   sheet(SH.wd, WD_COLS);
+  sheet(SH.org, ORG_COLS);
+  var opk = sheet(SH.orgPack, ORGP_COLS);
+  try { opk.getRange('E:F').setNumberFormat('yyyy-mm-dd hh:mm'); } catch (x) { /* optional */ }
+  sheet(SH.orgMem, ORGM_COLS);
+  sheet(SH.quote, QUOTE_COLS);
   var st = sheet(SH.set, ['kunci', 'nilai', 'keterangan']);
   if (st.getLastRow() < 2) st.getRange(2, 1, DEFAULT_SETTINGS.length, 3).setValues(DEFAULT_SETTINGS);
   else {
@@ -138,7 +156,7 @@ function defaultPlans() {
   var duo = { 1: [50000, 60000], 3: [135000, 180000], 6: [249000, 360000], 12: [419000, 720000] };
   var all = { 1: [70000, 90000], 3: [189000, 270000], 6: [349000, 540000], 12: [579000, 1080000] };
   function add(code, mods, nameId, nameEn, price) {
-    T.forEach(function (m) { out.push([code + m, nameId + ' ' + m + ' bulan', nameEn + ' ' + m + (m > 1 ? ' months' : ' month'), mods, m, price[m][0], price[m][1], '', '', 'ya', m === 6 ? 'ya' : '']); });
+    T.forEach(function (m) { out.push([code + m, nameId + ' ' + m + ' bulan', nameEn + ' ' + m + (m > 1 ? ' months' : ' month'), mods, m, price[m][0], price[m][1], '', '', 'ya', m === 6 ? 'ya' : '', '']); });
   }
   add('collect', 'collect', 'ARsitu Collect', 'ARsitu Collect', single);
   add('stats', 'stats', 'ARsitu Stats', 'ARsitu Stats', single);
@@ -149,6 +167,14 @@ function defaultPlans() {
   add('meta', 'meta', 'ARsitu Meta', 'ARsitu Meta', single);
   add('sm', 'stats+meta', 'ARsitu Bundling Stats + Meta', 'ARsitu Bundle Stats + Meta', duo);
   add('all', 'all', 'ARsitu All-in', 'ARsitu All-in', all);
+  // Langganan Institusi: All-in for N accounts, 6 or 12 months. Price = N x All-in price minus a tiered discount.
+  var tiers = [[10, 20], [30, 30], [50, 35], [100, 40]];
+  tiers.forEach(function (t) {
+    [6, 12].forEach(function (m) {
+      var full = t[0] * all[m][0], price = Math.round(full * (100 - t[1]) / 100 / 1000) * 1000;
+      out.push(['lbg' + t[0] + '-' + m, 'ARsitu Lembaga ' + t[0] + ' akun ' + m + ' bulan', 'ARsitu Institution ' + t[0] + ' accounts ' + m + ' months', 'all', m, price, full, '', '', 'ya', t[0] === 30 && m === 12 ? 'ya' : '', t[0]]);
+    });
+  });
   return out;
 }
 
@@ -157,7 +183,7 @@ function buildDashboard(ss) {
   d.clear();
   d.getRange('A1').setValue('ARsitu: dasbor admin').setFontWeight('bold').setFontSize(14);
   d.getRange('A3').setValue('Ringkasan').setFontWeight('bold');
-  d.getRange('A4:B20').setFormulas([
+  d.getRange('A4:B22').setFormulas([
     ['="Kunjungan"', '=totals!B2'], ['="Pengunjung unik"', '=totals!B3'],
     ['="Pengguna terdaftar"', '=MAX(0,COUNTA(pengguna!A:A)-1)'],
     ['="Collect aktif"', '=COUNTIF(pengguna!K:K,">"&NOW())'],
@@ -173,6 +199,8 @@ function buildDashboard(ss) {
     ['="Ajak Teman: bonus uang (Rp)"', '=SUMIFS(referal!H:H,referal!G:G,"uang",referal!K:K,"masuk")'],
     ['="Ajak Teman: penarikan menunggu"', '=COUNTIF(penarikan!J:J,"menunggu")'],
     ['="Ajak Teman: sudah ditransfer (Rp)"', '=SUMIF(penarikan!J:J,"ditransfer",penarikan!E:E)'],
+    ['="Lembaga terdaftar"', '=COUNTA(lembaga!A2:A)'],
+    ['="Akun lembaga (kursi terisi)"', '=COUNTIF(lembaga_anggota!F:F,"aktif")'],
     ['="Versi server"', '="' + VERSION + '"']]);
   d.getRange('D3').setValue('Pendapatan per bulan').setFontWeight('bold');
   d.getRange('D4').setFormula('=IFERROR(QUERY(pembayaran!A:K,"select year(A), month(A)+1, sum(E), count(E) where K = \'diterapkan\' group by year(A), month(A)+1 order by year(A) desc, month(A)+1 desc label year(A) \'Tahun\', month(A)+1 \'Bulan\', sum(E) \'Rp\', count(E) \'Transaksi\'",1),"Belum ada data")');
@@ -249,7 +277,23 @@ var ACTIONS = {
   withdrawRequest: function (b) { return withdrawRequest(b); },
   withdrawCancel: function (b) { return withdrawCancel(b); },
   adminReferral: function (b) { return adminReferral(b); },
-  adminWithdrawal: function (b) { return adminWithdrawal(b); }
+  adminWithdrawal: function (b) { return adminWithdrawal(b); },
+  // Langganan Institusi
+  orgMine: function (b) { return orgMine(b); },
+  orgGet: function (b) { return orgGet(b); },
+  orgUpdate: function (b) { return orgUpdate(b); },
+  orgMembersAdd: function (b) { return orgMembersAdd(b); },
+  orgMemberRemove: function (b) { return orgMemberRemove(b); },
+  orgManagers: function (b) { return orgManagers(b); },
+  orgCode: function (b) { return orgCode(b); },
+  orgDomains: function (b) { return orgDomains(b); },
+  orgIntent: function (b) { return orgIntent(b); },
+  orgRedeem: function (b) { return orgRedeem(b); },
+  orgLeave: function (b) { return orgLeave(b); },
+  orgQuote: function (b) { return orgQuote(b); },
+  adminOrgs: function (b) { return adminOrgs(b); },
+  adminOrgSave: function (b) { return adminOrgSave(b); },
+  adminQuote: function (b) { return adminQuote(b); }
 };
 
 function out(obj, callback) {
@@ -356,6 +400,14 @@ function modulesOf(v) {
     }
     m[k] = { active: !!(d && d.getTime() > now), until: d ? d.toISOString() : '' };
   });
+  // Langganan Institusi: an active seat gives the org's modules until the later of the personal and the org date
+  var oa = null;
+  try { oa = orgAccessFor(String(v[U.email] || '').toLowerCase()); } catch (x) { oa = null; }
+  if (oa) oa.modules.forEach(function (k) {
+    if (!m[k]) return;
+    var cur = m[k].until ? new Date(m[k].until).getTime() : 0;
+    if (oa.until.getTime() > cur) m[k] = { active: true, until: oa.until.toISOString(), org: oa.name, orgId: oa.id };
+  });
   return m;
 }
 function userOut(v, app) {
@@ -370,6 +422,7 @@ function act(email, type, detail, mod) { ss_().getSheetByName(SH.act).appendRow(
 function loginDone(u, method, body) {
   var sh = ss_().getSheetByName(SH.users), now = new Date();
   if (body.ref) { try { attachReferral(u, body.ref); } catch (x) { /* a bad code never blocks signing in */ } }
+  try { orgDomainJoin(String(u.v[U.email]).toLowerCase(), true); } catch (x) { /* never blocks signing in */ }
   sh.getRange(u.row, U.terakhir_masuk + 1, 1, 2).setValues([[now, Number(u.v[U.jumlah_masuk] || 0) + 1]]);
   act(u.v[U.email], 'login', method + ' ' + (body.lang || '') + ' ' + (body.v || ''), body.app || 'portal');
   u = findUser(u.v[U.email]);
@@ -480,7 +533,11 @@ function resetPassword(body) {
     return loginDone(findUser(email), 'sandi', body);
   });
 }
-function me(body) { var x = sessionUser(body.session); return { ok: true, user: userOut(x.u.v, body.app) }; }
+function me(body) {
+  var x = sessionUser(body.session);
+  try { orgDomainJoin(x.email, false); } catch (e) { /* ignore */ }
+  return { ok: true, user: userOut(x.u.v, body.app) };
+}
 function updateProfile(body) {
   var x = sessionUser(body.session), name = String(body.name || '').trim().slice(0, 80);
   if (!name) throw new Error('NAME_EMPTY');
@@ -532,14 +589,15 @@ function modsOfPlan(m) { m = String(m || '').toLowerCase(); return m === 'all' ?
 function plans() {
   var cache = CacheService.getScriptCache(), hit = cache.get('plans');
   if (hit) return JSON.parse(hit);
-  var sh = ss_().getSheetByName(SH.plans), last = sh.getLastRow(), list = [];
+  var sh = ss_().getSheetByName(SH.plans), last = sh.getLastRow(), list = [], orgList = [];
   if (last > 1) sh.getRange(2, 1, last - 1, PLAN_COLS.length).getValues().forEach(function (r) {
     if (!r[0] || /^(tidak|no|0|false)$/i.test(String(r[9]))) return;
-    list.push({ code: String(r[0]), name: { id: String(r[1]), en: String(r[2] || r[1]) }, modules: modsOfPlan(r[3]), months: Number(r[4]) || 1, price: Number(r[5]) || 0,
-      was: Number(r[6]) || 0, link: String(r[7] || ''), best: /^(ya|yes|1|true)$/i.test(String(r[10])) });
+    var o = { code: String(r[0]), name: { id: String(r[1]), en: String(r[2] || r[1]) }, modules: modsOfPlan(r[3]), months: Number(r[4]) || 1, price: Number(r[5]) || 0,
+      was: Number(r[6]) || 0, link: String(r[7] || ''), best: /^(ya|yes|1|true)$/i.test(String(r[10])) };
+    if (Number(r[11]) > 0) { o.seats = Number(r[11]); orgList.push(o); } else list.push(o);
   });
   var free = { collect: { projects: Number(setting('free_collect_projects')), forms: Number(setting('free_collect_forms')), members: Number(setting('free_collect_members')) } };
-  var res = { ok: true, plans: list, free: free };
+  var res = { ok: true, plans: list, orgPlans: orgList, free: free };
   cache.put('plans', JSON.stringify(res), 300);
   return res;
 }
@@ -583,10 +641,13 @@ function mayarWebhook(p, e) {
       } catch (x) { verified = 'gagal'; status = 'perlu dicek'; note = String(x && x.message || x).slice(0, 150); }
     } else if (d.status === false || /^(unpaid|failed|expired)$/i.test(String(d.status))) { status = 'perlu dicek'; note = 'Status webhook: ' + d.status; }
     if (!plan) { status = 'perlu dicek'; note = (note ? note + '; ' : '') + 'Paket tidak dikenali (samakan nama produk Mayar dengan kolom nama_id, atau isi id_produk_mayar di lembar paket)'; }
-    var mods = plan ? modsOfPlan(plan[3]) : [];
-    if (status === 'diterapkan') until = extendModules(email, d.customerName, mods, Number(plan[4]) || 1);
+    var mods = plan ? modsOfPlan(plan[3]) : [], isOrg = !!(plan && Number(plan[11]) > 0);
+    if (status === 'diterapkan' && isOrg) {
+      var og = applyOrgPurchase(email, String(d.customerName || ''), plan, id, amount);
+      until = og.until; note = (note ? note + '; ' : '') + og.note;
+    } else if (status === 'diterapkan') until = extendModules(email, d.customerName, mods, Number(plan[4]) || 1);
     var refNote = '';
-    if (status === 'diterapkan') { try { refNote = creditReferral(email, id, plan, amount, mods); } catch (x) { refNote = 'referal gagal: ' + String(x && x.message || x).slice(0, 80); } }
+    if (status === 'diterapkan' && !isOrg) { try { refNote = creditReferral(email, id, plan, amount, mods); } catch (x) { refNote = 'referal gagal: ' + String(x && x.message || x).slice(0, 80); } }
     if (refNote) note = (note ? note + '; ' : '') + refNote;
     ps.appendRow([new Date(), id, email, String(d.customerName || ''), amount, String(d.productId || ''), String(d.productName || ''), plan ? plan[0] : '', mods.join('+'), plan ? plan[4] : '', status, verified, until, note]);
     act(email, 'payment', (plan ? plan[0] : '?') + ' ' + amount + ' ' + status, 'billing');
@@ -806,6 +867,362 @@ function adminWithdrawal(body) {
         : 'Penarikan bonus Ajak Teman Anda (' + id + ') sebesar Rp' + w[4] + ' tidak dapat diproses. Saldo dikembalikan ke akun Anda.') +
       (note ? '\nCatatan admin: ' + note : '') + '\n\nRincian ada di Area Member > Ajak Teman.');
   } catch (x2) { /* mail quota */ }
+  return { ok: true };
+}
+
+// ------------------------------------------------------------------------------------------- Langganan Institusi
+// A lembaga (institution) buys packs of seats (lembaga_paket: kuota + mulai..sampai). The seats active right now are the sum of
+// the packs running now. Members (lembaga_anggota) get All-in while their place in the list (by date added) is within the seats.
+// Seats are given by e-mail (managers), by a redeem code, or automatically to accounts of the institution's e-mail domain.
+// Personal subscriptions are never changed: access runs until the later of the personal and the institution date.
+var PUBLIC_DOMAINS = /^(gmail|googlemail|yahoo|ymail|rocketmail|outlook|hotmail|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|mail|zoho|yandex|tutanota)\.[a-z.]+$/i;
+var ORG_MEMO = null;
+function orgData() {
+  if (ORG_MEMO) return ORG_MEMO;
+  function rows(name, cols) { var sh = ss_().getSheetByName(name); if (!sh) return []; var last = sh.getLastRow(); return last > 1 ? sh.getRange(2, 1, last - 1, cols.length).getValues().map(function (r, i) { return { row: i + 2, v: r }; }) : []; }
+  ORG_MEMO = { orgs: rows(SH.org, ORG_COLS), packs: rows(SH.orgPack, ORGP_COLS), mems: rows(SH.orgMem, ORGM_COLS) };
+  return ORG_MEMO;
+}
+function orgReset() { ORG_MEMO = null; }
+function orgById(id) { id = String(id || ''); var o = orgData().orgs.filter(function (r) { return String(r.v[0]) === id; }); return o[0] || null; }
+function orgManagersOf(o) { return String(o.v[3] || '').toLowerCase().split(/[\s,;]+/).filter(Boolean); }
+function isOrgManager(o, email) { return orgManagersOf(o).indexOf(String(email).toLowerCase()) >= 0 || String(o.v[2]).toLowerCase() === String(email).toLowerCase(); }
+function orgActive(o) { return String(o.v[10] || 'aktif') !== 'nonaktif'; }
+function orgPacksOf(id) { return orgData().packs.filter(function (r) { return String(r.v[0]) === String(id); }); }
+function seatsAt(packs, t) { var n = 0; packs.forEach(function (p) { var a = asDate(p.v[4]), b = asDate(p.v[5]); if (a && b && a.getTime() <= t && t < b.getTime()) n += Number(p.v[3]) || 0; }); return n; }
+function orgUntil(packs) { var m = 0; packs.forEach(function (p) { var b = asDate(p.v[5]); if (b && b.getTime() > m) m = b.getTime(); }); return m ? new Date(m) : null; }
+function orgLastSeats(packs) { var best = null; packs.forEach(function (p) { var b = asDate(p.v[5]); if (b && (!best || b.getTime() >= asDate(best.v[5]).getTime())) best = p; }); return best ? Number(best.v[3]) || 0 : 0; }
+// Seats that can be filled: the seats running now, or the newest pack's seats (so a renewal bought ahead can be filled)
+function orgCapacity(packs) { return Math.max(seatsAt(packs, Date.now()), orgLastSeats(packs)); }
+function orgMembersOf(id) {
+  return orgData().mems.filter(function (r) { return String(r.v[0]) === String(id) && String(r.v[5]) === 'aktif'; })
+    .sort(function (a, b) { return (asDate(a.v[4]) || 0) - (asDate(b.v[4]) || 0) || a.row - b.row; });
+}
+// Until when does the member at position rank (0-based) keep a seat? null when no seat now.
+function seatUntil(packs, rank) {
+  var now = Date.now();
+  if (seatsAt(packs, now) <= rank) return null;
+  var cuts = []; packs.forEach(function (p) { [4, 5].forEach(function (i) { var d = asDate(p.v[i]); if (d && d.getTime() > now) cuts.push(d.getTime()); }); });
+  cuts.sort(function (a, b) { return a - b; });
+  var t = now;
+  for (var i = 0; i < cuts.length; i++) { if (seatsAt(packs, cuts[i]) <= rank) return new Date(cuts[i]); t = cuts[i]; }
+  return new Date(t);
+}
+function orgAccessFor(email) {
+  if (!email) return null;
+  var cache = CacheService.getScriptCache(), hit = cache.get('orgacc_' + email);
+  if (hit) { if (hit === '-') return null; var h = JSON.parse(hit); h.until = new Date(h.until); return h; }
+  var best = null;
+  orgData().mems.forEach(function (m) {
+    if (String(m.v[1]).toLowerCase() !== email || String(m.v[5]) !== 'aktif') return;
+    var o = orgById(m.v[0]); if (!o || !orgActive(o)) return;
+    var list = orgMembersOf(o.v[0]), rank = -1;
+    for (var i = 0; i < list.length; i++) if (String(list[i].v[1]).toLowerCase() === email) { rank = i; break; }
+    var u = rank < 0 ? null : seatUntil(orgPacksOf(o.v[0]), rank);
+    if (u && (!best || u.getTime() > best.until.getTime())) best = { id: String(o.v[0]), name: String(o.v[1]), until: u, modules: MODULES.slice() };
+  });
+  cache.put('orgacc_' + email, best ? JSON.stringify(best) : '-', 300);
+  return best;
+}
+function orgForget(emails) {
+  var c = CacheService.getScriptCache(); orgReset();
+  emails.forEach(function (e) { e = String(e).toLowerCase(); c.remove('orgacc_' + e); c.remove('acc_owner_' + e); });
+}
+function orgForgetAll(id) { orgReset(); orgForget(orgData().mems.filter(function (m) { return String(m.v[0]) === String(id); }).map(function (m) { return m.v[1]; })); }
+function newCode(prefix, exists) {
+  for (var t = 0; t < 40; t++) {
+    var c = prefix; for (var i = 0; i < 6; i++) c += REF_ALPHA.charAt(Math.floor(Math.random() * REF_ALPHA.length));
+    if (!exists(c)) return c;
+  }
+  throw new Error('CODE_RETRY');
+}
+function orgSetCells(o, obj) { var sh = ss_().getSheetByName(SH.org); Object.keys(obj).forEach(function (k) { var i = ORG_COLS.indexOf(k); sh.getRange(o.row, i + 1).setValue(obj[k]); o.v[i] = obj[k]; }); }
+function receiptNo() {
+  var props = PropertiesService.getScriptProperties(), n = Number(props.getProperty('ORG_RECEIPT_SEQ') || 0) + 1, d = new Date();
+  props.setProperty('ORG_RECEIPT_SEQ', String(n));
+  return 'ARS/' + d.getFullYear() + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + ('000' + n).slice(-4);
+}
+function createOrg(name, owner, note) {
+  var id = newCode('L', function (c) { return !!orgById(c); });
+  var code = newCode('LBG-', function (c) { return orgData().orgs.some(function (o) { return String(o.v[4]) === c; }); });
+  ss_().getSheetByName(SH.org).appendRow([id, String(name || '').slice(0, 120) || 'Lembaga ' + owner, owner, owner, code, 'ya', '', '', '', owner, 'aktif', new Date(), note || '']);
+  orgReset();
+  return orgById(id);
+}
+function addPack(o, trxId, planCode, seats, start, months, amount, kind, note) {
+  var end = new Date(start.getTime()); end.setMonth(end.getMonth() + months);
+  var no = receiptNo();
+  ss_().getSheetByName(SH.orgPack).appendRow([o.v[0], trxId, planCode, seats, start, end, amount, kind, new Date(), no, note || '']);
+  orgForgetAll(o.v[0]);
+  return { end: end, no: no };
+}
+// Mayar payment for a lembaga plan. Uses the intent set in the dashboard (renew / add seats / new); without one: renew the only
+// institution the buyer manages, or create a new one.
+function applyOrgPurchase(email, name, plan, trxId, amount) {
+  var props = PropertiesService.getScriptProperties(), raw = props.getProperty('orgint_' + email), intent = null;
+  try { intent = raw ? JSON.parse(raw) : null; } catch (x) { intent = null; }
+  if (intent && (Date.now() - intent.t > 3 * 864e5 || (intent.plan && intent.plan !== String(plan[0])))) intent = null;
+  var managed = orgData().orgs.filter(function (o) { return orgActive(o) && isOrgManager(o, email); });
+  var o = null, kind = 'baru';
+  if (intent && intent.kind !== 'new' && intent.org) { o = orgById(intent.org); if (o && !isOrgManager(o, email)) o = null; kind = intent.kind === 'add' ? 'tambah' : 'perpanjang'; }
+  else if (!intent && managed.length === 1) { o = managed[0]; kind = 'perpanjang'; }
+  if (!o) { o = createOrg(intent && intent.name || name || '', email, 'dibuat dari pembayaran ' + trxId); kind = 'baru'; }
+  if (!findUser(email)) ss_().getSheetByName(SH.users).appendRow(newUserRow(email, { name: name, method: '', note: 'dibuat dari pembayaran lembaga' }));
+  var months = Number(plan[4]) || 12, seats = Number(plan[11]) || 0, packs = orgPacksOf(o.v[0]), now = new Date(), start = now;
+  if (kind === 'perpanjang') { var u = orgUntil(packs); if (u && u.getTime() > now.getTime()) start = u; }
+  var r = addPack(o, trxId, plan[0], seats, start, months, amount, kind, '');
+  props.deleteProperty('orgint_' + email);
+  act(email, 'org_purchase', o.v[0] + ' ' + kind + ' ' + seats + ' akun', 'billing');
+  try {
+    sendMail(email, 'Langganan Institusi ARsitu aktif: ' + o.v[1], 'Terima kasih. Pembayaran ' + trxId + ' sudah diterapkan untuk <b>' + o.v[1] + '</b> (' + kind + ', ' + seats + ' akun, sampai ' +
+      Utilities.formatDate(r.end, 'Asia/Jakarta', 'd MMM yyyy') + ').\n\nTambahkan anggota, bagikan kode redeem, atau unduh kuitansi di ' + (APP_URL ? APP_URL + '#/akun/lembaga' : 'Area Member > Lembaga') + '.');
+  } catch (x) { /* mail quota */ }
+  return { until: r.end, note: 'lembaga ' + o.v[0] + ' (' + kind + ', ' + seats + ' akun, kuitansi ' + r.no + ')' };
+}
+function orgNeedManager(body) {
+  var x = sessionUser(body.session), o = orgById(body.org);
+  if (!o) throw new Error('NOT_FOUND');
+  if (!isOrgManager(o, x.email) && !isAdmin(x.email)) throw new Error('FORBIDDEN');
+  return { x: x, o: o };
+}
+function orgSummary(o) {
+  var packs = orgPacksOf(o.v[0]), now = Date.now(), until = orgUntil(packs), used = orgMembersOf(o.v[0]).length;
+  return { id: String(o.v[0]), name: String(o.v[1]), owner: String(o.v[2]), seats: seatsAt(packs, now), capacity: orgCapacity(packs), used: used,
+    until: iso(until), active: orgActive(o) && !!until && until.getTime() > now, status: String(o.v[10] || 'aktif') };
+}
+function orgMine(body) {
+  var x = sessionUser(body.session), email = x.email, d = orgData();
+  var memberOf = d.mems.filter(function (m) { return String(m.v[1]).toLowerCase() === email && String(m.v[5]) === 'aktif'; }).map(function (m) {
+    var o = orgById(m.v[0]); if (!o) return null;
+    var list = orgMembersOf(o.v[0]), rank = -1; for (var i = 0; i < list.length; i++) if (String(list[i].v[1]).toLowerCase() === email) rank = i;
+    var u = rank < 0 ? null : seatUntil(orgPacksOf(o.v[0]), rank);
+    return { id: String(o.v[0]), name: String(o.v[1]), how: String(m.v[2]), since: iso(m.v[4]), active: !!u && orgActive(o), until: iso(u) };
+  }).filter(Boolean);
+  var adm = isAdmin(email), manages = d.orgs.filter(function (o) { return adm || isOrgManager(o, email); }).map(orgSummary);
+  return { ok: true, memberOf: memberOf, manages: manages, plans: plans().orgPlans };
+}
+function orgUsage(emails) {
+  var set = {}; emails.forEach(function (e) { set[e] = { m: {}, last: '', n: 0 }; });
+  var sh = ss_().getSheetByName(SH.act), last = sh.getLastRow(), since = Date.now() - 30 * 864e5;
+  if (last < 2) return set;
+  var from = Math.max(2, last - 40000), rows = sh.getRange(from, 1, last - from + 1, 5).getValues();
+  rows.forEach(function (r) {
+    var e = String(r[1]).toLowerCase(), o = set[e]; if (!o) return;
+    var t = asDate(r[0]); if (!t || t.getTime() < since) return;
+    var mod = String(r[4] || ''); if (MODULES.indexOf(mod) >= 0) { o.m[mod] = (o.m[mod] || 0) + 1; o.n++; }
+    if (!o.last || t.getTime() > new Date(o.last).getTime()) o.last = t.toISOString();
+  });
+  return set;
+}
+function orgGet(body) {
+  var g = orgNeedManager(body), o = g.o, id = String(o.v[0]), packs = orgPacksOf(id), now = Date.now(), seatsNow = seatsAt(packs, now);
+  var list = orgMembersOf(id), emails = list.map(function (m) { return String(m.v[1]).toLowerCase(); }), use = orgUsage(emails);
+  var members = list.map(function (m, i) {
+    var e = String(m.v[1]).toLowerCase(), u = findUser(e), us = use[e] || { m: {}, n: 0, last: '' };
+    return { email: e, name: u ? String(u.v[U.nama] || '') : '', how: String(m.v[2]), by: String(m.v[3]), since: iso(m.v[4]), seat: i < seatsNow,
+      registered: !!u && Number(u.v[U.jumlah_masuk] || 0) > 0, lastLogin: u ? iso(u.v[U.terakhir_masuk]) : '', logins: u ? Number(u.v[U.jumlah_masuk] || 0) : 0,
+      usage: us.m, actions30: us.n, lastActive: us.last };
+  });
+  var pk = packs.map(function (p) { return { trx: String(p.v[1]), plan: String(p.v[2]), seats: Number(p.v[3]) || 0, start: iso(p.v[4]), end: iso(p.v[5]), amount: Number(p.v[6]) || 0, kind: String(p.v[7]), time: iso(p.v[8]), receipt: String(p.v[9]), running: asDate(p.v[4]) <= now && now < asDate(p.v[5]) }; }).reverse();
+  var res = orgSummary(o);
+  res.ok = true; res.managers = orgManagersOf(o); res.code = String(o.v[4]); res.codeOn = /^(ya|yes|1|true)$/i.test(String(o.v[5]));
+  res.domains = String(o.v[6] || '').split(/[\s,;]+/).filter(Boolean); res.npwp = String(o.v[7] || ''); res.address = String(o.v[8] || ''); res.billingEmail = String(o.v[9] || '');
+  res.members = members; res.packs = pk; res.plans = plans().orgPlans; res.isOwner = String(o.v[2]).toLowerCase() === g.x.email;
+  res.seller = { name: setting('penjual_nama'), address: setting('penjual_alamat'), npwp: setting('penjual_npwp'), contact: setting('penjual_kontak') };
+  res.bulkMax = Number(setting('lembaga_maks_email_massal')) || 300;
+  return res;
+}
+function orgUpdate(body) {
+  var g = orgNeedManager(body), name = String(body.name || '').trim().slice(0, 120);
+  if (!name) throw new Error('NAME_EMPTY');
+  var bill = normEmail(body.billingEmail || '') || String(g.o.v[9] || '');
+  withLock(function () { orgSetCells(g.o, { nama: name, npwp: String(body.npwp || '').trim().slice(0, 40), alamat: String(body.address || '').trim().slice(0, 300), email_tagihan: bill }); act(g.x.email, 'org_update', g.o.v[0], 'billing'); });
+  orgForgetAll(g.o.v[0]);
+  return { ok: true };
+}
+function addOrgMember(o, email, how, by) {
+  var sh = ss_().getSheetByName(SH.orgMem), d = orgData();
+  var ex = d.mems.filter(function (m) { return String(m.v[0]) === String(o.v[0]) && String(m.v[1]).toLowerCase() === email; })[0];
+  if (ex && String(ex.v[5]) === 'aktif') return 'ada';
+  if (orgMembersOf(o.v[0]).length >= orgCapacity(orgPacksOf(o.v[0]))) return 'penuh';
+  if (ex) { sh.getRange(ex.row, 3, 1, 4).setValues([[how, by, new Date(), 'aktif']]); }
+  else sh.appendRow([o.v[0], email, how, by, new Date(), 'aktif']);
+  orgReset(); orgForget([email]);
+  return 'ok';
+}
+function orgMembersAdd(body) {
+  var g = orgNeedManager(body), max = Number(setting('lembaga_maks_email_massal')) || 300;
+  var raw = Array.isArray(body.emails) ? body.emails : String(body.emails || '').split(/[\s,;]+/), seen = {}, list = [], bad = [];
+  raw.forEach(function (e) { var n = normEmail(e); if (!String(e || '').trim()) return; if (!n) { bad.push(String(e).slice(0, 80)); return; } if (!seen[n]) { seen[n] = 1; list.push(n); } });
+  if (!list.length && !bad.length) throw new Error('EMAIL_INVALID');
+  if (list.length > max) throw new Error('TOO_MANY');
+  var res = withLock(function () {
+    var r = { added: [], exists: [], full: [], invalid: bad };
+    list.forEach(function (e) { var st = addOrgMember(g.o, e, 'email', g.x.email); (st === 'ok' ? r.added : st === 'ada' ? r.exists : r.full).push(e); });
+    if (r.added.length) act(g.x.email, 'org_members', g.o.v[0] + ' +' + r.added.length, 'billing');
+    return r;
+  });
+  if (body.notify !== false) res.added.slice(0, 100).forEach(function (e) {
+    try {
+      sendMail(e, 'Anda mendapat akses ARsitu dari ' + g.o.v[1], 'Halo,\n\n<b>' + g.o.v[1] + '</b> memberi Anda akses ARsitu All-in (Collect, Stats, Q, Meta) melalui Langganan Institusi.\n\nMasuk atau daftar di ' +
+        (APP_URL || 'ARsitu') + ' dengan email ini (' + e + '). Pengelola lembaga dapat melihat nama, waktu masuk terakhir, dan jumlah aktivitas per modul Anda. Anda dapat keluar dari lembaga kapan saja di Area Member > Lembaga.');
+    } catch (x) { /* mail quota */ }
+  });
+  return { ok: true, added: res.added, exists: res.exists, full: res.full, invalid: res.invalid };
+}
+function orgMemberRemove(body) {
+  var g = orgNeedManager(body), email = normEmail(body.email);
+  if (!email) throw new Error('EMAIL_INVALID');
+  withLock(function () {
+    var m = orgData().mems.filter(function (r) { return String(r.v[0]) === String(g.o.v[0]) && String(r.v[1]).toLowerCase() === email && String(r.v[5]) === 'aktif'; })[0];
+    if (!m) throw new Error('NOT_FOUND');
+    ss_().getSheetByName(SH.orgMem).getRange(m.row, 6).setValue('dihapus');
+    act(g.x.email, 'org_members', g.o.v[0] + ' -' + email, 'billing');
+  });
+  orgForgetAll(g.o.v[0]);
+  return { ok: true };
+}
+function orgManagers(body) {
+  var g = orgNeedManager(body), email = normEmail(body.email), owner = String(g.o.v[2]).toLowerCase();
+  if (!email) throw new Error('EMAIL_INVALID');
+  var list = orgManagersOf(g.o);
+  if (body.op === 'remove') { if (email === owner) throw new Error('OWNER'); list = list.filter(function (e) { return e !== email; }); }
+  else { if (list.indexOf(email) < 0) list.push(email); if (list.length > 10) throw new Error('TOO_MANY'); }
+  withLock(function () { orgSetCells(g.o, { pengelola: list.join(', ') }); act(g.x.email, 'org_managers', g.o.v[0] + ' ' + (body.op === 'remove' ? '-' : '+') + email, 'billing'); });
+  if (body.op !== 'remove') { try { sendMail(email, 'Anda menjadi pengelola ' + g.o.v[1] + ' di ARsitu', 'Halo,\n\n' + g.x.email + ' menambahkan Anda sebagai pengelola Langganan Institusi <b>' + g.o.v[1] + '</b>. Kelola anggota di ' + (APP_URL ? APP_URL + '#/akun/lembaga' : 'Area Member > Lembaga') + '.'); } catch (x) { /* quota */ } }
+  return { ok: true, managers: list };
+}
+function orgCode(body) {
+  var g = orgNeedManager(body), op = String(body.op || '');
+  return withLock(function () {
+    if (op === 'regen') orgSetCells(g.o, { kode_redeem: newCode('LBG-', function (c) { return orgData().orgs.some(function (o) { return String(o.v[4]) === c; }); }), kode_aktif: 'ya' });
+    else if (op === 'on' || op === 'off') orgSetCells(g.o, { kode_aktif: op === 'on' ? 'ya' : 'tidak' });
+    else throw new Error('BAD_STATUS');
+    act(g.x.email, 'org_code', g.o.v[0] + ' ' + op, 'billing');
+    return { ok: true, code: String(g.o.v[4]), codeOn: String(g.o.v[5]) === 'ya' };
+  });
+}
+// A domain may be set only when a manager has an e-mail on that domain (the admin may set any); public mail domains are refused
+function orgDomains(body) {
+  var g = orgNeedManager(body), list = (Array.isArray(body.domains) ? body.domains : String(body.domains || '').split(/[\s,;]+/))
+    .map(function (d) { return String(d || '').trim().toLowerCase().replace(/^@/, ''); }).filter(Boolean);
+  var mine = orgManagersOf(g.o).concat([String(g.o.v[2]).toLowerCase()]).map(function (e) { return e.split('@')[1]; }), admin = isAdmin(g.x.email);
+  list.forEach(function (d) {
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) throw new Error('DOMAIN_INVALID');
+    if (PUBLIC_DOMAINS.test(d)) throw new Error('DOMAIN_PUBLIC');
+    if (!admin && !mine.some(function (m) { return m === d || (m && m.slice(-d.length - 1) === '.' + d); })) throw new Error('DOMAIN_NOT_YOURS');
+  });
+  if (list.length > 5) throw new Error('TOO_MANY');
+  withLock(function () { orgSetCells(g.o, { domain: list.join(', ') }); act(g.x.email, 'org_domain', g.o.v[0] + ' ' + list.join(','), 'billing'); });
+  return { ok: true, domains: list };
+}
+function domainOf(email) { return String(email).toLowerCase().split('@')[1] || ''; }
+function domainMatch(dom, list) { return list.some(function (d) { return dom === d || dom.slice(-d.length - 1) === '.' + d; }); }
+// Join the first institution whose domain matches and that still has a free seat (only when not already in one)
+function orgDomainJoin(email, locked) {
+  var dom = domainOf(email); if (!dom || PUBLIC_DOMAINS.test(dom)) return false;
+  var d = orgData();
+  var cands = d.orgs.filter(function (o) { return orgActive(o) && o.v[6] && domainMatch(dom, String(o.v[6]).toLowerCase().split(/[\s,;]+/).filter(Boolean)); });
+  if (!cands.length) return false;
+  if (d.mems.some(function (m) { return String(m.v[1]).toLowerCase() === email && String(m.v[5]) === 'aktif'; })) return false;
+  if (d.mems.some(function (m) { return String(m.v[1]).toLowerCase() === email && String(m.v[2]) === 'domain' && String(m.v[5]) !== 'aktif'; })) return false;  // left or removed before
+  function run() {
+    for (var i = 0; i < cands.length; i++) {
+      if (seatsAt(orgPacksOf(cands[i].v[0]), Date.now()) <= orgMembersOf(cands[i].v[0]).length) continue;
+      if (addOrgMember(cands[i], email, 'domain', 'domain') === 'ok') { act(email, 'org_join', cands[i].v[0] + ' domain', 'billing'); return true; }
+    }
+    return false;
+  }
+  return locked ? run() : withLock(function () { orgReset(); return run(); });
+}
+function orgIntent(body) {
+  var x = sessionUser(body.session), kind = String(body.kind || 'new'), plan = String(body.plan || '');
+  if (!/^(new|renew|add)$/.test(kind)) throw new Error('BAD_STATUS');
+  var p = plans().orgPlans.filter(function (q) { return q.code === plan; })[0];
+  if (!p) throw new Error('NOT_FOUND');
+  if (kind !== 'new') { var o = orgById(body.org); if (!o || !isOrgManager(o, x.email)) throw new Error('FORBIDDEN'); }
+  PropertiesService.getScriptProperties().setProperty('orgint_' + x.email, JSON.stringify({ kind: kind, org: String(body.org || ''), plan: plan, name: String(body.name || '').slice(0, 120), t: Date.now() }));
+  act(x.email, 'org_intent', kind + ' ' + plan + ' ' + (body.org || ''), 'billing');
+  return { ok: true, link: p.link };
+}
+function orgRedeem(body) {
+  var x = sessionUser(body.session), code = String(body.code || '').trim().toUpperCase();
+  if (tooManyTries('orgcode_' + x.email, 10)) throw new Error('RATE_LIMIT');
+  var o = orgData().orgs.filter(function (r) { return String(r.v[4]).toUpperCase() === code; })[0];
+  if (!o || !/^(ya|yes|1|true)$/i.test(String(o.v[5])) || !orgActive(o)) throw new Error('CODE_INVALID');
+  var st = withLock(function () {
+    if (seatsAt(orgPacksOf(o.v[0]), Date.now()) <= orgMembersOf(o.v[0]).length) return 'penuh';
+    var r = addOrgMember(o, x.email, 'kode', 'kode');
+    if (r === 'ok') act(x.email, 'org_join', o.v[0] + ' kode', 'billing');
+    return r;
+  });
+  if (st === 'penuh') throw new Error('ORG_FULL');
+  return { ok: true, org: String(o.v[1]), already: st === 'ada', user: userOut(findUser(x.email).v, body.app) };
+}
+function orgLeave(body) {
+  var x = sessionUser(body.session);
+  withLock(function () {
+    var m = orgData().mems.filter(function (r) { return String(r.v[0]) === String(body.org) && String(r.v[1]).toLowerCase() === x.email && String(r.v[5]) === 'aktif'; })[0];
+    if (!m) throw new Error('NOT_FOUND');
+    ss_().getSheetByName(SH.orgMem).getRange(m.row, 6).setValue('keluar');
+    act(x.email, 'org_leave', String(body.org), 'billing');
+  });
+  orgForgetAll(body.org);
+  return { ok: true };
+}
+function orgQuote(body) {
+  var x = sessionUser(body.session), n = Math.floor(Number(body.seats) || 0), org = String(body.org || '').trim().slice(0, 120);
+  if (!org || n < 1) throw new Error('QUOTE_DATA');
+  if (tooManyTries('quote_' + x.email, 5)) throw new Error('RATE_LIMIT');
+  withLock(function () {
+    ss_().getSheetByName(SH.quote).appendRow([new Date(), x.email, String(body.name || x.u.v[U.nama] || '').slice(0, 80), org, n, String(body.months || '12').slice(0, 10), "'" + String(body.phone || '').replace(/[^\d+ -]/g, '').slice(0, 20), String(body.message || '').slice(0, 1000), 'baru', '']);
+    act(x.email, 'org_quote', org + ' ' + n, 'billing');
+  });
+  try {
+    String(ADMIN_EMAILS || '').split(/[\s,;]+/).filter(Boolean).forEach(function (a) {
+      sendMail(a, 'Permintaan penawaran lembaga: ' + org + ' (' + n + ' akun)', 'Dari: ' + x.email + (body.phone ? ' / ' + body.phone : '') + '\nLembaga: <b>' + org + '</b>\nJumlah akun: ' + n + '\nDurasi: ' + (body.months || 12) + ' bulan\n\n' + String(body.message || '') +
+        '\n\nBuat lembaganya di ' + (APP_URL ? APP_URL + '#/akun/admin' : 'Area Member > Admin') + ' setelah pembayaran diterima.');
+    });
+    sendMail(x.email, 'Permintaan penawaran ARsitu diterima', 'Terima kasih. Permintaan penawaran untuk <b>' + org + '</b> (' + n + ' akun) sudah kami terima. Tim ARsitu akan menghubungi Anda melalui email ini.');
+  } catch (x2) { /* quota */ }
+  return { ok: true };
+}
+function adminOrgs(body) {
+  adminOnly(body);
+  var d = orgData(), orgs = d.orgs.map(function (o) { var s = orgSummary(o); s.managers = orgManagersOf(o); s.code = String(o.v[4]); s.domains = String(o.v[6] || ''); s.packs = orgPacksOf(o.v[0]).length; return s; }).reverse();
+  var sh = ss_().getSheetByName(SH.quote), last = sh.getLastRow(), quotes = [];
+  if (last > 1) sh.getRange(2, 1, last - 1, QUOTE_COLS.length).getValues().forEach(function (r, i) { quotes.push({ row: i + 2, time: iso(r[0]), email: String(r[1]), name: String(r[2]), org: String(r[3]), seats: Number(r[4]) || 0, months: String(r[5]), phone: String(r[6]).replace(/^'/, ''), message: String(r[7]), status: String(r[8]), note: String(r[9]) }); });
+  return { ok: true, orgs: orgs, quotes: quotes.reverse() };
+}
+// Admin: create an institution (custom quote) or add a pack / change status of an existing one
+function adminOrgSave(body) {
+  var x = adminOnly(body);
+  return withLock(function () {
+    var o = body.id ? orgById(body.id) : null;
+    if (body.id && !o) throw new Error('NOT_FOUND');
+    if (!o) {
+      var owner = normEmail(body.owner); if (!owner) throw new Error('EMAIL_INVALID');
+      if (!String(body.name || '').trim()) throw new Error('NAME_EMPTY');
+      o = createOrg(String(body.name).trim(), owner, 'dibuat admin ' + x.email);
+    }
+    if (body.status === 'aktif' || body.status === 'nonaktif') orgSetCells(o, { status: body.status });
+    var seats = Math.floor(Number(body.seats) || 0), months = Math.floor(Number(body.months) || 0), res = { ok: true, id: String(o.v[0]) };
+    if (seats > 0 && months > 0) {
+      var start = new Date(), u = orgUntil(orgPacksOf(o.v[0]));
+      if (body.after && u && u.getTime() > start.getTime()) start = u;
+      var r = addPack(o, String(body.trx || 'MANUAL-' + Date.now()), 'manual', seats, start, months, Math.floor(Number(body.amount) || 0), body.after ? 'perpanjang' : (body.id ? 'tambah' : 'baru'), String(body.note || '').slice(0, 200));
+      res.receipt = r.no;
+    }
+    act(x.email, 'admin_org', o.v[0] + ' ' + seats + 'x' + months, 'billing');
+    orgForgetAll(o.v[0]);
+    return res;
+  });
+}
+function adminQuote(body) {
+  adminOnly(body);
+  var row = Math.floor(Number(body.row) || 0), sh = ss_().getSheetByName(SH.quote);
+  if (row < 2 || row > sh.getLastRow()) throw new Error('NOT_FOUND');
+  sh.getRange(row, 9, 1, 2).setValues([[String(body.status || 'diproses').slice(0, 20), String(body.note || '').slice(0, 200)]]);
   return { ok: true };
 }
 

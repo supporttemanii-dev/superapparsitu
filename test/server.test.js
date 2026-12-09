@@ -290,3 +290,94 @@ test('Ajak Teman: the setting ref_aktif=tidak turns it off; setup() adds the new
   assert.strictEqual(central.post({ a: 'referral', session: a.session }).friends, 0);
   assert.strictEqual(central.post({ a: 'referral', session: a.session }).rules.active, false);
 });
+
+test('Langganan Institusi: purchase, seats by e-mail, redeem code, domain, renew, add seats, managers, admin', () => {
+  const { central } = world();
+  const key = central.props.WEBHOOK_KEY;
+  const admin = central.post({ a: 'login', accessToken: 'good' });   // owner@gmail.com is the admin
+  const reg = (email) => { central.post({ a: 'register', email, password: 'rahasia123', name: email.split('@')[0] }); return central.post({ a: 'registerVerify', email, code: codeFrom(central.mails) }); };
+  const pay = (id, email, name, amount) => central.post({ event: 'payment.received', data: { id, customerEmail: email, customerName: 'Fakultas Kedokteran', amount, productName: name } }, { a: 'mayar', key });
+  const pl = central.post({ a: 'plans' });
+  assert.strictEqual(pl.orgPlans.length, 8);
+  assert.ok(pl.plans.every((p) => !p.seats), 'institution plans are kept out of the personal list');
+  const t10 = pl.orgPlans.find((p) => p.code === 'lbg10-12');
+  assert.strictEqual(t10.seats, 10); assert.strictEqual(t10.price, 4632000); assert.strictEqual(t10.was, 5790000);
+  // staff of the faculty buys 10 seats for 12 months (no intent: a new institution)
+  const tu = reg('tu@fk.unud.ac.id');
+  assert.strictEqual(pay('O1', 'tu@fk.unud.ac.id', 'ARsitu Lembaga 10 akun 12 bulan', 4632000).status, 'diterapkan');
+  let mine = central.post({ a: 'orgMine', session: tu.session });
+  assert.strictEqual(mine.manages.length, 1);
+  const org = mine.manages[0].id;
+  assert.strictEqual(mine.manages[0].seats, 10); assert.strictEqual(mine.manages[0].used, 0);
+  assert.strictEqual(central.post({ a: 'me', session: tu.session }).user.modules.stats.active, false, 'the buyer has no seat until added');
+  // add members by e-mail (one invalid, one duplicate); they get All-in and an e-mail
+  const r = central.post({ a: 'orgMembersAdd', session: tu.session, org, emails: 'a@x.id, b@x.id\nB@x.id; bukan-email tu@fk.unud.ac.id' });
+  assert.deepStrictEqual(r.added, ['a@x.id', 'b@x.id', 'tu@fk.unud.ac.id']); assert.deepStrictEqual(r.invalid, ['bukan-email']);
+  assert.ok(central.mails.some((m) => m.to === 'a@x.id' && /Fakultas Kedokteran/.test(m.subject)));
+  const a = reg('a@x.id');
+  let me = central.post({ a: 'me', session: a.session }).user;
+  assert.ok(me.modules.meta.active && me.modules.collect.active && me.modules.stats.org === 'Fakultas Kedokteran');
+  // personal subscription longer than the institution: the later date wins and nothing personal is lost
+  central.ctx.beriAkses('a@x.id', 'q', 24);
+  me = central.post({ a: 'me', session: a.session }).user;
+  assert.ok(!me.modules.q.org && new Date(me.modules.q.until) - Date.now() > 600 * 864e5);
+  // redeem code
+  const g = central.post({ a: 'orgGet', session: tu.session, org });
+  assert.ok(/^LBG-[A-Z2-9]{6}$/.test(g.code) && g.codeOn && g.members.length === 3 && g.packs.length === 1 && /^ARS\/\d{4}\/\d{2}\/0001$/.test(g.packs[0].receipt));
+  assert.strictEqual(g.members.find((m) => m.email === 'a@x.id').registered, true);
+  const c = reg('c@gmail.com');
+  assert.strictEqual(central.post({ a: 'orgRedeem', session: c.session, code: 'LBG-XXXXXX' }).error, 'CODE_INVALID');
+  const rd = central.post({ a: 'orgRedeem', session: c.session, code: g.code.toLowerCase() });
+  assert.ok(rd.ok && rd.org === 'Fakultas Kedokteran' && rd.user.modules.stats.active);
+  // domain: public domains and domains the managers do not own are refused
+  assert.strictEqual(central.post({ a: 'orgDomains', session: tu.session, org, domains: 'gmail.com' }).error, 'DOMAIN_PUBLIC');
+  assert.strictEqual(central.post({ a: 'orgDomains', session: tu.session, org, domains: 'ui.ac.id' }).error, 'DOMAIN_NOT_YOURS');
+  assert.ok(central.post({ a: 'orgDomains', session: tu.session, org, domains: 'unud.ac.id' }).ok);
+  const dsn = reg('dosen@unud.ac.id');     // sign-in joins automatically
+  assert.ok(central.post({ a: 'me', session: dsn.session }).user.modules.meta.active);
+  assert.strictEqual(central.post({ a: 'orgGet', session: tu.session, org }).members.find((m) => m.email === 'dosen@unud.ac.id').how, 'domain');
+  // fill up to 10, then the list is full
+  central.post({ a: 'orgMembersAdd', session: tu.session, org, emails: ['e1@x.id', 'e2@x.id', 'e3@x.id', 'e4@x.id', 'e5@x.id'], notify: false });
+  const full = central.post({ a: 'orgMembersAdd', session: tu.session, org, emails: ['e6@x.id'] });
+  assert.deepStrictEqual(full.full, ['e6@x.id']);
+  const z = reg('z@x.id');
+  assert.strictEqual(central.post({ a: 'orgRedeem', session: z.session, code: g.code }).error, 'ORG_FULL');
+  // add seats from the dashboard (intent): +30 seats now, for 6 months
+  const it = central.post({ a: 'orgIntent', session: tu.session, kind: 'add', org, plan: 'lbg30-6' });
+  assert.ok(it.ok);
+  pay('O2', 'tu@fk.unud.ac.id', 'ARsitu Lembaga 30 akun 6 bulan', 7329000);
+  mine = central.post({ a: 'orgMine', session: tu.session });
+  assert.strictEqual(mine.manages.length, 1); assert.strictEqual(mine.manages[0].seats, 40);
+  assert.ok(central.post({ a: 'orgRedeem', session: z.session, code: g.code }).ok);
+  // remove a member: access ends; leaving works too
+  assert.ok(central.post({ a: 'orgMemberRemove', session: tu.session, org, email: 'c@gmail.com' }).ok);
+  assert.strictEqual(central.post({ a: 'me', session: c.session }).user.modules.stats.active, false);
+  assert.ok(central.post({ a: 'orgLeave', session: z.session, org }).ok);
+  assert.strictEqual(central.post({ a: 'me', session: z.session }).user.modules.stats.active, false);
+  // renewal without intent: starts at the end of the current term
+  const endBefore = new Date(central.post({ a: 'orgMine', session: tu.session }).manages[0].until);
+  pay('O3', 'tu@fk.unud.ac.id', 'ARsitu Lembaga 10 akun 12 bulan', 4632000);
+  const endAfter = new Date(central.post({ a: 'orgMine', session: tu.session }).manages[0].until);
+  assert.ok(endAfter - endBefore > 360 * 864e5);
+  // managers: a second manager can manage; the owner cannot be removed; others are forbidden
+  const st = reg('staf@fk.unud.ac.id');
+  assert.strictEqual(central.post({ a: 'orgGet', session: st.session, org }).error, 'FORBIDDEN');
+  assert.ok(central.post({ a: 'orgManagers', session: tu.session, org, email: 'staf@fk.unud.ac.id' }).ok);
+  assert.ok(central.post({ a: 'orgGet', session: st.session, org }).ok);
+  assert.strictEqual(central.post({ a: 'orgManagers', session: st.session, org, op: 'remove', email: 'tu@fk.unud.ac.id' }).error, 'OWNER');
+  assert.ok(central.post({ a: 'orgUpdate', session: st.session, org, name: 'FK Universitas Udayana', npwp: '01.234.567.8-901.000', address: 'Denpasar' }).ok);
+  assert.strictEqual(central.post({ a: 'orgMine', session: a.session }).memberOf[0].name, 'FK Universitas Udayana');
+  // institution purchases do not earn Ajak Teman rewards
+  const payRows = central.ss.getSheetByName('pembayaran').getRange(2, 1, 3, 14).getValues();
+  assert.ok(payRows.every((x) => /lembaga/.test(x[13]) && !/referal/.test(x[13])));
+  // quote request and admin
+  assert.ok(central.post({ a: 'orgQuote', session: st.session, org: 'Universitas Udayana', seats: 400, months: 12, phone: '0812', message: 'Untuk seluruh fakultas' }).ok);
+  assert.strictEqual(central.post({ a: 'adminOrgs', session: st.session }).error, 'FORBIDDEN');
+  const ao = central.post({ a: 'adminOrgs', session: admin.session });
+  assert.strictEqual(ao.orgs.length, 1); assert.strictEqual(ao.quotes[0].seats, 400);
+  const made = central.post({ a: 'adminOrgSave', session: admin.session, name: 'Universitas Udayana', owner: 'rektorat@unud.ac.id', seats: 400, months: 12, amount: 90000000 });
+  assert.ok(made.ok && made.receipt);
+  assert.ok(central.post({ a: 'adminQuote', session: admin.session, row: ao.quotes[0].row, status: 'selesai', note: made.id }).ok);
+  assert.ok(central.post({ a: 'adminOrgSave', session: admin.session, id: org, status: 'nonaktif' }).ok);
+  assert.strictEqual(central.post({ a: 'me', session: a.session }).user.modules.stats.active, false, 'a deactivated institution gives no access');
+});

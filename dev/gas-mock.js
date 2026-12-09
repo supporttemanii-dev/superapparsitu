@@ -89,6 +89,7 @@ function loadScript(file, opts) {
       base64DecodeWebSafe: (s) => [...Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64')],
       base64Decode: (s) => [...Buffer.from(s, 'base64')],
       base64Encode: (b) => Buffer.from((b || []).map((x) => x & 255)).toString('base64'),
+      formatDate: (d, tz, f) => { const x = new Date(d), M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return f.replace('yyyy', x.getFullYear()).replace('MMM', M[x.getMonth()]).replace(/\bd\b/, x.getDate()); },
       newBlob: blob,
       computeHmacSha256Signature: (v, k) => [...crypto.createHmac('sha256', k).update(v).digest()].map((b) => (b > 127 ? b - 256 : b))
     },
