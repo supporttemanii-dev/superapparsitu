@@ -75,3 +75,44 @@
 .ars-switch-menu a small { display: block; color: var(--ars-muted); font-weight: 400; font-size: 12px; }
 .ars-dot { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; font: 700 12px var(--ars-head); flex: none; }
 .ars-dot.collect { background: var(--ars-teal); } .ars-dot.stats { background: var(--ars-deep); } .ars-dot.q { background: var(--ars-gold); } .ars-dot.meta { background: #6A4C93; } .ars-dot.home { background: var(--ars-ink); }
+
+/* ---- video tutorials (top-bar button, start-page card, player dialog) ---- */
+.ars-switch.with-tut { display: inline-flex; align-items: center; gap: 6px; }
+.ars-tut-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .28); background: transparent; color: #fff; font: 500 12.5px var(--ars-font); cursor: pointer; white-space: nowrap; }
+.ars-tut-btn:hover, .ars-tut-btn:focus-visible { background: rgba(255, 255, 255, .12); }
+.ars-tut-btn svg { width: 16px; height: 16px; flex: none; }
+@media (max-width: 560px) { .ars-tut-btn span { display: none; } .ars-tut-btn { padding: 0; width: 30px; justify-content: center; } }
+.ars-tut-ov { padding: 12px; }
+.ars-tut-box { background: #0B2A2C; color: #fff; border-radius: 16px; width: min(960px, 100%); max-height: calc(100vh - 24px); overflow: auto; box-shadow: 0 24px 70px rgba(0, 0, 0, .4); font-family: var(--ars-font); }
+.ars-tut-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; }
+.ars-tut-head strong { font: 600 15px var(--ars-head); }
+.ars-tut-head .ars-x { position: static; color: #fff; border: 0; background: none; font-size: 24px; line-height: 1; cursor: pointer; width: 36px; height: 36px; border-radius: 8px; }
+.ars-tut-head .ars-x:hover { background: rgba(255, 255, 255, .12); }
+.ars-tut-ext { color: #F2D9A9; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.ars-tut-stage { position: relative; aspect-ratio: 16 / 9; background: #0B4F52; }
+.ars-tut-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.ars-tut-note { margin: 0; padding: 12px 16px 16px; font-size: 13.5px; line-height: 1.5; color: rgba(255, 255, 255, .85); }
+@media (max-width: 560px) { .ars-tut-ext { display: none; } }
+.ars-tut-poster { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 7% 8%; cursor: pointer; color: #fff; text-align: left; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px;
+  background: radial-gradient(120% 90% at 85% 10%, rgba(184, 132, 47, .35), transparent 55%), linear-gradient(135deg, #0E8C86, #0B4F52 60%, #0B2A2C); font-family: var(--ars-font); }
+.ars-tut-logo { position: absolute; top: 7%; left: 8%; height: 12%; width: auto; }
+.ars-tut-mod { display: inline-flex; align-items: center; gap: 10px; font: 700 clamp(18px, 3vw, 32px)/1.15 var(--ars-head); }
+.ars-tut-mod .ars-dot { width: 1.3em; height: 1.3em; font-size: .6em; }
+.ars-tut-title { font-size: clamp(12px, 1.4vw, 16px); opacity: .85; }
+.ars-tut-yt { position: absolute; top: 7%; right: 8%; font-size: 12px; font-weight: 600; letter-spacing: .5px; opacity: .75; }
+.ars-tut-play { position: absolute; left: 50%; top: 46%; width: 76px; height: 54px; margin: -27px 0 0 -38px; border-radius: 14px; background: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); transition: transform .15s, background .15s; }
+.ars-tut-play::after { content: ''; position: absolute; left: 31px; top: 16px; border-style: solid; border-width: 11px 0 11px 18px; border-color: transparent transparent transparent #0B4F52; }
+.ars-tut-poster:hover .ars-tut-play, .ars-tut-poster:focus-visible .ars-tut-play, .ars-tut-thumb:hover .ars-tut-play, .ars-tut-thumb:focus-visible .ars-tut-play { transform: scale(1.08); background: var(--ars-gold); }
+.ars-tut-poster:hover .ars-tut-play::after, .ars-tut-poster:focus-visible .ars-tut-play::after, .ars-tut-thumb:hover .ars-tut-play::after, .ars-tut-thumb:focus-visible .ars-tut-play::after { border-left-color: #fff; }
+.ars-tut-play.sm { width: 46px; height: 33px; margin: -16px 0 0 -23px; border-radius: 9px; }
+.ars-tut-play.sm::after { left: 18px; top: 9px; border-width: 7.5px 0 7.5px 12px; }
+.ars-tut-card { display: flex; gap: 16px; align-items: center; background: #fff; border: 1px solid var(--ars-line); border-left: 4px solid var(--ars-gold); border-radius: 12px; padding: 12px; margin: 14px 0; font-family: var(--ars-font); color: var(--ars-ink); text-align: left; }
+.ars-tut-thumb { position: relative; flex: none; width: 168px; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; cursor: pointer; padding: 0;
+  background: radial-gradient(120% 90% at 85% 10%, rgba(184, 132, 47, .4), transparent 55%), linear-gradient(135deg, #0E8C86, #0B4F52 60%, #0B2A2C); }
+.ars-tut-body { min-width: 0; flex: 1; }
+.ars-tut-k { font-size: 11px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--ars-gold); }
+.ars-tut-body strong { display: block; font: 600 15px/1.3 var(--ars-head); margin: 2px 0 4px; }
+.ars-tut-body p { margin: 0 0 8px; font-size: 13px; line-height: 1.45; color: var(--ars-muted); }
+.ars-tut-acts { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.ars-tut-acts .ars-btn.sm, .ars-btn.sm { padding: 7px 14px; font-size: 13px; }
+@media (max-width: 560px) { .ars-tut-card { flex-direction: column; align-items: stretch; } .ars-tut-thumb { width: 100%; } }

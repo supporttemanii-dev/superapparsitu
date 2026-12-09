@@ -1,5 +1,7 @@
 /*
- * ARsitu: single sign-on client shared by the portal, ARsitu Collect, ARsitu Stats and ARsitu Q.
+ * ARsitu: single sign-on client shared by the portal, ARsitu Collect, ARsitu Stats, ARsitu Q and ARsitu Meta.
+ * Also: the per-module video tutorials (button in every module's top bar, cards, portal player) and the Ajak Teman
+ * referral link (?ref=CODE on any page is remembered for 30 days and sent once when an account is created).
  *
  * One session for every module: the signed session from the ARsitu server is kept in localStorage
  * ("arsitu.session"), so signing in once (Google, or email + password) opens all modules on this site.
@@ -30,6 +32,19 @@
     return CFG.publicUrl || '/';
   })();
 
+  // ---------------------------------------------------------------- Ajak Teman: remember ?ref=CODE for 30 days
+  var RKEY = 'arsitu.ref', REF_DAYS = 30;
+  function refCode() { try { var r = JSON.parse(store(RKEY) || 'null'); return r && r.c && Date.now() - r.t < REF_DAYS * 864e5 ? r.c : ''; } catch (e) { return ''; } }
+  (function () {
+    try {
+      var m = /[?&]ref=([A-Za-z0-9]{4,12})(?:&|$)/.exec(location.search);
+      if (!m) return;
+      store(RKEY, JSON.stringify({ c: m[1].toUpperCase(), t: Date.now() }));
+      var q = location.search.replace(/([?&])ref=[^&]*(&|$)/, function (x, a, b) { return b ? a : ''; }).replace(/[?&]$/, '');
+      history.replaceState(null, '', location.pathname + q + location.hash);
+    } catch (e) { /* storage blocked: the link still opens the site */ }
+  })();
+
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } return null; }
   function sstore(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } return null; }
 
@@ -51,6 +66,7 @@
     var cur = session();
     var s = { token: token || (cur && cur.token), email: u.email, name: u.name || '', picture: u.picture || '', method: u.method || '', hasPassword: !!u.hasPassword,
       google: !!u.google, admin: !!u.admin, modules: u.modules || {}, created: u.created || '', checkedAt: Date.now() };
+    if (token) store(RKEY, null);   // the code was sent with this sign-in; the server links new accounts only
     return saveSession(s);
   }
   function active(mod, s) {
@@ -67,6 +83,7 @@
     if (!url) return Promise.reject(new Error('NO_SERVER'));
     var s = session();
     if (body.session === true) body.session = s ? s.token : '';
+    if (/^(login|register|registerVerify|passwordLogin|reset)$/.test(body.a) && refCode()) body.ref = refCode();
     body.lang = body.lang || lang();
     // text/plain keeps the request "simple" (no CORS preflight), which Apps Script web apps need
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
@@ -188,6 +205,10 @@
       if (e && !/[?&]email=/.test(u)) u += (u.indexOf('?') < 0 ? '?' : '&') + 'email=' + encodeURIComponent(e);
       return u;
     },
+    tutorial: tutorial, tutorials: tutorials, tutorialOpen: tutorialOpen, tutorialButton: tutorialButton, tutorialCard: tutorialCard, tutorialAuto: tutorialAuto, tutorialPlayer: tutPlayer,
+    refCode: refCode,
+    referral: function () { return post({ a: 'referral', session: true }); },
+    referralLink: function (code) { return (CFG.publicUrl || BASE) + '?ref=' + encodeURIComponent(code); },
     errText: errText, loginDialog: loginDialog, rupiah: rupiah, fmtDate: fmtDate, avatar: avatar, moduleMenu: moduleMenu, logoHtml: logoHtml, icon: icon
   };
 
@@ -222,6 +243,12 @@
     TOO_BIG: ['Data terlalu besar untuk satu entri.', 'The data are too large for one entry.'],
     FILE_TOO_BIG: ['Berkas terlalu besar (maksimal 25 MB).', 'The file is too large (25 MB at most).'],
     SESSION_MISSING: ['Silakan masuk untuk membuka review tim.', 'Please sign in to open the team review.'],
+    WITHDRAW_DATA: ['Lengkapi tujuan transfer: jenis, nama bank atau e-wallet, nomor, dan nama pemilik.', 'Complete the transfer details: type, bank or e-wallet, number and account holder.'],
+    WITHDRAW_MIN: ['Saldo belum mencapai batas minimal penarikan.', 'Your balance has not reached the minimum withdrawal yet.'],
+    WITHDRAW_BALANCE: ['Jumlah penarikan melebihi saldo.', 'The amount is more than your balance.'],
+    WITHDRAW_PENDING: ['Masih ada penarikan yang menunggu diproses admin.', 'A withdrawal is still waiting for the admin.'],
+    WITHDRAW_DONE: ['Penarikan ini sudah diproses.', 'This withdrawal has already been processed.'],
+    NOTE_REQUIRED: ['Tulis alasan penolakan.', 'Write the reason for rejecting.'],
     LIMIT_PROJECTS: ['Batas jumlah proyek pada paket Anda tercapai. Upgrade modul ini (atau All-in) untuk menambah proyek.', 'Project limit of your plan reached. Upgrade this module (or All-in) for more projects.'],
     LIMIT_FORMS: ['Batas jumlah formulir pada paket ini tercapai. Upgrade ARsitu Collect untuk menambah formulir.', 'Form limit of this plan reached. Upgrade ARsitu Collect for more forms.'],
     LIMIT_MEMBERS: ['Batas jumlah anggota/enumerator pada paket ini tercapai.', 'Member/enumerator limit of this plan reached.'],
@@ -299,7 +326,102 @@
       setTimeout(function () { document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', onKey, true); window.addEventListener('resize', close); var f = menu && menu.querySelector('a'); if (f) f.focus(); }, 0);
     });
     wrap.appendChild(btn);
+    var tb = MODULES[current] ? tutorialButton(current) : null;
+    if (tb) { wrap.classList.add('with-tut'); wrap.appendChild(tb); }
     return wrap;
+  }
+
+  // ---------------------------------------------------------------- video tutorials (one per module)
+  // IDs come from config.js (tutorial: { collect, stats, q, meta, en: { ... } }); these are the defaults when a key is missing.
+  // An empty string in config.js hides that module's video. YouTube (youtube-nocookie.com) is loaded only after a click.
+  var TUT_DEFAULT = { collect: 'KUmnmntO6Ec', stats: 'JaLDVrdnCjU', q: 'OGgHb2bAzHk', meta: 'K21I-p-t-HI' };
+  var TUT_TEXT = {
+    collect: ['Membuat formulir, mengumpulkan data lapangan secara online dan offline, memantau dasbor, dan mengatur tim serta tugas.', 'Building forms, collecting field data online and offline, watching the dashboard, and managing the team and tasks.'],
+    stats: ['Mengunggah data, memilih analisis, membaca hasil statistik, membuat grafik, dan mengunduh laporan Word serta skrip R.', 'Uploading data, choosing an analysis, reading the statistical results, making charts, and downloading the Word report and R script.'],
+    q: ['Mengimpor transkrip dan media, membuat kode, menjalankan kueri dan matriks, serta menyusun visualisasi dan laporan kualitatif.', 'Importing transcripts and media, coding, running queries and matrices, and building qualitative visuals and reports.'],
+    meta: ['Mengimpor referensi, skrining blind bersama tim, ekstraksi data, risiko bias, meta-analisis, dan diagram PRISMA.', 'Importing references, blind screening with a team, data extraction, risk of bias, meta-analysis and the PRISMA diagram.']
+  };
+  function ytId(v) { v = String(v || '').trim(); var m = v.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(v) ? v : ''); }
+  function tutorial(mod) {
+    var T = CFG.tutorial && typeof CFG.tutorial === 'object' ? CFG.tutorial : {}, E = T.en && typeof T.en === 'object' ? T.en : {};
+    var idID = ytId(Object.prototype.hasOwnProperty.call(T, mod) ? T[mod] : TUT_DEFAULT[mod]), idEN = ytId(E[mod]);
+    if (!idID || !MODULES[mod]) return null;
+    var en = lang() === 'en', tx = TUT_TEXT[mod] || ['', ''];
+    return { mod: mod, id: en && idEN ? idEN : idID, translated: en && !idEN, name: MODULES[mod].name, title: L('Tutorial ', 'Tutorial: ') + MODULES[mod].name, text: L(tx[0], tx[1]),
+      url: 'https://www.youtube.com/watch?v=' + (en && idEN ? idEN : idID) };
+  }
+  function tutorials() { return Object.keys(MODULES).map(tutorial).filter(Boolean); }
+  // The branded poster with a play button; clicking it swaps in the YouTube player
+  function tutPlayer(t, host, autoplay) {
+    function play() {
+      var f = el('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + t.id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1' + (lang() === 'en' ? '&hl=en&cc_lang_pref=en' : '&hl=id'),
+        title: t.title, allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
+      host.innerHTML = ''; host.appendChild(f); try { f.focus(); } catch (e) { /* ignore */ }
+    }
+    host.innerHTML = '';
+    if (autoplay) return play();
+    var b = el('button', { type: 'button', class: 'ars-tut-poster', 'aria-label': L('Putar video ', 'Play video ') + t.title },
+      el('img', { src: BASE + 'assets/img/logo-utama-putih.png', alt: '', class: 'ars-tut-logo' }),
+      el('span', { class: 'ars-tut-mod' }, el('span', { class: 'ars-dot ' + t.mod, text: MODULES[t.mod].short }), t.name),
+      el('span', { class: 'ars-tut-title', text: L('Video tutorial', 'Video tutorial') }),
+      el('span', { class: 'ars-tut-play', 'aria-hidden': 'true' }), el('span', { class: 'ars-tut-yt', text: 'YouTube' }));
+    b.addEventListener('click', play);
+    host.appendChild(b);
+  }
+  function tutorialOpen(mod) {
+    var t = tutorial(mod); if (!t) return;
+    var ov = el('div', { class: 'ars-overlay ars-tut-ov', role: 'dialog', 'aria-modal': 'true', 'aria-label': t.title });
+    function close() { ov.remove(); document.removeEventListener('keydown', esc, true); }
+    function esc(e) { if (e.key === 'Escape') close(); }
+    var stage = el('div', { class: 'ars-tut-stage' });
+    var box = el('div', { class: 'ars-tut-box' },
+      el('div', { class: 'ars-tut-head' }, el('span', { class: 'ars-dot ' + mod, text: MODULES[mod].short }), el('strong', { text: t.title }), el('span', { style: 'flex:1' }),
+        el('a', { href: t.url, target: '_blank', rel: 'noopener', class: 'ars-tut-ext', text: L('Buka di YouTube', 'Open on YouTube') }),
+        el('button', { type: 'button', class: 'ars-x', 'aria-label': L('Tutup', 'Close'), text: '×', onclick: close })),
+      stage, el('p', { class: 'ars-tut-note', text: t.text + (t.translated ? ' ' + L('', 'The video is in Indonesian: turn on auto-translated captions in YouTube (CC, then Settings, Subtitles, Auto-translate).') : '') }));
+    ov.appendChild(box);
+    ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); });
+    document.addEventListener('keydown', esc, true);
+    document.body.appendChild(ov);
+    tutPlayer(t, stage, true);
+    A.log('tutorial', t.mod, t.mod);
+  }
+  // Top-bar button (added next to the module switcher in every module)
+  function tutorialButton(mod) {
+    if (!tutorial(mod)) return null;
+    return el('button', { type: 'button', class: 'ars-tut-btn', title: L('Video tutorial', 'Video tutorial'), 'aria-label': L('Video tutorial ', 'Video tutorial ') + MODULES[mod].name,
+      html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg><span>' + L('Tutorial', 'Tutorial') + '</span>',
+      onclick: function () { tutorialOpen(mod); } });
+  }
+  // Card for a module's start page. Hidden for good with "Sembunyikan" (the top-bar button stays).
+  function tutorialCard(mod) {
+    var t = tutorial(mod); if (!t || store('arsitu.tuthide.' + mod) === '1') return null;
+    var card = el('div', { class: 'ars-tut-card' });
+    var thumb = el('button', { type: 'button', class: 'ars-tut-thumb', 'aria-label': L('Putar video ', 'Play video ') + t.title, onclick: function () { tutorialOpen(mod); } },
+      el('span', { class: 'ars-tut-play sm', 'aria-hidden': 'true' }));
+    card.appendChild(thumb);
+    card.appendChild(el('div', { class: 'ars-tut-body' },
+      el('div', { class: 'ars-tut-k', text: L('Video tutorial', 'Video tutorial') }),
+      el('strong', { text: L('Baru di ', 'New to ') + t.name + L('? Tonton panduannya', '? Watch the guide') }),
+      el('p', { text: t.text }),
+      el('div', { class: 'ars-tut-acts' },
+        el('button', { type: 'button', class: 'ars-btn sm', text: L('Tonton tutorial', 'Watch the tutorial'), onclick: function () { tutorialOpen(mod); } }),
+        el('button', { type: 'button', class: 'ars-link', text: L('Sembunyikan', 'Hide'), onclick: function () { store('arsitu.tuthide.' + mod, '1'); card.remove(); } }))));
+    return card;
+  }
+  // For pages whose start screen is drawn later (ARsitu Stats and Q): put the card into every new match of selector
+  function tutorialAuto(mod, selector, where) {
+    function fill() {
+      Array.prototype.forEach.call(document.querySelectorAll(selector), function (n) {
+        if (n.querySelector('.ars-tut-card') || n.getAttribute('data-ars-tut')) return;
+        n.setAttribute('data-ars-tut', '1');
+        var c = tutorialCard(mod); if (!c) return;
+        var ref = where ? n.querySelector(where) : null;
+        if (ref && ref.nextSibling) n.insertBefore(c, ref.nextSibling); else if (ref) n.appendChild(c); else n.insertBefore(c, n.firstChild);
+      });
+    }
+    fill();
+    try { new MutationObserver(fill).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* old browser */ }
   }
 
   // ---------------------------------------------------------------- the login dialog (all modules)

@@ -1045,7 +1045,7 @@
 </script>
 <script src="../assets/js/arsitu.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function () { try { var b = document.querySelector('.topbar .brand'); if (b && window.ARSITU) { b.parentNode.insertBefore(window.ARSITU.moduleMenu('q'), b.nextSibling); b.style.cursor = 'pointer'; b.title = 'ARsitu'; b.addEventListener('click', function () { location.href = '../'; }); } } catch (e) { /* ignore */ } });
+document.addEventListener('DOMContentLoaded', function () { try { var b = document.querySelector('.topbar .brand'); if (b && window.ARSITU) { b.parentNode.insertBefore(window.ARSITU.moduleMenu('q'), b.nextSibling); b.style.cursor = 'pointer'; b.title = 'ARsitu'; b.addEventListener('click', function () { location.href = '../'; }); } if (window.ARSITU && window.ARSITU.tutorialAuto) window.ARSITU.tutorialAuto('q', '.welcome', '.welcome-head'); } catch (e) { /* ignore */ } });
 </script>
 <script>
 /*

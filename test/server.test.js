@@ -200,3 +200,93 @@ test('setup() upgrades an older server sheet: new user column, settings and Meta
   assert.ok(set._data.some(r => r[0] === 'free_meta_records'));
   assert.ok(central.ctx.modulesOf(central.ctx.findUser('x@x.id').v).stats.active);
 });
+
+test('Ajak Teman: code, sign-up through a link, time bonus, money bonus, withdrawal and admin processing', () => {
+  const { central } = world();
+  const key = central.props.WEBHOOK_KEY;
+  const admin = central.post({ a: 'login', accessToken: 'good' });            // owner@gmail.com is the admin
+  const regUser = (email, ref) => {
+    central.post({ a: 'register', email, password: 'rahasia123', name: email.split('@')[0], ref });
+    return central.post({ a: 'registerVerify', email, code: codeFrom(central.mails), ref });
+  };
+  const ani = regUser('ani@x.id');
+  const info0 = central.post({ a: 'referral', session: ani.session });
+  assert.ok(info0.ok && /^[A-Z2-9]{7}$/.test(info0.code) && info0.choice === 'masa' && info0.balance === 0 && info0.rules.percent === 5 && info0.rules.minWithdraw === 100000);
+  assert.strictEqual(central.post({ a: 'referral', session: ani.session }).code, info0.code, 'code is stable');
+  // friend signs up with the code (lower case also works); a self-referral and a code given at a later sign-in are ignored
+  const budi = regUser('budi@x.id', info0.code.toLowerCase());
+  assert.ok(budi.ok);
+  regUser('ani2@x.id', 'ZZZZZZZ');
+  assert.strictEqual(central.post({ a: 'referral', session: ani.session }).friends, 1);
+  const later = central.post({ a: 'passwordLogin', email: 'ani2@x.id', password: 'rahasia123', ref: info0.code });
+  assert.ok(later.ok);
+  assert.strictEqual(central.post({ a: 'referral', session: ani.session }).friends, 1, 'existing accounts are not re-linked');
+  // time bonus (default): 6-month plan bought by the friend gives 18 days on the same module
+  const pay = (id, email, name, amount) => central.post({ event: 'payment.received', data: { id, customerEmail: email, amount, productName: name } }, { a: 'mayar', key });
+  assert.strictEqual(pay('T1', 'budi@x.id', 'ARsitu Stats 6 bulan', 149000).status, 'diterapkan');
+  let me = central.post({ a: 'me', session: ani.session }).user;
+  const days = (new Date(me.modules.stats.until) - Date.now()) / 864e5;
+  assert.ok(days > 17.9 && days < 18.1, 'stats extended by 18 days: ' + days);
+  assert.ok(!me.modules.collect.active);
+  let info = central.post({ a: 'referral', session: ani.session });
+  assert.strictEqual(info.days, 18); assert.strictEqual(info.items[0].kind, 'masa'); assert.strictEqual(info.items[0].friend, 'b***i@x.id');
+  // switch to money: 5% of each later transaction
+  assert.strictEqual(central.post({ a: 'referralChoice', session: ani.session, choice: 'uang' }).choice, 'uang');
+  pay('T2', 'budi@x.id', 'ARsitu All-in 12 bulan', 579000);       // 28950
+  pay('T2', 'budi@x.id', 'ARsitu All-in 12 bulan', 579000);       // duplicate webhook: no double credit
+  info = central.post({ a: 'referral', session: ani.session });
+  assert.strictEqual(info.balance, 28950); assert.strictEqual(info.transactions, 2);
+  // below the minimum
+  const dest = { method: 'bank', provider: 'BCA', number: '1234567890', holder: 'Ani' };
+  assert.strictEqual(central.post(Object.assign({ a: 'withdrawRequest', session: ani.session }, dest)).error, 'WITHDRAW_MIN');
+  assert.strictEqual(central.post({ a: 'withdrawRequest', session: ani.session, method: 'bank', provider: '', number: '1', holder: '' }).error, 'WITHDRAW_DATA');
+  for (let i = 3; i <= 6; i++) pay('T' + i, 'budi@x.id', 'ARsitu All-in 12 bulan', 579000);
+  info = central.post({ a: 'referral', session: ani.session });
+  assert.strictEqual(info.balance, 28950 * 5);
+  assert.strictEqual(central.post(Object.assign({ a: 'withdrawRequest', session: ani.session, amount: 999999 }, dest)).error, 'WITHDRAW_BALANCE');
+  const w = central.post(Object.assign({ a: 'withdrawRequest', session: ani.session }, dest));
+  assert.ok(w.ok && w.amount === 144750 && /^WD/.test(w.id));
+  assert.ok(central.mails.some((m) => m.to === 'owner@gmail.com' && /Penarikan/.test(m.subject)), 'admin is emailed');
+  assert.strictEqual(central.post(Object.assign({ a: 'withdrawRequest', session: ani.session }, dest)).error, 'WITHDRAW_PENDING');
+  info = central.post({ a: 'referral', session: ani.session });
+  assert.strictEqual(info.balance, 0); assert.ok(info.pending); assert.strictEqual(info.withdrawals[0].number, '1234567890');
+  // admin page
+  assert.strictEqual(central.post({ a: 'adminReferral', session: ani.session }).error, 'FORBIDDEN');
+  const ar = central.post({ a: 'adminReferral', session: admin.session });
+  assert.ok(ar.ok && ar.totals.pendingCount === 1 && ar.totals.money === 144750 && ar.totals.days === 18 && ar.totals.friends === 1);
+  assert.strictEqual(ar.referrers[0].email, 'ani@x.id'); assert.strictEqual(ar.withdrawals[0].status, 'menunggu'); assert.strictEqual(ar.withdrawals[0].email, 'ani@x.id');
+  // rejection needs a note and gives the balance back; a new request then succeeds and is marked transferred
+  assert.strictEqual(central.post({ a: 'adminWithdrawal', session: admin.session, id: w.id, status: 'ditolak' }).error, 'NOTE_REQUIRED');
+  assert.ok(central.post({ a: 'adminWithdrawal', session: admin.session, id: w.id, status: 'ditolak', note: 'Nama rekening tidak sesuai' }).ok);
+  assert.strictEqual(central.post({ a: 'referral', session: ani.session }).balance, 144750);
+  const w2 = central.post(Object.assign({ a: 'withdrawRequest', session: ani.session, amount: 100000 }, dest, { method: 'ewallet', provider: 'DANA', number: '0812-3456-789' }));
+  assert.ok(w2.ok && w2.amount === 100000);
+  assert.ok(central.post({ a: 'adminWithdrawal', session: admin.session, id: w2.id, status: 'ditransfer', note: 'ref 889' }).ok);
+  assert.strictEqual(central.post({ a: 'adminWithdrawal', session: admin.session, id: w2.id, status: 'ditolak', note: 'x' }).error, 'WITHDRAW_DONE');
+  assert.ok(central.mails.some((m) => m.to === 'ani@x.id' && /sudah ditransfer/.test(m.subject)));
+  info = central.post({ a: 'referral', session: ani.session });
+  assert.strictEqual(info.balance, 44750); assert.strictEqual(info.withdrawals[0].status, 'ditransfer'); assert.strictEqual(info.withdrawals[0].number, '08123456789');
+  // the friend's own account shows no referral earnings; transactions after 12 months earn nothing
+  const users = central.ss.getSheetByName('pengguna');
+  const rows = users.getRange(1, 1, users.getLastRow(), 25).getValues(), hi = rows[0].indexOf('diajak_tgl'), bi = rows.findIndex((r) => r[0] === 'budi@x.id');
+  users.getRange(bi + 1, hi + 1).setValue(new Date(Date.now() - 400 * 864e5));
+  pay('T9', 'budi@x.id', 'ARsitu All-in 12 bulan', 579000);
+  assert.strictEqual(central.post({ a: 'referral', session: ani.session }).transactions, 6);
+});
+
+test('Ajak Teman: the setting ref_aktif=tidak turns it off; setup() adds the new sheets and columns', () => {
+  const { central } = world();
+  const ss = central.ss;
+  assert.ok(ss.getSheetByName('referal') && ss.getSheetByName('penarikan'));
+  const head = ss.getSheetByName('pengguna').getRange(1, 1, 1, 21).getValues()[0];
+  assert.deepStrictEqual(head.slice(17), ['kode_referal', 'diajak_oleh', 'diajak_tgl', 'hadiah_referal']);
+  const st = ss.getSheetByName('pengaturan'), vals = st.getRange(1, 1, st.getLastRow(), 2).getValues();
+  const i = vals.findIndex((r) => r[0] === 'ref_aktif'); assert.ok(i > 0);
+  st.getRange(i + 1, 2).setValue('tidak'); delete central.cache.set_ref_aktif;
+  const a = central.post({ a: 'login', accessToken: 'good' });
+  const code = central.post({ a: 'referral', session: a.session }).code;
+  central.post({ a: 'register', email: 'c@x.id', password: 'rahasia123', ref: code });
+  central.post({ a: 'registerVerify', email: 'c@x.id', code: codeFrom(central.mails), ref: code });
+  assert.strictEqual(central.post({ a: 'referral', session: a.session }).friends, 0);
+  assert.strictEqual(central.post({ a: 'referral', session: a.session }).rules.active, false);
+});

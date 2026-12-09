@@ -6,6 +6,7 @@
  *   - akun pengguna (email, nama, foto, metode masuk, hash kata sandi), masa aktif langganan per modul
  *   - riwayat aktivitas, transaksi Mayar, paket & harga
  *   - daftar proyek ARsitu Collect dan ARsitu Meta (nama, pemilik, URL konektor) dan keanggotaannya (email + peran)
+ *   - Ajak Teman: kode ajakan, siapa mengajak siapa, komisi/bonus per transaksi, permintaan penarikan dan rekening tujuannya
  * Yang TIDAK pernah disimpan / never stored here:
  *   - data penelitian: dataset ARsitu Stats, proyek ARsitu Q, formulir, jawaban responden, foto, tugas proyek,
  *     referensi, keputusan skrining, ekstraksi data, dan penilaian risiko bias ARsitu Meta.
@@ -15,7 +16,7 @@
  *   1. Buat Google Spreadsheet baru "ARsitu Server" > Ekstensi > Apps Script.
  *   2. Tempel berkas ini sebagai Kode.gs dan appsscript.json (Setelan project > tampilkan file manifes).
  *   3. Isi CLIENT_ID dan ADMIN_EMAILS di bawah. Jalankan fungsi setup() sekali, izinkan akses.
- *      Setelah memperbarui kode ini (mis. versi 1.2.0 dengan ARsitu Meta), jalankan setup() sekali lagi: kolom, pengaturan, dan paket
+ *      Setelah memperbarui kode ini (mis. versi 1.3.0 dengan Ajak Teman), jalankan setup() sekali lagi: kolom, pengaturan, dan paket
  *      baru ditambahkan tanpa mengubah data yang sudah ada. Lalu Terapkan > Kelola deployment > edit > Versi baru (URL /exec tetap sama).
  *   4. Terapkan > Deployment baru > Aplikasi web: Jalankan sebagai "Saya", Akses "Siapa saja". Salin URL /exec ke config.js.
  *
@@ -29,7 +30,7 @@ var APP_URL = '';              // alamat website, mis. 'https://arsitu.id/' (unt
 // =========================================================================================================
 
 var APP_NAME = 'ARsitu';
-var VERSION = '1.2.0';
+var VERSION = '1.3.0';
 var SESSION_DAYS = 30;
 var MODULES = ['collect', 'stats', 'q', 'meta'];
 var MODULE_NAMES = { collect: 'ARsitu Collect', stats: 'ARsitu Stats', q: 'ARsitu Q', meta: 'ARsitu Meta' };
@@ -38,16 +39,20 @@ var ROLES = { owner: 1, manager: 1, enumerator: 1, viewer: 1, reviewer: 1 };
 var MODULE_ROLES = { collect: ['manager', 'enumerator', 'viewer'], meta: ['manager', 'reviewer', 'viewer'] };
 var PROJECT_MODULES = ['collect', 'meta'];
 var TYPES = { visit: 1, share: 1, cite: 1 };
-var LOG_TYPES = { upload: 1, analysis: 1, export: 1, sample: 1, project: 1, rexport: 1, upgrade_click: 1, form: 1, submit: 1, import: 1, report: 1, ai: 1, transcribe: 1, query: 1, code: 1, screen: 1, extract: 1, rob: 1, meta: 1, search: 1, dedupe: 1 };
+var LOG_TYPES = { upload: 1, analysis: 1, export: 1, sample: 1, project: 1, rexport: 1, upgrade_click: 1, form: 1, submit: 1, import: 1, report: 1, ai: 1, transcribe: 1, query: 1, code: 1, screen: 1, extract: 1, rob: 1, meta: 1, search: 1, dedupe: 1, tutorial: 1 };
 var SH = { users: 'pengguna', act: 'aktivitas', pay: 'pembayaran', plans: 'paket', proj: 'proyek', mem: 'anggota', set: 'pengaturan',
-  events: 'events', totals: 'totals', visitors: 'visitors', dash: 'dasbor' };
+  events: 'events', totals: 'totals', visitors: 'visitors', dash: 'dasbor', ref: 'referal', wd: 'penarikan' };
 var USER_COLS = ['email', 'google_id', 'nama', 'foto', 'metode', 'hash_sandi', 'garam', 'terdaftar', 'terakhir_masuk', 'jumlah_masuk',
-  'collect_sampai', 'stats_sampai', 'q_sampai', 'status', 'versi_sesi', 'catatan', 'meta_sampai'];   // new columns are always appended at the end
+  'collect_sampai', 'stats_sampai', 'q_sampai', 'status', 'versi_sesi', 'catatan', 'meta_sampai',
+  'kode_referal', 'diajak_oleh', 'diajak_tgl', 'hadiah_referal'];   // new columns are always appended at the end
 var U = {}; USER_COLS.forEach(function (c, i) { U[c] = i; });
 var PAY_COLS = ['waktu', 'id_transaksi', 'email', 'nama', 'jumlah', 'id_produk', 'nama_produk', 'kode_paket', 'modul', 'bulan', 'status', 'diperiksa_api', 'aktif_sampai', 'catatan'];
 var PLAN_COLS = ['kode', 'nama_id', 'nama_en', 'modul', 'bulan', 'harga', 'harga_coret', 'tautan_mayar', 'id_produk_mayar', 'aktif', 'unggulan'];
 var PROJ_COLS = ['id', 'pemilik', 'nama', 'deskripsi', 'url_konektor', 'dibuat', 'diubah', 'status', 'isi_publik', 'modul'];   // modul: collect (kosong) | meta
 var MEM_COLS = ['id_proyek', 'email', 'peran', 'ditambah_oleh', 'waktu'];
+// Ajak Teman: one row per friend's transaction that earned something for the referrer, one row per withdrawal request
+var REF_COLS = ['waktu', 'id_transaksi', 'pengajak', 'teman', 'kode_paket', 'jumlah', 'hadiah', 'komisi', 'hari', 'modul', 'status', 'catatan'];
+var WD_COLS = ['id', 'waktu', 'email', 'nama', 'jumlah', 'metode', 'penyedia', 'nomor', 'atas_nama', 'status', 'diproses', 'diproses_oleh', 'catatan'];
 var DEFAULT_SETTINGS = [
   ['free_collect_projects', 1, 'Paket gratis Collect: jumlah proyek'],
   ['free_collect_forms', 1, 'Paket gratis Collect: jumlah formulir per proyek'],
@@ -61,7 +66,13 @@ var DEFAULT_SETTINGS = [
   ['pro_meta_projects', 50, 'Premium Meta: jumlah proyek review'],
   ['pro_meta_records', 50000, 'Premium Meta: jumlah referensi per proyek'],
   ['pro_meta_members', 50, 'Premium Meta: jumlah anggota per proyek'],
-  ['wajib_verifikasi_email', 'ya', 'Pendaftaran email + kata sandi wajib kode verifikasi (ya/tidak)']
+  ['wajib_verifikasi_email', 'ya', 'Pendaftaran email + kata sandi wajib kode verifikasi (ya/tidak)'],
+  ['ref_aktif', 'ya', 'Ajak Teman: aktif (ya/tidak)'],
+  ['ref_persen', 5, 'Ajak Teman: bonus uang, persen dari setiap transaksi teman'],
+  ['ref_min_tarik', 100000, 'Ajak Teman: saldo minimal untuk penarikan (Rp)'],
+  ['ref_bulan', 12, 'Ajak Teman: transaksi teman dihitung selama sekian bulan sejak teman mendaftar'],
+  ['ref_hari_persen', 10, 'Ajak Teman: tambahan masa aktif, persen dari lama paket teman (mis. 10% x 6 bulan = 18 hari)'],
+  ['ref_hari_min', 3, 'Ajak Teman: tambahan masa aktif minimal per transaksi (hari)']
 ];
 
 // ------------------------------------------------------------------------------------------- setup
@@ -78,7 +89,7 @@ function setup() {
   sheet(SH.visitors, ['id_browser', 'pertama_kali']);
   var us = sheet(SH.users, USER_COLS);
   ensureHeader(us, USER_COLS);
-  try { us.getRange('K:M').setNumberFormat('yyyy-mm-dd hh:mm'); us.getRange('Q:Q').setNumberFormat('yyyy-mm-dd hh:mm'); us.hideColumns(U.hash_sandi + 1, 2); } catch (x) { /* optional */ }
+  try { us.getRange('K:M').setNumberFormat('yyyy-mm-dd hh:mm'); us.getRange('Q:Q').setNumberFormat('yyyy-mm-dd hh:mm'); us.getRange('T:T').setNumberFormat('yyyy-mm-dd hh:mm'); us.hideColumns(U.hash_sandi + 1, 2); } catch (x) { /* optional */ }
   sheet(SH.act, ['waktu', 'email', 'jenis', 'keterangan', 'modul']);
   sheet(SH.pay, PAY_COLS);
   var pl = sheet(SH.plans, PLAN_COLS);
@@ -86,6 +97,8 @@ function setup() {
   else addMissingPlans(pl);
   ensureHeader(sheet(SH.proj, PROJ_COLS), PROJ_COLS);
   sheet(SH.mem, MEM_COLS);
+  sheet(SH.ref, REF_COLS);
+  sheet(SH.wd, WD_COLS);
   var st = sheet(SH.set, ['kunci', 'nilai', 'keterangan']);
   if (st.getLastRow() < 2) st.getRange(2, 1, DEFAULT_SETTINGS.length, 3).setValues(DEFAULT_SETTINGS);
   else {
@@ -144,7 +157,7 @@ function buildDashboard(ss) {
   d.clear();
   d.getRange('A1').setValue('ARsitu: dasbor admin').setFontWeight('bold').setFontSize(14);
   d.getRange('A3').setValue('Ringkasan').setFontWeight('bold');
-  d.getRange('A4:B17').setFormulas([
+  d.getRange('A4:B20').setFormulas([
     ['="Kunjungan"', '=totals!B2'], ['="Pengunjung unik"', '=totals!B3'],
     ['="Pengguna terdaftar"', '=MAX(0,COUNTA(pengguna!A:A)-1)'],
     ['="Collect aktif"', '=COUNTIF(pengguna!K:K,">"&NOW())'],
@@ -157,6 +170,9 @@ function buildDashboard(ss) {
     ['="Pembayaran berhasil"', '=COUNTIF(pembayaran!K:K,"diterapkan")'],
     ['="Pendapatan total (Rp)"', '=SUMIF(pembayaran!K:K,"diterapkan",pembayaran!E:E)'],
     ['="Pembayaran perlu dicek"', '=COUNTIF(pembayaran!K:K,"perlu dicek")'],
+    ['="Ajak Teman: bonus uang (Rp)"', '=SUMIFS(referal!H:H,referal!G:G,"uang",referal!K:K,"masuk")'],
+    ['="Ajak Teman: penarikan menunggu"', '=COUNTIF(penarikan!J:J,"menunggu")'],
+    ['="Ajak Teman: sudah ditransfer (Rp)"', '=SUMIF(penarikan!J:J,"ditransfer",penarikan!E:E)'],
     ['="Versi server"', '="' + VERSION + '"']]);
   d.getRange('D3').setValue('Pendapatan per bulan').setFontWeight('bold');
   d.getRange('D4').setFormula('=IFERROR(QUERY(pembayaran!A:K,"select year(A), month(A)+1, sum(E), count(E) where K = \'diterapkan\' group by year(A), month(A)+1 order by year(A) desc, month(A)+1 desc label year(A) \'Tahun\', month(A)+1 \'Bulan\', sum(E) \'Rp\', count(E) \'Transaksi\'",1),"Belum ada data")');
@@ -226,7 +242,14 @@ var ACTIONS = {
   memberRemove: function (b) { return removeMember(b); },
   memberRole: function (b) { return setMemberRole(b); },
   publicProject: function (b) { return publicProject(b); },
-  access: function (b) { return access(b); }
+  access: function (b) { return access(b); },
+  // Ajak Teman (pengguna) & admin
+  referral: function (b) { return referralInfo(b); },
+  referralChoice: function (b) { return referralChoice(b); },
+  withdrawRequest: function (b) { return withdrawRequest(b); },
+  withdrawCancel: function (b) { return withdrawCancel(b); },
+  adminReferral: function (b) { return adminReferral(b); },
+  adminWithdrawal: function (b) { return adminWithdrawal(b); }
 };
 
 function out(obj, callback) {
@@ -346,6 +369,7 @@ function userOut(v, app) {
 function act(email, type, detail, mod) { ss_().getSheetByName(SH.act).appendRow([new Date(), email, type, String(detail || '').slice(0, 200), mod || '']); }
 function loginDone(u, method, body) {
   var sh = ss_().getSheetByName(SH.users), now = new Date();
+  if (body.ref) { try { attachReferral(u, body.ref); } catch (x) { /* a bad code never blocks signing in */ } }
   sh.getRange(u.row, U.terakhir_masuk + 1, 1, 2).setValues([[now, Number(u.v[U.jumlah_masuk] || 0) + 1]]);
   act(u.v[U.email], 'login', method + ' ' + (body.lang || '') + ' ' + (body.v || ''), body.app || 'portal');
   u = findUser(u.v[U.email]);
@@ -561,6 +585,9 @@ function mayarWebhook(p, e) {
     if (!plan) { status = 'perlu dicek'; note = (note ? note + '; ' : '') + 'Paket tidak dikenali (samakan nama produk Mayar dengan kolom nama_id, atau isi id_produk_mayar di lembar paket)'; }
     var mods = plan ? modsOfPlan(plan[3]) : [];
     if (status === 'diterapkan') until = extendModules(email, d.customerName, mods, Number(plan[4]) || 1);
+    var refNote = '';
+    if (status === 'diterapkan') { try { refNote = creditReferral(email, id, plan, amount, mods); } catch (x) { refNote = 'referal gagal: ' + String(x && x.message || x).slice(0, 80); } }
+    if (refNote) note = (note ? note + '; ' : '') + refNote;
     ps.appendRow([new Date(), id, email, String(d.customerName || ''), amount, String(d.productId || ''), String(d.productName || ''), plan ? plan[0] : '', mods.join('+'), plan ? plan[4] : '', status, verified, until, note]);
     act(email, 'payment', (plan ? plan[0] : '?') + ' ' + amount + ' ' + status, 'billing');
     CacheService.getScriptCache().remove('acc_owner_' + email);
@@ -578,6 +605,210 @@ function extendModules(email, name, mods, months) {
   });
   return last;
 }
+// Add days to each module (Ajak Teman bonus); same rule as extendModules
+function extendDays(email, mods, days) {
+  var sh = ss_().getSheetByName(SH.users), u = findUser(email), now = new Date(), last = null;
+  if (!u) return null;
+  mods.forEach(function (m) {
+    var col = U[m + '_sampai'], cur = asDate(u.v[col]), start = cur && cur.getTime() > now.getTime() ? cur.getTime() : now.getTime();
+    var until = new Date(start + days * 864e5);
+    sh.getRange(u.row, col + 1).setValue(until); u.v[col] = until; last = until;
+  });
+  CacheService.getScriptCache().remove('acc_owner_' + email);
+  return last;
+}
+
+// ------------------------------------------------------------------------------------------- Ajak Teman (referral)
+// Every user gets a code (created the first time they open Ajak Teman). A friend who signs up through <site>/?ref=<code>
+// is linked to the referrer. For 12 months (ref_bulan) every paid transaction of the friend earns the referrer either
+//   uang: 5% (ref_persen) of the amount paid, added to a balance that can be withdrawn from Rp100.000 (ref_min_tarik), or
+//   masa: extra days on the modules the friend bought, 10% of the plan length (ref_hari_persen), at least 3 days (ref_hari_min).
+// The referrer picks uang or masa in the Member Area; the choice applies to transactions from then on.
+// Withdrawals are requested in the Member Area and paid by hand by an admin, who marks them in the web admin page.
+var REF_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function refOn() { return /^(ya|yes|1|true)$/i.test(setting('ref_aktif')); }
+function refNum(key) { return Number(setting(key)) || 0; }
+function cleanCode(c) { return String(c || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); }
+function findByCode(code) {
+  code = cleanCode(code); if (code.length < 4) return null;
+  var sh = ss_().getSheetByName(SH.users), col = U.kode_referal + 1;
+  var f = sh.getRange(1, col, Math.max(1, sh.getLastRow()), 1).createTextFinder(code).matchEntireCell(true).matchCase(false).findNext();
+  if (!f || f.getRow() < 2) return null;
+  return { row: f.getRow(), v: sh.getRange(f.getRow(), 1, 1, USER_COLS.length).getValues()[0] };
+}
+function ensureCode(u) {
+  var have = cleanCode(u.v[U.kode_referal]); if (have) return have;
+  for (var t = 0; t < 30; t++) {
+    var c = ''; for (var i = 0; i < 7; i++) c += REF_ALPHA.charAt(Math.floor(Math.random() * REF_ALPHA.length));
+    if (!findByCode(c)) { setCells(u.row, { kode_referal: c }); u.v[U.kode_referal] = c; return c; }
+  }
+  throw new Error('CODE_RETRY');
+}
+function hasPayments(email) {
+  var ps = ss_().getSheetByName(SH.pay);
+  return !!ps.getRange('C:C').createTextFinder(email).matchEntireCell(true).matchCase(false).findNext();
+}
+// Links a new account (no sign-in yet, no payment yet, no referrer yet) to the owner of the code. Self-referral is ignored.
+function attachReferral(u, code) {
+  if (!refOn() || !u || u.v[U.diajak_oleh] || Number(u.v[U.jumlah_masuk] || 0) > 0) return false;
+  var email = String(u.v[U.email]).toLowerCase(), r = findByCode(code);
+  if (!r) return false;
+  var by = String(r.v[U.email]).toLowerCase();
+  if (by === email || String(r.v[U.status]) === 'diblokir' || hasPayments(email)) return false;
+  setCells(u.row, { diajak_oleh: by, diajak_tgl: new Date() }); u.v[U.diajak_oleh] = by;
+  act(email, 'referral_join', cleanCode(code), 'portal');
+  return true;
+}
+function refDays(months) { return Math.max(refNum('ref_hari_min'), Math.round((Number(months) || 1) * 30 * refNum('ref_hari_persen') / 100)); }
+// Called from the Mayar webhook for every applied payment. Returns a note for the payment row ('' when nothing to do).
+function creditReferral(email, trxId, plan, amount, mods) {
+  if (!refOn() || !plan || !(amount > 0)) return '';
+  var u = findUser(email); if (!u) return '';
+  var by = String(u.v[U.diajak_oleh] || '').toLowerCase(), since = asDate(u.v[U.diajak_tgl]);
+  if (!by || by === email) return '';
+  var end = since ? new Date(since.getTime()) : null; if (end) end.setMonth(end.getMonth() + refNum('ref_bulan'));
+  if (!end || end.getTime() < Date.now()) return 'referal: lewat ' + refNum('ref_bulan') + ' bulan';
+  var r = findUser(by); if (!r || String(r.v[U.status]) === 'diblokir') return '';
+  var kind = String(r.v[U.hadiah_referal] || '') === 'uang' ? 'uang' : 'masa', komisi = 0, hari = 0;
+  if (kind === 'uang') komisi = Math.floor(amount * refNum('ref_persen') / 100);
+  else { hari = refDays(plan[4]); extendDays(by, mods, hari); }
+  ss_().getSheetByName(SH.ref).appendRow([new Date(), trxId, by, email, plan[0], amount, kind, komisi, hari, mods.join('+'), 'masuk', '']);
+  act(by, 'referral_reward', kind === 'uang' ? 'Rp' + komisi : hari + ' hari ' + mods.join('+'), 'billing');
+  return 'referal ' + by + ': ' + (kind === 'uang' ? 'Rp' + komisi : hari + ' hari');
+}
+function planNames() {
+  var sh = ss_().getSheetByName(SH.plans), last = sh.getLastRow(), m = {};
+  if (last > 1) sh.getRange(2, 1, last - 1, 2).getValues().forEach(function (r) { m[String(r[0])] = String(r[1] || r[0]); });
+  return m;
+}
+function refRows() { var sh = ss_().getSheetByName(SH.ref), last = sh.getLastRow(); return last > 1 ? sh.getRange(2, 1, last - 1, REF_COLS.length).getValues() : []; }
+function wdRows() { var sh = ss_().getSheetByName(SH.wd), last = sh.getLastRow(); return last > 1 ? sh.getRange(2, 1, last - 1, WD_COLS.length).getValues() : []; }
+function maskEmail(e) { e = String(e || ''); var at = e.indexOf('@'); if (at < 1) return e; var n = e.slice(0, at); return n.charAt(0) + (n.length > 2 ? '***' + n.charAt(n.length - 1) : '***') + e.slice(at); }
+function wdOut(r, full) {
+  var o = { id: String(r[0]), time: iso(r[1]), amount: Number(r[4]) || 0, method: String(r[5]), provider: String(r[6]), number: String(r[7]).replace(/^'/, ''), holder: String(r[8]),
+    status: String(r[9]), done: iso(r[10]), note: String(r[12] || '') };
+  if (full) { o.email = String(r[2]); o.name = String(r[3]); o.by = String(r[11]); }
+  return o;
+}
+function balanceOf(email, refs, wds) {
+  var earned = 0, out = 0;
+  refs.forEach(function (r) { if (String(r[2]).toLowerCase() === email && String(r[6]) === 'uang' && String(r[10]) === 'masuk') earned += Number(r[7]) || 0; });
+  wds.forEach(function (w) { if (String(w[2]).toLowerCase() === email && /^(menunggu|ditransfer)$/.test(String(w[9]))) out += Number(w[4]) || 0; });
+  return { earned: earned, withdrawn: out, balance: Math.max(0, earned - out) };
+}
+function refRules() {
+  return { active: refOn(), percent: refNum('ref_persen'), minWithdraw: refNum('ref_min_tarik'), months: refNum('ref_bulan'), daysPercent: refNum('ref_hari_persen'), daysMin: refNum('ref_hari_min') };
+}
+function referralInfo(body) {
+  var x = sessionUser(body.session), email = x.email;
+  var code = withLock(function () { return ensureCode(findUser(email)); });
+  var u = findUser(email), refs = refRows(), wds = wdRows(), us = ss_().getSheetByName(SH.users), last = us.getLastRow(), friends = 0, items = [];
+  if (last > 1) us.getRange(2, U.diajak_oleh + 1, last - 1, 1).getValues().forEach(function (r) { if (String(r[0]).toLowerCase() === email) friends++; });
+  var days = 0, trx = 0, pn = planNames();
+  refs.forEach(function (r) {
+    if (String(r[2]).toLowerCase() !== email) return;
+    trx++; days += String(r[6]) === 'masa' && String(r[10]) === 'masuk' ? Number(r[8]) || 0 : 0;
+    items.push({ time: iso(r[0]), friend: maskEmail(r[3]), plan: pn[String(r[4])] || String(r[4]), amount: Number(r[5]) || 0, kind: String(r[6]), commission: Number(r[7]) || 0, days: Number(r[8]) || 0, modules: String(r[9]), status: String(r[10]) });
+  });
+  var mine = wds.filter(function (w) { return String(w[2]).toLowerCase() === email; }).map(function (w) { return wdOut(w); });
+  var bal = balanceOf(email, refs, wds);
+  return { ok: true, code: code, choice: String(u.v[U.hadiah_referal] || '') === 'uang' ? 'uang' : 'masa', friends: friends, transactions: trx, days: days,
+    earned: bal.earned, withdrawn: bal.withdrawn, balance: bal.balance, items: items.reverse().slice(0, 300), withdrawals: mine.reverse(),
+    pending: mine.some(function (w) { return w.status === 'menunggu'; }), rules: refRules() };
+}
+function referralChoice(body) {
+  var x = sessionUser(body.session), c = String(body.choice) === 'uang' ? 'uang' : 'masa';
+  withLock(function () { setCells(x.u.row, { hadiah_referal: c }); act(x.email, 'referral_choice', c, 'portal'); });
+  return { ok: true, choice: c };
+}
+var WD_METHODS = { bank: 1, ewallet: 1 };
+function withdrawRequest(body) {
+  var x = sessionUser(body.session), email = x.email;
+  var method = String(body.method || ''), provider = String(body.provider || '').trim().slice(0, 40), number = String(body.number || '').replace(/[^\d]/g, '').slice(0, 30), holder = String(body.holder || '').trim().slice(0, 80);
+  if (!WD_METHODS[method] || !provider || number.length < 6 || !holder) throw new Error('WITHDRAW_DATA');
+  if (tooManyTries('wd_' + email, 10)) throw new Error('RATE_LIMIT');
+  var res = withLock(function () {
+    var wds = wdRows(), refs = refRows(), bal = balanceOf(email, refs, wds), min = refNum('ref_min_tarik');
+    if (wds.some(function (w) { return String(w[2]).toLowerCase() === email && String(w[9]) === 'menunggu'; })) throw new Error('WITHDRAW_PENDING');
+    var amount = Math.floor(Number(body.amount) || bal.balance);
+    if (bal.balance < min || amount < min) throw new Error('WITHDRAW_MIN');
+    if (amount > bal.balance) throw new Error('WITHDRAW_BALANCE');
+    var dt = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    var id = 'WD' + String(dt.getFullYear()).slice(2) + p2(dt.getMonth() + 1) + p2(dt.getDate()) + Math.random().toString(36).slice(2, 6).toUpperCase();
+    ss_().getSheetByName(SH.wd).appendRow([id, new Date(), email, String(x.u.v[U.nama] || ''), amount, method, provider, "'" + number, holder, 'menunggu', '', '', '']);
+    act(email, 'withdraw_request', id + ' Rp' + amount, 'billing');
+    return { id: id, amount: amount };
+  });
+  try {
+    String(ADMIN_EMAILS || '').split(/[\s,;]+/).filter(Boolean).forEach(function (a) {
+      sendMail(a, 'Penarikan Ajak Teman ' + res.id + ': Rp' + res.amount, 'Permintaan penarikan baru dari ' + email + '.\n\nJumlah: <b>Rp' + res.amount + '</b>\nTujuan: ' + (method === 'bank' ? 'Bank ' : 'E-wallet ') + provider + ' ' + number + ' a.n. ' + holder +
+        '\n\nTransfer manual, lalu tandai "sudah ditransfer" di ' + (APP_URL ? APP_URL + '#/akun/admin' : 'Area Member > Admin') + '.');
+    });
+  } catch (x2) { /* mail quota */ }
+  return { ok: true, id: res.id, amount: res.amount };
+}
+function withdrawCancel(body) {
+  var x = sessionUser(body.session), id = String(body.id || '');
+  return withLock(function () {
+    var sh = ss_().getSheetByName(SH.wd), rows = wdRows();
+    for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === id && String(rows[i][2]).toLowerCase() === x.email) {
+      if (String(rows[i][9]) !== 'menunggu') throw new Error('WITHDRAW_DONE');
+      sh.getRange(i + 2, 10, 1, 4).setValues([['dibatalkan', new Date(), x.email, 'dibatalkan pengguna']]);
+      act(x.email, 'withdraw_cancel', id, 'billing');
+      return { ok: true };
+    }
+    throw new Error('NOT_FOUND');
+  });
+}
+function adminOnly(body) { var x = sessionUser(body.session); if (!isAdmin(x.email)) throw new Error('FORBIDDEN'); return x; }
+function adminReferral(body) {
+  adminOnly(body);
+  var refs = refRows(), wds = wdRows(), by = {}, tot = { money: 0, days: 0, trx: refs.length, paid: 0, pendingCount: 0, pendingSum: 0, friends: 0, referrers: 0 };
+  refs.forEach(function (r) {
+    var e = String(r[2]).toLowerCase(), o = by[e] || (by[e] = { email: e, trx: 0, money: 0, days: 0, sales: 0, friends: 0 });
+    o.trx++; o.sales += Number(r[5]) || 0;
+    if (String(r[10]) !== 'masuk') return;
+    if (String(r[6]) === 'uang') { o.money += Number(r[7]) || 0; tot.money += Number(r[7]) || 0; } else { o.days += Number(r[8]) || 0; tot.days += Number(r[8]) || 0; }
+  });
+  var us = ss_().getSheetByName(SH.users), last = us.getLastRow();
+  if (last > 1) us.getRange(2, U.diajak_oleh + 1, last - 1, 1).getValues().forEach(function (r) {
+    var e = String(r[0]).toLowerCase(); if (!e) return; tot.friends++;
+    (by[e] || (by[e] = { email: e, trx: 0, money: 0, days: 0, sales: 0, friends: 0 })).friends++;
+  });
+  wds.forEach(function (w) { var st = String(w[9]); if (st === 'ditransfer') tot.paid += Number(w[4]) || 0; if (st === 'menunggu') { tot.pendingCount++; tot.pendingSum += Number(w[4]) || 0; } });
+  var list = Object.keys(by).map(function (k) { var o = by[k]; o.balance = balanceOf(k, refs, wds).balance; return o; });
+  tot.referrers = list.length;
+  list.sort(function (a, b) { return (b.sales - a.sales) || (b.friends - a.friends); });
+  var wl = wds.map(function (w) { return wdOut(w, true); }).reverse();
+  wl.sort(function (a, b) { return (a.status === 'menunggu' ? 0 : 1) - (b.status === 'menunggu' ? 0 : 1); });
+  var pn = planNames();
+  var recent = refs.slice(-200).reverse().map(function (r) { return { time: iso(r[0]), trx: String(r[1]), referrer: String(r[2]), friend: String(r[3]), plan: pn[String(r[4])] || String(r[4]), amount: Number(r[5]) || 0, kind: String(r[6]), commission: Number(r[7]) || 0, days: Number(r[8]) || 0, status: String(r[10]) }; });
+  return { ok: true, totals: tot, referrers: list.slice(0, 200), withdrawals: wl.slice(0, 500), recent: recent, rules: refRules() };
+}
+function adminWithdrawal(body) {
+  var x = adminOnly(body), id = String(body.id || ''), st = String(body.status || ''), note = String(body.note || '').trim().slice(0, 200);
+  if (!/^(ditransfer|ditolak)$/.test(st)) throw new Error('BAD_STATUS');
+  if (st === 'ditolak' && !note) throw new Error('NOTE_REQUIRED');
+  var w = withLock(function () {
+    var sh = ss_().getSheetByName(SH.wd), rows = wdRows();
+    for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === id) {
+      if (String(rows[i][9]) !== 'menunggu') throw new Error('WITHDRAW_DONE');
+      sh.getRange(i + 2, 10, 1, 4).setValues([[st, new Date(), x.email, note]]);
+      act(String(rows[i][2]), 'withdraw_' + st, id + (note ? ' ' + note : ''), 'billing');
+      return rows[i];
+    }
+    throw new Error('NOT_FOUND');
+  });
+  try {
+    sendMail(String(w[2]), st === 'ditransfer' ? 'Penarikan Ajak Teman sudah ditransfer' : 'Penarikan Ajak Teman tidak dapat diproses',
+      'Halo' + (w[3] ? ' ' + w[3] : '') + ',\n\n' + (st === 'ditransfer'
+        ? 'Penarikan bonus Ajak Teman Anda (' + id + ') sebesar <b>Rp' + w[4] + '</b> sudah ditransfer ke ' + w[6] + ' ' + String(w[7]).replace(/^'/, '') + ' a.n. ' + w[8] + '.'
+        : 'Penarikan bonus Ajak Teman Anda (' + id + ') sebesar Rp' + w[4] + ' tidak dapat diproses. Saldo dikembalikan ke akun Anda.') +
+      (note ? '\nCatatan admin: ' + note : '') + '\n\nRincian ada di Area Member > Ajak Teman.');
+  } catch (x2) { /* mail quota */ }
+  return { ok: true };
+}
+
 // Admin helper (run from the editor): beriAkses('nama@gmail.com', 'stats', 1) · modul: collect | stats | q | meta | stats+meta | all
 function beriAkses(email, modul, bulan) {
   return withLock(function () {

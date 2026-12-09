@@ -72,6 +72,12 @@ const server = http.createServer((req, res) => {
   }
   // dev helper: give a module to an account, e.g. /mock/grant?email=a@b.c&mod=all&months=1
   if (u.pathname === '/mock-grant') { central.ctx.beriAkses(u.searchParams.get('email'), u.searchParams.get('mod') || 'all', Number(u.searchParams.get('months')) || 1); return send(res, 200, '{"ok":true}'); }
+  // dev helper: simulate a Mayar payment, e.g. /mock-pay?email=a@b.c&product=ARsitu%20Stats%206%20bulan&amount=149000
+  if (u.pathname === '/mock-pay') {
+    const id = 'DEV' + Date.now();
+    const r = central.post({ event: 'payment.received', data: { id, customerEmail: u.searchParams.get('email'), amount: Number(u.searchParams.get('amount')) || 0, productName: u.searchParams.get('product') || '' } }, { a: 'mayar', key: central.props.WEBHOOK_KEY });
+    return send(res, 200, JSON.stringify(r));
+  }
   let p = decodeURIComponent(u.pathname);
   if (p === '/config.js') return send(res, 200, fs.readFileSync(path.join(__dirname, 'config.dev.js'), 'utf8').replace(/__ORIGIN__/g, ORIGIN), MIME['.js']);
   let file = path.join(ROOT, p);
@@ -86,5 +92,7 @@ server.listen(PORT, () => {
   console.log('  Konektor tiruan     : ' + ORIGIN + '/mock/konektor/1  (ganti angka untuk proyek lain)');
   console.log('  Konektor Meta       : ' + ORIGIN + '/mock/meta/1  (ganti angka untuk review lain)');
   console.log('  Beri langganan      : ' + ORIGIN + '/mock-grant?email=<email>&mod=all&months=1');
+  console.log('  Pembayaran tiruan   : ' + ORIGIN + '/mock-pay?email=<email>&product=ARsitu%20Stats%206%20bulan&amount=149000');
+  console.log('  Admin               : admin@arsitu.test (daftar dengan email ini untuk melihat tab Admin)');
 });
 module.exports = { central, konektor, meta };
