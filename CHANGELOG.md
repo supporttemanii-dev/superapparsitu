@@ -1,5 +1,20 @@
 # Catatan perubahan ARsitu
 
+## 1.4.0 (Desember 2026) · Langganan Institusi
+
+**Langganan Institusi/Lembaga** untuk kampus, fakultas, rumah sakit, dan lembaga riset, dengan cara kerja seperti langganan software tim:
+- **Paket kursi All-in** 10, 30, 50, dan 100 akun untuk 6 atau 12 bulan, dengan diskon bertingkat 20%, 30%, 35%, dan 40% dari harga All-in per akun (8 baris paket baru, kolom baru `kuota_akun` di lembar **paket**). Untuk lebih dari 100 akun tersedia formulir **Minta penawaran**; admin membuat lembaganya secara manual.
+- **Tiga cara membagi kursi:** daftar email oleh pengelola (tempel massal atau unggah CSV, email pemberitahuan opsional), **kode redeem** lembaga (`LBG-XXXXXX`, link `?gabung=`, dapat dimatikan atau diganti), dan **domain email** lembaga (otomatis saat masuk; harus domain milik pengelola, domain umum seperti gmail.com ditolak).
+- **Dasbor pengelola** (Area Member > Lembaga): kursi terisi, status dan masa berlaku, daftar anggota dengan masuk terakhir dan aktivitas 30 hari per modul, unduh laporan CSV, beberapa pengelola, profil lembaga (NPWP, alamat), **perpanjang** (mulai setelah masa berjalan) atau **tambah kuota** (mulai hari ini) langsung ke Mayar, serta **kuitansi PDF** bernomor atas nama lembaga.
+- **Anggota:** kartu keanggotaan, gabung dengan kode, dan keluar dari lembaga kapan saja. Langganan pribadi tidak diubah; akses memakai tanggal yang paling akhir.
+- **Admin** (tab Admin): daftar lembaga, buat lembaga untuk penawaran khusus, tambah paket manual, nonaktifkan lembaga, kelola permintaan penawaran; admin dapat membuka dasbor setiap lembaga.
+- Transaksi lembaga tidak dihitung dalam Ajak Teman.
+
+**Server pusat 1.4.0 (`server/Kode.gs`):** lembar baru `lembaga`, `lembaga_paket`, `lembaga_anggota`, `penawaran`; kolom `kuota_akun` di **paket**; pengaturan `penjual_nama`, `penjual_alamat`, `penjual_npwp`, `penjual_kontak` (untuk kuitansi) dan `lembaga_maks_email_massal`. **Admin perlu menempel `Kode.gs` baru, menjalankan `setup()` sekali, lalu Kelola deployment > Versi baru** (URL tetap sama), dan membuat 8 produk Mayar lembaga.
+
+**Lainnya:** bagian Langganan Institusi di Harga, FAQ, footer, syarat penggunaan, dan kebijakan privasi diperbarui. `config.js` tidak berubah.
+
+
 ## 1.3.0 (Desember 2026) · Video tutorial per modul dan Ajak Teman
 
 **Video tutorial per modul.** Video lama diganti empat video baru: Collect (`KUmnmntO6Ec`), Stats (`JaLDVrdnCjU`), Q (`OGgHb2bAzHk`), dan Meta (`K21I-p-t-HI`).

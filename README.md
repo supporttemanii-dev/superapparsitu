@@ -36,6 +36,7 @@ Browser (GitHub Pages)                           Google Apps Script
 
 * **Login tunggal**: `assets/js/arsitu.js` menyimpan satu sesi bertanda tangan (`localStorage: arsitu.session`) untuk semua modul.
   Masuk dengan **Google** (disarankan; Stats/Q menyimpan ke Drive) atau **email + kata sandi** (dengan kode verifikasi email; cocok untuk enumerator).
+* **Langganan Institusi**: paket kursi All-in 10/30/50/100 akun (6 atau 12 bulan) atau penawaran khusus; kursi dibagi lewat email, kode redeem, atau domain email; dasbor pengelola dengan laporan pemakaian dan kuitansi PDF.
 * **Ajak Teman**: link ajakan per pengguna; bonus uang 5% atau tambahan masa aktif dari setiap transaksi teman selama 12 bulan; penarikan saldo diproses admin di tab Admin Area Member.
 * **Video tutorial** per modul: tab di beranda, tombol Tutorial di menu atas setiap modul, kartu di halaman awal modul (ID video di `config.js`, kunci `tutorial`).
 * **Langganan per modul**: Collect, Stats, Q, Meta, bundling 2 modul, atau All-in (keempat modul). Harga dan tautan Mayar diatur di lembar `paket` spreadsheet server.
@@ -86,7 +87,7 @@ konektor `http://localhost:8080/mock/konektor/1`; untuk review tim Meta pakai `h
 ## Uji & build
 
 ```bash
-npm test             # 123 uji: server pusat, konektor Collect & Meta, mesin formulir, ARsitu Meta (mesin meta-analisis divalidasi
+npm test             # 124 uji: server pusat, konektor Collect & Meta, mesin formulir, ARsitu Meta (mesin meta-analisis divalidasi
                      # terhadap SciPy/statsmodels/PyMARE dan metafor, parser referensi, deduplikasi), ARsitu Stats, ARsitu Q
 npm run test:meta    # hanya uji ARsitu Meta
 npm run build        # bangun ulang stats/index.html dan q/index.html setelah mengubah modules/*/src atau modules/shared

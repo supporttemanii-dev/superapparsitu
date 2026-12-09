@@ -69,6 +69,13 @@ Yang Anda perlukan:
 > **Memperbarui kode server nanti:** tempel kode baru, simpan, lalu **Terapkan > Kelola deployment > ✏️ Edit > Versi: Versi baru > Terapkan**.
 > URL `/exec` tetap sama. Jangan membuat "Deployment baru" lagi karena URL akan berubah.
 
+> **Pembaruan ke 1.4.0 (Langganan Institusi):** tempel `Kode.gs` baru (salin kembali `CLIENT_ID`, `ADMIN_EMAILS`, `APP_URL`), jalankan
+> **setup()**, lalu **Kelola deployment > Edit > Versi baru**. `setup()` menambah lembar `lembaga`, `lembaga_paket`, `lembaga_anggota`, `penawaran`,
+> kolom `kuota_akun` dan 8 paket lembaga di lembar **paket**, serta pengaturan `penjual_...`. Isi `penjual_nama`, `penjual_alamat`, `penjual_npwp`,
+> dan `penjual_kontak` agar kuitansi lembaga lengkap. Buat 8 produk Mayar dengan nama persis: `ARsitu Lembaga 10 akun 6 bulan`, `ARsitu Lembaga 10 akun 12 bulan`,
+> `ARsitu Lembaga 30 akun 6 bulan`, `ARsitu Lembaga 30 akun 12 bulan`, `ARsitu Lembaga 50 akun 6 bulan`, `ARsitu Lembaga 50 akun 12 bulan`,
+> `ARsitu Lembaga 100 akun 6 bulan`, `ARsitu Lembaga 100 akun 12 bulan`, lalu tempel tautannya di kolom `tautan_mayar`.
+
 > **Pembaruan ke 1.3.0 (Ajak Teman):** sama seperti di bawah: tempel `Kode.gs` baru (salin kembali `CLIENT_ID`, `ADMIN_EMAILS`, `APP_URL`),
 > jalankan **setup()**, lalu **Kelola deployment > Edit > Versi baru**. `setup()` menambah lembar `referal` dan `penarikan`, empat kolom
 > pengguna, dan enam kunci `ref_...` di lembar **pengaturan**. `"version"` di URL `/exec` menjadi `1.3.0`.
@@ -300,6 +307,11 @@ Cara cepat menjalankan fungsi berargumen: tambahkan sementara di bawah kode
 Lembar yang berguna:
 * **dasbor**: kunjungan, pengguna, langganan aktif per modul, proyek, pendapatan per bulan & per paket, aktivitas per modul.
 * **pengaturan**: batas paket Collect (`free_collect_projects`, `free_collect_forms`, `free_collect_members`, versi `pro_...`) dan `wajib_verifikasi_email`.
+* **lembaga**: satu baris per lembaga (pemilik, pengelola, kode redeem, domain, NPWP, status). Ubah `status` menjadi `nonaktif` untuk menghentikan akses semua anggotanya (atau lewat tab Admin).
+* **lembaga_paket**: paket kursi per lembaga (kuota, mulai, sampai, nilai, jenis `baru`/`perpanjang`/`tambah`, nomor kuitansi). Kursi aktif = jumlah kuota paket yang sedang berjalan. Paket dari Mayar ditambahkan otomatis; penawaran khusus lewat tab Admin > **Buat lembaga** atau **Tambah paket**.
+* **lembaga_anggota**: anggota (`email`, `kode`, `domain`) dengan status `aktif`, `dihapus`, atau `keluar`. Urutan kursi mengikuti kolom `waktu`.
+* **penawaran**: permintaan penawaran lembaga (lebih dari 100 akun). Ubah status di tab Admin.
+* Cara Mayar mengenali transaksi lembaga: produk dengan `kuota_akun` > 0. Bila pembeli menekan **Perpanjang/Tambah kuota** di dasbor lembaga, server mencatat niatnya selama 3 hari; tanpa niat, pembeli yang mengelola tepat satu lembaga dianggap memperpanjang, selain itu lembaga baru dibuat.
 * **referal**: satu baris per transaksi teman yang menghasilkan bonus (pengajak, teman, paket, jumlah, `uang`/`masa`, komisi, hari). Ubah `status` menjadi `dibatalkan` untuk membatalkan bonus uang (misalnya transaksi direfund); bonus masa aktif yang sudah diberikan perlu dikurangi manual di kolom `..._sampai`.
 * **penarikan**: permintaan penarikan saldo. Proses lewat website: Area Member > tab **Admin** (hanya email di `ADMIN_EMAILS`) > transfer manual > **Sudah ditransfer** (isi nomor referensi) atau **Tolak** (wajib alasan, saldo kembali). Pengguna dan admin menerima email.
 * **pengaturan** (Ajak Teman): `ref_aktif` (ya/tidak), `ref_persen` (5), `ref_min_tarik` (100000), `ref_bulan` (12), `ref_hari_persen` (10), `ref_hari_min` (3). Perubahan berlaku untuk transaksi berikutnya (cache ±5 menit).
@@ -323,6 +335,7 @@ Lembar yang berguna:
 - [ ] Dasbor, Data (ekspor CSV/Excel), **Analisis di Stats**, papan **Tugas** berfungsi
 - [ ] Mayar: Test webhook OK > beli paket termurah dengan email akun > modul aktif otomatis > tercatat di lembar pembayaran
 - [ ] Paket gratis Collect membatasi: proyek ke-2 dan formulir ke-2 ditolak dengan ajakan upgrade
+- [ ] Lembaga: beli paket lembaga 10 akun > Area Member > Lembaga > tambah 2 email > salin link kode > akun lain bergabung lewat link > tab Langganan menunjukkan "dari Langganan Institusi" > unduh kuitansi PDF
 - [ ] Ajak Teman: akun A membuka Area Member > Ajak Teman > salin link > akun B mendaftar lewat link itu di jendela samaran > B membeli paket > A melihat bonus > pilih Bonus uang > setelah saldo cukup, ajukan penarikan > admin menandai Sudah ditransfer di tab Admin
 - [ ] Meta: buat review tim > Pengaturan > pasang konektor > impor berkas RIS > undang reviewer > dua akun memberi suara berbeda > konflik muncul untuk reviewer utama > PRISMA dan analisis tampil
 
