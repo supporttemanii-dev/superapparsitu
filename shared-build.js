@@ -24,7 +24,7 @@ function bridge(mod, version) {
   return '<script src="../config.js"></script>\n<script>\n(function () {\n  var C = window.ARSITU_CONFIG || {}, F = (C.free && C.free.' + mod + ') || {}, base = C.publicUrl || \'https://arsitu.id/\';\n' +
     '  window.PRIMAJANA_CONFIG = ' + map + ';\n})();\n</script>\n<script src="../assets/js/arsitu.js"></script>\n' +
     // ARsitu module switcher in the top bar
-    "<script>\ndocument.addEventListener('DOMContentLoaded', function () { try { var b = document.querySelector('.topbar .brand'); if (b && window.ARSITU) { b.parentNode.insertBefore(window.ARSITU.moduleMenu('" + mod + "'), b.nextSibling); b.style.cursor = 'pointer'; b.title = 'ARsitu'; b.addEventListener('click', function () { location.href = '../'; }); } } catch (e) { /* ignore */ } });\n</script>\n";
+    "<script>\ndocument.addEventListener('DOMContentLoaded', function () { try { var b = document.querySelector('.topbar .brand'); if (b && window.ARSITU) { b.parentNode.insertBefore(window.ARSITU.moduleMenu('" + mod + "'), b.nextSibling); b.style.cursor = 'pointer'; b.title = 'ARsitu'; b.addEventListener('click', function () { location.href = '../'; }); } if (window.ARSITU && window.ARSITU.tutorialAuto) window.ARSITU.tutorialAuto('" + mod + "', '.welcome', '.welcome-head'); } catch (e) { /* ignore */ } });\n</script>\n";
 }
 
 // Brand additions appended to the module stylesheet (Pedoman Identitas Logo ARsitu v1.0)
